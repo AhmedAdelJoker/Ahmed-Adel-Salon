@@ -5,6 +5,8 @@ export interface PeriodOption {
 
 export interface WeeklyRow {
   name: string;
+  /** ISO day (`YYYY-MM-DD`); the label is localized from this when present. */
+  date?: string;
   revenue: number;
   appointments: number;
 }
@@ -32,7 +34,7 @@ export interface DashboardStats {
   todayAppointmentsTrend: number | null;
   avgInvoiceTrend: number | null;
   occupancyTrend: number | null;
-  newCustomersThisWeek?: number;
+  newCustomersThisWeek?: number | null;
   // Widened to admit `null` for `occupancy`. Every other declared key stays a
   // plain number, so this only loosens the catch-all rather than making all
   // seven figures nullable at every call site.

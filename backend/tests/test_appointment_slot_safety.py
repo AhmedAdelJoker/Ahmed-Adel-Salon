@@ -18,7 +18,7 @@ from decimal import Decimal
 import pytest
 from sqlalchemy.exc import IntegrityError
 
-from app.api.v1.endpoints.appointments import _is_slot_unique_violation
+from app.services.appointments.slot_rules import is_slot_unique_violation
 from app.models.activity_log import ActivityLog
 from app.models.appointment import Appointment
 from tests.test_appointments import _payload, _setup, _tomorrow
@@ -248,11 +248,11 @@ def test_slot_unique_violation_predicate():
         {},
         Exception("UNIQUE constraint failed: index 'uq_appointments_barber_slot'"),
     )
-    assert _is_slot_unique_violation(slot_error) is True
+    assert is_slot_unique_violation(slot_error) is True
 
     fk_error = IntegrityError(
         "INSERT INTO appointments (customer_id) VALUES (?)",
         {},
         Exception("FOREIGN KEY constraint failed"),
     )
-    assert _is_slot_unique_violation(fk_error) is False
+    assert is_slot_unique_violation(fk_error) is False

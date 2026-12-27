@@ -37,14 +37,23 @@ describe("computeCheckoutPricing", () => {
     expect(pricing.finalTotal).toBeCloseTo(171);
   });
 
-  it("treats a sub-1 tax rate as a fraction, like the legacy till did", () => {
-    const pricing = computeCheckoutPricing({
+  it("treats every rate as a percent, matching the server", () => {
+    // The server divides by 100 unconditionally; the till used to guess that
+    // a rate <= 1 was a fraction and priced 0.14 as 14%.
+    const subOne = computeCheckoutPricing({
       ...base,
       businessSettings: { taxRate: 0.14 },
     });
+    expect(subOne.taxAmount).toBeCloseTo(0.28);
+    expect(subOne.finalTotal).toBeCloseTo(200.28);
 
-    expect(pricing.taxAmount).toBeCloseTo(28);
-    expect(pricing.finalTotal).toBeCloseTo(228);
+    // The audit's exact case: taxRate = 1 is 1%, not 100%.
+    const onePercent = computeCheckoutPricing({
+      ...base,
+      businessSettings: { taxRate: 1 },
+    });
+    expect(onePercent.taxAmount).toBeCloseTo(2);
+    expect(onePercent.finalTotal).toBeCloseTo(202);
   });
 
   it("adds the service charge and taxes it only when taxable", () => {

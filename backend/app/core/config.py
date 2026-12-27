@@ -23,6 +23,16 @@ class Settings(BaseSettings):
 
     DATABASE_URL: str
 
+    # SQLite durability (only matters when DATABASE_URL is sqlite).
+    #
+    # WAL + NORMAL survives a process crash, but a host power loss can drop the
+    # last committed transaction(s). FULL fsyncs on every commit: the right
+    # choice where the mains supply is unreliable, at a write-speed cost.
+    # POS-17 left this as an environment decision -- this setting is that
+    # decision exposed, with the historical NORMAL kept as the default.
+    # One of OFF / NORMAL / FULL / EXTRA.
+    SQLITE_SYNCHRONOUS: str = "NORMAL"
+
     SECRET_KEY: str
 
     # Payslip digital signing (PKI): when a private key PEM is configured,
@@ -86,6 +96,9 @@ class Settings(BaseSettings):
     FIRST_SUPERUSER_PASSWORD: str
 
     LOGIN_RATE_LIMIT_MAX_ATTEMPTS: int = 5
+    # Password change and 2FA disable are password-guessing surfaces too: a
+    # stolen session must not get unlimited attempts.
+    SENSITIVE_AUTH_RATE_LIMIT_MAX_ATTEMPTS: int = 5
     PUBLIC_RATE_LIMIT_MAX_REQUESTS: int = 30
     RATE_LIMIT_WINDOW_SECONDS: int = 60
     # Settings are small, precious documents; a stuck client or a loop should

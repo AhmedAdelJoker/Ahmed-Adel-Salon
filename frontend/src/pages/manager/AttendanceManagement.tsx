@@ -10,7 +10,7 @@ import { getIntlLocale } from "@/lib/format/locale";
 import { useAuth } from "@/context/AuthContext";
 import { useUI } from "@/context/UIContext";
 import { useSocket } from "@/context/SocketContext";
-import { ArchiveView, AttendanceAreaNav, AttendanceCommandBar, AttendanceDashboardView, AttendancePageHeader, AttendanceViewSkeleton, AttendanceSettingsDialog, AttendanceStatsCards, AttendanceSubNav, CalendarDay, CalendarView, LeavesView, MonthlyView, NewLeaveDialog, PenaltiesView, RegisterView, useAttendanceData, AttendanceDayDetailDialog, type SavedAttendanceView } from "@/features/attendance";
+import { ArchiveView, AttendanceAreaNav, AttendanceCommandBar, AttendanceDashboardView, AttendancePageHeader, AttendanceTour, AttendanceViewSkeleton, AttendanceSettingsDialog, AttendanceStatsCards, AttendanceSubNav, CalendarDay, CalendarView, LeavesView, MonthlyView, NewLeaveDialog, PenaltiesView, RegisterView, useAttendanceData, useAttendanceTour, AttendanceDayDetailDialog, type SavedAttendanceView } from "@/features/attendance";
 import type { AttendanceArea, AttendanceSettingsForm, AttendanceViewMode, FinancialSubTab, RecordsSubTab, WorkingHours } from "@/features/attendance/types";
 import { emptyLeaveForm } from "@/features/attendance/types";
 import { apiErrorDetail, buildCalendarDays, exportAttendancePDF, exportPenaltiesCsv, fetchPenaltiesForExport, resolveAttendanceRoute, statusLabel, WORKING_DAY_KEYS } from "@/features/attendance/utils/attendance";
@@ -69,6 +69,10 @@ const AttendanceManagement = () => {
     filteredArchiveRecords,
     lateEmployees,
   } = data;
+
+  // Guided tour (F-01): auto-starts once after the first load for users who
+  // have not seen it; the page header button re-runs it anytime.
+  const tour = useAttendanceTour({ autoStart: true, ready: !loading });
 
   const [searchParams, setSearchParams] = useSearchParams();
   // Redesigned IA: 4 areas with sub-tabs. Legacy ?tab=<view> links (old
@@ -447,7 +451,7 @@ const AttendanceManagement = () => {
       />
       <PageShell contained>
         <div className="space-y-4">
-        <AttendancePageHeader t={tt} />
+        <AttendancePageHeader t={tt} onShowTour={tour.start} />
 
         {loadError && (
           <InlineNotice tone="error">
@@ -587,6 +591,8 @@ const AttendanceManagement = () => {
         onSubmit={() => void handleCreateLeave()}
         t={tt}
       />
+
+      <AttendanceTour open={tour.open} onClose={tour.stop} />
     </div>
   );
 };

@@ -21,7 +21,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
 from app.db.session import get_db
-from app.api.deps import require_cashier_manager_owner, require_owner_or_admin, require_owner_or_manager
+from app.api.deps import require_cashier_manager_owner, require_owner_or_admin, require_owner_manager_or_accountant
 from app.models.activity_log import ActivityLog
 from app.models.user import User
 from app.models.expense import Expense
@@ -119,7 +119,7 @@ __all__ = [
     "get_db",
     "require_cashier_manager_owner",
     "require_owner_or_admin",
-    "require_owner_or_manager",
+    "require_owner_manager_or_accountant",
     "ActivityLog",
     "User",
     "Expense",

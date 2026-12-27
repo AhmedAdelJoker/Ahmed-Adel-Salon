@@ -10,6 +10,7 @@ target_fingerprint: "sha256:fc6e79644065918da11ebf8dc57f137d0e19ade3335e13104948
 target_path: "C:\\Users\\Ahmed\\Downloads\\Salon-Management-Pro\\frontend\\src\\pages\\cashier\\POS\\index.tsx"
 timestamp: 2026-11-04T19-47-28Z
 slug: frontend-src-pages-cashier-pos-index-tsx
+closed: true
 ---
 # /impeccable critique — تقرير مراجعة تصميمية لصفحة الـ POS (نقطة البيع)
 

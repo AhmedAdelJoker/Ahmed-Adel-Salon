@@ -5,7 +5,10 @@ export {
   EMPTY_CUSTOMER_FORM,
   CUSTOMERS_PAGE_SIZE,
   CUSTOMER_FILTER_TABS,
+  CUSTOMER_SEGMENTS,
+  normalizeCustomerSegment,
 } from "@/features/customers/constants";
+export type { CustomerSegment } from "@/features/customers/constants";
 export {
   customerId,
   getInitials,

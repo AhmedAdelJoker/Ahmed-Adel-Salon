@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { getWaitMinutes, parseServerTimestamp } from "@/features/reception/utils/wait";
 import { normalizeArabic } from "@/features/reception/utils/normalizeArabic";
 import { BOARD_VIRTUALIZE_THRESHOLD, COLUMNS } from "@/features/reception/constants";
+import { BOARD_COLUMNS } from "@/features/reception/generated/boardColumns";
 import type { ReceptionAppointment } from "@/features/reception/types";
 
 const at = (iso: string) => new Date(iso).getTime();
@@ -107,5 +108,27 @@ describe("reception board columns", () => {
   it("waiting column covers the pre-arrival statuses", () => {
     const waiting = COLUMNS.find((c) => c.key === "waiting");
     expect(waiting?.statuses).toEqual(["waiting", "pending", "confirmed"]);
+  });
+
+  it("locks the status grouping to the generated backend map", () => {
+    // The map is generated from backend/app/services/appointments/status.py;
+    // comparing the old hand-written expectation with BOTH the frontend
+    // columns and the generated mirror proves the unification changed no
+    // grouping and fails loudly on any drift.
+    const legacyMap = [
+      { key: "waiting", statuses: ["waiting", "pending", "confirmed"] },
+      { key: "in_service", statuses: ["in_progress"] },
+      { key: "review", statuses: ["completed"] },
+      { key: "cashier", statuses: ["ready_for_payment"] },
+    ];
+    expect(
+      COLUMNS.map((column) => ({ key: column.key, statuses: column.statuses })),
+    ).toEqual(legacyMap);
+    expect(
+      legacyMap.map((column) => ({
+        key: column.key,
+        statuses: [...BOARD_COLUMNS[column.key as keyof typeof BOARD_COLUMNS]],
+      })),
+    ).toEqual(legacyMap);
   });
 });

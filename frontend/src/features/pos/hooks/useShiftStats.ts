@@ -4,7 +4,7 @@ import { toast } from "react-hot-toast";
 
 import { posShiftService } from "@/services/posShiftService";
 import { isOpenShiftStatus } from "@/features/pos/utils";
-import type { POSRecord } from "@/features/pos/types";
+import type { ShiftRecord } from "@/features/pos/types";
 
 export type ShiftLiveStats = Record<string, number>;
 
@@ -23,7 +23,7 @@ export function useShiftStats({
   fetchShift,
   manualCloseRef,
 }: {
-  currentShift: POSRecord | null;
+  currentShift: ShiftRecord | null;
   fetchShift: () => Promise<void>;
   manualCloseRef: MutableRefObject<boolean>;
 }) {
@@ -83,10 +83,7 @@ export function useShiftStats({
   useEffect(() => {
     const closingIn = liveStats?.closing_in_minutes;
     const warnBefore = liveStats?.warning_minutes;
-    const shiftId =
-      currentShift && (currentShift as Record<string, unknown>).id != null
-        ? String((currentShift as Record<string, unknown>).id)
-        : null;
+    const shiftId = currentShift?.id != null ? String(currentShift.id) : null;
     if (
       shiftId &&
       hasOpenShift &&

@@ -103,6 +103,28 @@ def rate_limit(key: str, *, max_requests: int, window_seconds: int):
     return dependency
 
 
+# Customer-directory quotas (CUST-01). Sized for one salon till: an order of
+# magnitude above real use (a cashier rarely issues dozens of customer
+# requests per minute), tight enough that enumerating the directory or
+# walking away with it in bulk becomes impractical.
+CUSTOMERS_READ_LIMIT = rate_limit("customers-read", max_requests=180, window_seconds=60)
+CUSTOMERS_WRITE_LIMIT = rate_limit("customers-write", max_requests=60, window_seconds=60)
+CUSTOMERS_EXPORT_LIMIT = rate_limit("customers-export", max_requests=10, window_seconds=60)
+
+# Heavy-export quota (EXPORTS-01). Every file-producing route on the exports
+# router shares this one bucket: employees, invoices, payroll, expenses,
+# bookings, inventory logs, the financial report PDFs/Excel, the zip bundle and
+# the single-record invoice/payroll PDFs. A bulk export is the cheapest way to
+# walk away with the whole PII/financial database in one request, and it is
+# also the most expensive request the server serves (it loads every matching
+# row and renders the file in memory). 20 per minute is an order of magnitude
+# above real use -- even a month-end close is a handful of files, not dozens --
+# while a scripted dump or a runaway retry loop hits the wall almost at once.
+# The customer exports keep their own tighter CUSTOMERS_EXPORT_LIMIT above;
+# they are deliberately not double-counted against this bucket.
+EXPORTS_FILE_LIMIT = rate_limit("exports-file", max_requests=20, window_seconds=60)
+
+
 def rate_limit_for_credentials(username: str) -> int | None:
     """Quota check for login attempts that carry a username.
 

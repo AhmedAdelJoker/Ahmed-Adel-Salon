@@ -21,7 +21,6 @@ from app.core.working_hours import (
 )
 from app.models.employee import Employee
 from app.schemas.business_settings import ShopSettingsUpdate, WorkingHoursSettingsUpdate
-from app.services.scheduling_service import get_available_time_slots
 from tests.helpers import auth_headers, make_user
 
 
@@ -349,7 +348,7 @@ def test_accountant_cannot_write_working_hours(client, db_session):
 
 
 def test_accountant_cannot_change_hours_through_business_settings(client, db_session):
-    """`require_owner_or_manager` admits accountants, so the hours guard is explicit."""
+    """`require_owner_manager_or_accountant` admits accountants, so the hours guard is explicit."""
     make_user(db_session, username="acc1", password="Accountant123", role="accountant")
     resp = client.patch(
         "/api/v1/business-settings/working-hours",
@@ -443,14 +442,3 @@ def test_available_slots_cover_the_overnight_tail(client, db_session):
     assert "22:00" in slots
     assert "01:30" in slots
     assert "02:00" not in slots
-
-
-def test_get_available_time_slots_returns_empty_for_closed_day(db_session):
-    from app.models.business_settings import BusinessSettings
-
-    row = BusinessSettings(salon_name="SalonPro", currency="EGP")
-    row.working_hours = {"saturday": {"is_open": False, "open_time": None, "close_time": None}}
-    db_session.add(row)
-    db_session.commit()
-
-    assert get_available_time_slots(db_session, 1, date(2026, 9, 26)) == []

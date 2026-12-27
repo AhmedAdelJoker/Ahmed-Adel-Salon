@@ -3,6 +3,7 @@ import { Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/core/utils";
 import { Money } from "@/components/shared/Money";
+import { moneyToNumber } from "@/features/invoices/utils/invoice";
 import { getInvoiceStatusConfig } from "@/features/customers/utils/customer";
 import { TabsContent } from "@/components/ui/tabs";
 import { useTranslation } from "react-i18next";
@@ -91,7 +92,7 @@ export default function CustomerInvoicesTab({
                         )}
                       </td>
                       <td className="px-3 py-2 text-xs font-black text-success">
-                        <Money value={Number(inv.total_amount) || 0} />
+                        <Money value={moneyToNumber(inv.total_amount)} />
                       </td>
                       <td className="px-3 py-2">
                         <span

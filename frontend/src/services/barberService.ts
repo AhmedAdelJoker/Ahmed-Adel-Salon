@@ -40,8 +40,8 @@ export const barberService = {
     return normalizeItemResponse(response);
   },
 
-  list: async () => {
-    const response = await api.get("/barbers");
+  list: async (params?: { limit?: number; offset?: number; search?: string }) => {
+    const response = await api.get("/barbers", { params });
     return normalizeListResponse(response);
   },
 
@@ -87,6 +87,41 @@ export const barberService = {
 
   getAppointmentById: async (id) => {
     const response = await api.get(`/barber/appointments/${id}`);
+    return normalizeItemResponse(response);
+  },
+
+  /** The tip already recorded for an appointment (0 when none). */
+  getTip: async (appointmentId) => {
+    const response = await api.get(`/barber/appointments/${appointmentId}/tip`);
+    return normalizeItemResponse(response);
+  },
+
+  /** Record or correct the tip: one row per appointment, never appended. */
+  saveTip: async (appointmentId, amount) => {
+    const response = await api.post(
+      `/barber/appointments/${appointmentId}/tip`,
+      { amount },
+    );
+    return normalizeItemResponse(response);
+  },
+
+  /**
+   * Freeze the service timer server-side. A pause used to live only in the
+   * browser, so a reload mid-cut restarted the clock from `started_at` and
+   * the pause was forgotten.
+   */
+  pauseTimer: async (appointmentId) => {
+    const response = await api.post(
+      `/barber/appointments/${appointmentId}/timer/pause`,
+    );
+    return normalizeItemResponse(response);
+  },
+
+  /** Resume a paused timer; the pause duration is banked server-side. */
+  resumeTimer: async (appointmentId) => {
+    const response = await api.post(
+      `/barber/appointments/${appointmentId}/timer/resume`,
+    );
     return normalizeItemResponse(response);
   },
 };

@@ -91,12 +91,14 @@ const SuccessOverlay = () => {
       invoice.customerName ||
       completedCustomerName ||
       t("receipt.walk_in_customer");
-    const createdAt = new Date(
-      invoice.created_at || invoice.createdAt || new Date(),
-    ).toLocaleString(locale, {
-      dateStyle: "short",
-      timeStyle: "short",
-    });
+    const createdAtValue = invoice.created_at || invoice.createdAt;
+    const createdAt = (createdAtValue ? new Date(createdAtValue) : new Date()).toLocaleString(
+      locale,
+      {
+        dateStyle: "short",
+        timeStyle: "short",
+      },
+    );
     const paymentMethod = (
       invoice.payment_method ||
       invoice.paymentMethod ||

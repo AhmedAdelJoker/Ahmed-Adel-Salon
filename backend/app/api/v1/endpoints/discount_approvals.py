@@ -3,7 +3,7 @@ from decimal import Decimal
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session, joinedload
 
-from app.api.deps import require_cashier_manager_owner, require_owner_or_manager
+from app.api.deps import require_cashier_manager_owner, require_discount_approver
 from app.db.session import get_db
 from app.models.discount_approval_request import DiscountApprovalRequest
 from app.models.invoice import Invoice
@@ -15,7 +15,8 @@ from app.schemas.discount_approval import (
 )
 from app.services.activity_service import log_activity
 from app.services.approval_events import record_approval_event
-from app.core.clock import utc_now_naive
+from app.core.clock import utc_now_naive, utc_to_salon_naive
+from app.services.expense_governance import month_is_approved
 
 router = APIRouter(prefix="/discount-approvals", tags=["Discount Approvals"])
 
@@ -126,7 +127,7 @@ def approve_discount_request(
     request_id: int,
     payload: DiscountApprovalDecision,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_discount_approver),
 ):
     row = db.query(DiscountApprovalRequest).filter(DiscountApprovalRequest.id == request_id).first()
     if not row:
@@ -152,6 +153,18 @@ def approve_discount_request(
             detail="الفاتورة مرتبطة بوردية تمت تسوية درجها — لا يمكن تعديلها",
         )
 
+    # An approved month is sealed. Approving a discount rewrites the invoice's
+    # totals and would make the closed statement stop describing its month;
+    # the invoice-adjustment path already refuses this. The month is the
+    # salon's month, so convert the stored UTC stamp first.
+    if invoice.created_at is not None and month_is_approved(
+        db, utc_to_salon_naive(invoice.created_at)
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail="الشهر معتمد ومقفل — لا يمكن اعتماد خصم على فواتيره",
+        )
+
 
     # Atomic claim: only one reviewer can move a pending request forward.
     claimed = (
@@ -171,7 +184,15 @@ def approve_discount_request(
 
     requested_discount = Decimal(str(row.requested_discount_amount or 0))
     if requested_discount > subtotal:
-        requested_discount = subtotal
+        # Refuse instead of silently granting less than was requested: the
+        # approver saw the requested figure and the invoice would disagree
+        # with the decision record. The pending claim above is rolled back so
+        # the request stays reviewable.
+        db.rollback()
+        raise HTTPException(
+            status_code=400,
+            detail="الخصم المطلوب يتجاوز إجمالي الفاتورة قبل الخصم",
+        )
 
     invoice.discount_amount = requested_discount
     # Recompute VAT + final total so approval never drops tax:
@@ -179,6 +200,11 @@ def approve_discount_request(
     from app.core.invoice_totals import recompute_invoice_totals
 
     recompute_invoice_totals(invoice)
+
+    # The stored PDF shows the pre-discount total; sending or downloading it
+    # after this approval would hand the customer a document that disagrees
+    # with the invoice. Regenerate on next read.
+    invoice.pdf_path = None
 
     row.status = "approved"
     row.decision_note = payload.decision_note
@@ -215,7 +241,7 @@ def reject_discount_request(
     request_id: int,
     payload: DiscountApprovalDecision,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_discount_approver),
 ):
     row = db.query(DiscountApprovalRequest).filter(DiscountApprovalRequest.id == request_id).first()
     if not row:

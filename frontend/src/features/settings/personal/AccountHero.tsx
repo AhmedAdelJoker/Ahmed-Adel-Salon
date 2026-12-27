@@ -13,7 +13,7 @@ type AccountHeroProps = {
   roleLabel: string;
   isBarber: boolean;
   completeness: { done: number; total: number };
-  onAvatarUpload: (e: React.ChangeEvent<HTMLInputElement>) => Promise<void>;
+  onAvatarUpload?: (e: React.ChangeEvent<HTMLInputElement>) => Promise<void>;
 };
 
 /**
@@ -71,12 +71,14 @@ export function AccountHero({
               </div>
             ) : null}
           </div>
-          <span
-            className="absolute -bottom-1 -end-1 flex size-6 items-center justify-center rounded-full border-2 border-raised bg-accent text-white"
-            aria-hidden="true"
-          >
-            <Camera size={11} />
-          </span>
+          {onAvatarUpload ? (
+            <span
+              className="absolute -bottom-1 -end-1 flex size-6 items-center justify-center rounded-full border-2 border-raised bg-accent text-white"
+              aria-hidden="true"
+            >
+              <Camera size={11} />
+            </span>
+          ) : null}
         </div>
 
         <div className="min-w-0 flex-1">
@@ -113,18 +115,20 @@ export function AccountHero({
           </p>
         </div>
 
-        <label className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-line bg-raised px-4 text-xs font-semibold text-content transition-colors duration-base hover:border-accent/40 hover:text-accent focus-within:ring-2 focus-within:ring-accent/50 sm:w-auto">
-          <Upload size={14} aria-hidden="true" />
-          {t("personalSettings.changePhoto")}
-          <input
-            type="file"
-            className="sr-only"
-            accept="image/*"
-            onChange={onAvatarUpload}
-            disabled={avatarLoading}
-            aria-label={t("personalSettings.changePhoto")}
-          />
-        </label>
+        {onAvatarUpload ? (
+          <label className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-line bg-raised px-4 text-xs font-semibold text-content transition-colors duration-base hover:border-accent/40 hover:text-accent focus-within:ring-2 focus-within:ring-accent/50 sm:w-auto">
+            <Upload size={14} aria-hidden="true" />
+            {t("personalSettings.changePhoto")}
+            <input
+              type="file"
+              className="sr-only"
+              accept="image/*"
+              onChange={onAvatarUpload}
+              disabled={avatarLoading}
+              aria-label={t("personalSettings.changePhoto")}
+            />
+          </label>
+        ) : null}
       </div>
     </PremiumCard>
   );

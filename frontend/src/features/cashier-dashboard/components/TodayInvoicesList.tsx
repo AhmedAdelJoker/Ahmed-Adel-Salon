@@ -26,15 +26,21 @@ import { formatCurrency } from "@/lib/core/utils";
 import { TABLE_PAGE_SIZE, usePagedRows } from "@/lib/ui/tablePagination";
 import type { TodayInvoice } from "@/features/cashier-dashboard/types";
 
+function escapeRegExp(string: string): string {
+  return string.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 export function highlightText(
   text: string | number | null | undefined,
   query: string,
 ): ReactNode {
   if (!query || !text) return text as ReactNode;
-  const regex = new RegExp(`(${query})`, "gi");
+  const safeQuery = escapeRegExp(query);
+  const regex = new RegExp(`(${safeQuery})`, "gi");
   const parts = String(text).split(regex);
   return parts.map((part, i) =>
-    regex.test(part) ? (
+    // Use a new regex instance per test to avoid lastIndex mutation issues with /g flag
+    new RegExp(safeQuery, "i").test(part) ? (
       <mark
         key={i}
         className="bg-accent/20 text-accent font-bold rounded-sm px-0.5"

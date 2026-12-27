@@ -22,6 +22,7 @@ import { adaptObject } from "@/services/apiAdapter";
 import { paymentLabel } from "@/features/financial-reports/utils";
 import type { PresetId } from "@/features/financial-reports/constants";
 import { presetRange } from "@/features/financial-reports/hooks/financialRange";
+import { readFinancialUrl } from "@/features/financial-reports/urlState";
 import {
   EMPTY_SUMMARY,
   formatSignedPct,
@@ -59,15 +60,10 @@ export function useFinancialReports() {
   // in the same commit race and the second overwrites the first.
   const [searchParams] = useSearchParams();
   const initial = useMemo(() => {
-    const validPreset = (["today", "week", "month", "lastMonth", "ytd", "quarter"] as const).find(
-      (id) => searchParams.get("preset") === id,
-    );
-    if (validPreset) return { ...presetRange(validPreset), preset: validPreset as PresetId };
-    const from = searchParams.get("from") ?? "";
-    const to = searchParams.get("to") ?? "";
-    const dayOk = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
-    if (dayOk(from) && dayOk(to)) return { from, to, preset: "month" as PresetId };
-    return { ...presetRange("month"), preset: "month" as PresetId };
+    // The codec owns the precedence rules (preset wins over raw dates, real
+    // calendar days only) - see features/financial-reports/urlState.ts.
+    const state = readFinancialUrl(searchParams);
+    return { from: state.range.from, to: state.range.to, preset: state.preset };
     // Initial mount only — later param writes are this hook's own echo.
   }, []);
   const [fromDate, setFromDate] = useState(initial.from);

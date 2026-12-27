@@ -16,7 +16,7 @@ from app.core.config import settings
 from app.api.deps import (
     require_cashbox_approver,
     require_cashier_manager_owner,
-    require_owner_or_manager,
+    require_owner_manager_or_accountant,
     require_roles,
     require_shift_operator,
 )
@@ -88,10 +88,43 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/pos-shifts", tags=["POS Shifts"])
 
+# Roles that may act on the salon's single open shift when it belongs to
+# somebody else (mirrors the fallback in `app.api.deps.get_current_active_shift`).
+SHIFT_SUPERVISOR_ROLES = {"manager", "owner", "admin"}
+
+
+def _current_shift_for(db: Session, current_user: User) -> Optional[PosShift]:
+    """The open shift this user acts on.
+
+    Own shift wins. A supervisor with no shift of their own falls back to
+    the salon's open shift: otherwise a manager saw "no shift open" (and the
+    open-shift form) while a cashier's shift was running, could not close it
+    from the POS, and the drawer stayed locked with nobody able to settle it.
+    Cashiers never see anybody else's shift here -- `close_shift` would refuse
+    them anyway, and the till must not pretend they own it.
+    """
+    own_shift = (
+        db.query(PosShift)
+        .options(joinedload(PosShift.user))
+        .filter(PosShift.user_id == current_user.id, PosShift.status == "open")
+        .first()
+    )
+    if own_shift is not None:
+        return own_shift
+    if normalize_role(current_user.role) in SHIFT_SUPERVISOR_ROLES:
+        return (
+            db.query(PosShift)
+            .options(joinedload(PosShift.user))
+            .filter(PosShift.status == "open")
+            .first()
+        )
+    return None
+
+
 @router.post("/auto-close-expired")
 def auto_close_expired_shifts_endpoint(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager)
+    current_user: User = Depends(require_owner_manager_or_accountant)
 ):
     """Trigger global auto-close check for all shifts."""
     count = auto_close_expired_shifts(db)
@@ -105,11 +138,7 @@ def get_current_shift(
     # Proactively check and close all expired shifts
     auto_close_expired_shifts(db)
 
-    shift = db.query(PosShift).options(joinedload(PosShift.user)).filter(
-        PosShift.user_id == current_user.id,
-        PosShift.status == "open"
-    ).first()
-    return shift
+    return _current_shift_for(db, current_user)
 
 @router.get("/current/stats")
 def get_current_shift_stats(
@@ -127,11 +156,7 @@ def get_current_shift_stats(
     """
     auto_close_expired_shifts(db)
 
-    shift = (
-        db.query(PosShift)
-        .filter(PosShift.user_id == current_user.id, PosShift.status == "open")
-        .first()
-    )
+    shift = _current_shift_for(db, current_user)
     if shift is None:
         return {"shift_id": None, "stats": None}
 
@@ -150,6 +175,11 @@ def get_current_shift_stats(
         start=opened_at,
         end=now_utc,
         opening_cash=shift.opening_cash,
+        # Same attribution as close_shift: the shift link wins, NULL-link rows
+        # fall back to creator+window. Without it the live "expected" tile and
+        # the stamped close figure could disagree on a shift that carries
+        # invoices raised by another operator.
+        shift_id=shift.id,
     )
 
     rules = get_financial_policy(db)
@@ -219,7 +249,7 @@ def open_shift(
                 status_code=400,
                 detail="لا يمكن فتح الوردية خارج ساعات عمل المحل الرسمية",
             )
-        if str(current_user.role or "").lower() not in SHIFT_OVERRIDE_ROLES:
+        if normalize_role(current_user.role) not in SHIFT_OVERRIDE_ROLES:
             raise HTTPException(
                 status_code=403,
                 detail="فتح الوردية خارج الدوام متاح للمدير والمالك فقط",
@@ -413,7 +443,7 @@ def close_shift(
         close_reviewer is None
         and discrepancy_limit > 0
         and abs(variance) > discrepancy_limit
-        and str(current_user.role or "").lower() in managed_roles
+        and normalize_role(current_user.role) in managed_roles
     ):
         close_reviewer = current_user
 
@@ -522,6 +552,8 @@ def get_shift_stats(
         start=opened_at,
         end=end,
         opening_cash=shift.opening_cash,
+        # Same attribution as the live tile and close_shift.
+        shift_id=shift.id,
     )
 
     return {
@@ -550,7 +582,7 @@ def get_shift_stats(
 def get_daily_summary(
     date_str: Optional[str] = None, # YYYY-MM-DD
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager)
+    current_user: User = Depends(require_owner_manager_or_accountant)
 ):
     if date_str:
         try:
@@ -901,7 +933,7 @@ def get_daily_summary_archive(
     end_date: Optional[str] = None,
     limit: int = 30,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     """Archive of daily summaries for a date range, newest day first.
 
@@ -1147,7 +1179,7 @@ def get_cash_settlement(
     date_str: Optional[str] = None,  # YYYY-MM-DD
     detail: str = "full",  # full | summary (summary strips ledgers, keeps totals/audits)
     db: Session = Depends(get_consistent_read_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     """Drawer reconciliation for one salon day.
 
@@ -1656,7 +1688,7 @@ def get_cash_settlement(
 def get_cash_settlement_shift_detail(
     shift_id: int,
     db: Session = Depends(get_consistent_read_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     """One shift's full settlement ledger (invoices, expenses, movements).
 
@@ -1688,7 +1720,7 @@ def get_cash_settlement_archive(
     start_date: Optional[str] = None,
     end_date: Optional[str] = None,
     db: Session = Depends(get_consistent_read_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     """Per-day drawer-settlement status for an archive strip.
 
@@ -1971,7 +2003,7 @@ def approve_cash_settlement(
         .first()
     )
     if settled_audit is not None and settled_audit.created_by_user_id == current_user.id:
-        if str(current_user.role or "").lower() not in ("owner", "admin"):
+        if normalize_role(current_user.role) not in ("owner", "admin"):
             raise HTTPException(
                 status_code=403,
                 detail="لا يمكنك اعتماد تسوية سجّلتها بنفسك — يجب أن يعتمدها شخص آخر",
@@ -2067,7 +2099,7 @@ def reopen_cash_settlement(
 def export_cash_settlement_xlsx(
     date_str: Optional[str] = None,
     db: Session = Depends(get_consistent_read_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     """Server XLSX for one salon day: summary sheet totals + one detail row
     per shift, built from the same assembly as the JSON endpoint."""
@@ -2130,7 +2162,7 @@ def list_shifts(
 ):
     query = db.query(PosShift).options(joinedload(PosShift.user))
     # Supervisory roles audit/reprint any shift; a cashier sees their own only.
-    if str(current_user.role or "").lower() not in {"owner", "manager", "admin", "accountant"}:
+    if normalize_role(current_user.role) not in {"owner", "manager", "admin", "accountant"}:
         query = query.filter(PosShift.user_id == current_user.id)
     return query.order_by(PosShift.id.desc()).all()
 
@@ -2140,28 +2172,30 @@ def get_total_cash_balance(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_cashier_manager_owner)
 ):
-    """Returns the total expected cash balance in the shop drawer (opening + sales)."""
+    """Returns the total expected cash balance in the shop drawer.
+
+    Opening float plus net cash movement: cash sales minus cash expenses and
+    cash refunds. Summing only `cash_sales` (the old behaviour) ignored the
+    expenses paid out of the drawer and the refunds that left it, so the POS
+    header showed more cash than the shift would ever reconcile.
+    """
     # Sum up all currently open shifts
     open_shifts = db.query(PosShift).filter(PosShift.status == "open").all()
-    
-    total_opening = Decimal("0.00")
-    if open_shifts:
-        total_opening = sum(Decimal(str(s.opening_cash)) for s in open_shifts)
-    
-    # Calculate sales for these shifts (drafts excluded; the shared window and
-    # arithmetic, so the drawer figure agrees with the shift that is counted).
-    # Both bounds must be UTC to line up with the invoice stamps.
+
+    # The shared window arithmetic already nets expenses and refunds and adds
+    # the opening float -- the exact figure close_shift stamps.
     now_utc = utc_now_naive()
-    total_sales = Decimal("0.00")
+    total_balance = Decimal("0.00")
     for s in open_shifts:
         totals = shift_window_totals(
             db,
             user_id=s.user_id,
             start=coerce_naive(s.opened_at) or now_utc,
             end=now_utc,
+            opening_cash=s.opening_cash,
+            shift_id=s.id,
         )
-        # Only cash sales affect the physical drawer
-        total_sales += totals["cash_sales"]
+        total_balance += totals["expected_closing_cash"]
 
     # Return as float to ensure JSON compatibility
-    return {"total_balance": float(total_opening + total_sales)}
+    return {"total_balance": float(total_balance)}

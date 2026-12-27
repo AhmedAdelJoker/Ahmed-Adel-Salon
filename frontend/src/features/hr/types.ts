@@ -82,6 +82,33 @@ export type OnboardingStepRecord = {
   completedById: number | null;
 };
 
+/**
+ * One row of `GET /employees/onboarding-summary` (F-08): onboarding progress
+ * for a recent hire — newest hire first, max 25 rows.
+ *
+ * ⚠️ Deliberately snake_case: it mirrors the endpoint's JSON verbatim, unlike
+ * the camelCase `OnboardingStepRecord` above, which is normalized per profile.
+ * `steps_total === 0` means the hire has no checklist yet (a legacy row, or a
+ * profile never opened) — render it as "not started", never as complete.
+ * `pending_steps` excludes skipped steps and arrives ordered by position;
+ * `hire_date` is `YYYY-MM-DD` (the endpoint filters nulls out — typed nullable
+ * anyway, because a panel must not crash on a data accident).
+ */
+export type OnboardingSummaryRecord = {
+  employee_id: number;
+  full_name: string;
+  hire_date: string | null;
+  steps_done: number;
+  steps_total: number;
+  pending_steps: {
+    id: number;
+    step_key: string;
+    position: number;
+    title_ar: string;
+    title_en: string;
+  }[];
+};
+
 /** The two things the archive dialog asks, before it writes a departure. */
 export type ArchiveForm = {
   reason: string;

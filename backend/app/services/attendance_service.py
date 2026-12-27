@@ -757,7 +757,6 @@ def compute_absence_today(db: Session) -> dict:
     shop closes. Employees on leave or not scheduled are labelled
     accordingly and never count as absent.
     """
-    from app.models.employee_time_off import EmployeeTimeOff
     from app.models.employee_working_hour import EmployeeWorkingHour
     from app.models.leave_request import LeaveRequest
     from app.services.absence_service import _hire_date
@@ -772,12 +771,8 @@ def compute_absence_today(db: Session) -> dict:
     closes_at = closing_datetime(today, cfg) if day_open else None
     day_ended = bool(closes_at is not None and now >= closes_at)
 
-    leaves_today = {
-        r[0]
-        for r in db.query(EmployeeTimeOff.employee_id)
-        .filter(EmployeeTimeOff.off_date == today)
-        .all()
-    }
+    # Approved leave requests are the only leave source now: the legacy
+    # employee_time_off table was drained into them and dropped.
     approved_leaves = (
         db.query(LeaveRequest)
         .filter(
@@ -787,7 +782,7 @@ def compute_absence_today(db: Session) -> dict:
         )
         .all()
     )
-    leaves_today.update(r.employee_id for r in approved_leaves)
+    leaves_today = {r.employee_id for r in approved_leaves}
 
     punched_today = {
         r[0]

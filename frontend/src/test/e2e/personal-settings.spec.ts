@@ -24,14 +24,19 @@ async function signIn(page: Page) {
 }
 
 async function storedTheme(page: Page): Promise<string> {
-  return page.evaluate(async () => {
-    const token = localStorage.getItem("token") ?? "";
+  // The session cookie is httpOnly: page JS cannot read it, but the Playwright
+  // context can.
+  const token =
+    (await page.context().cookies()).find(
+      (cookie) => cookie.name === "salonpro_access",
+    )?.value ?? "";
+  return page.evaluate(async (accessToken) => {
     const res = await fetch("http://127.0.0.1:18001/api/v1/preferences", {
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { Authorization: `Bearer ${accessToken}` },
     });
     const data = (await res.json()) as { theme?: string };
     return data.theme ?? "";
-  });
+  }, token);
 }
 
 test.describe("unified personal settings", () => {

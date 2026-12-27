@@ -19,6 +19,16 @@ export { PayrollPeriodLockControl } from "@/features/payroll/components/PayrollP
 export { PayrollExportBuilder } from "@/features/payroll/components/PayrollExportBuilder";
 export { PayrollAnomalies } from "@/features/payroll/components/PayrollAnomalies";
 export { PayrollCurrencyControl } from "@/features/payroll/components/PayrollCurrencyControl";
+export { ArchiveKpiStrip } from "@/features/payroll/components/archive/ArchiveKpiStrip";
+export { ArchiveDetailDialog } from "@/features/payroll/components/archive/ArchiveDetailDialog";
+export { ArchiveStatusChips } from "@/features/payroll/components/archive/ArchiveStatusChips";
+export { ArchiveBulkBar } from "@/features/payroll/components/archive/ArchiveBulkBar";
+export { ArchiveDeleteDialogs } from "@/features/payroll/components/archive/ArchiveDeleteDialogs";
+export { ArchivePager } from "@/features/payroll/components/archive/ArchivePager";
+export { ArchiveFilterPanel } from "@/features/payroll/components/archive/ArchiveFilterPanel";
+export { ArchiveMobileCards } from "@/features/payroll/components/archive/ArchiveMobileCards";
+export { ArchiveDesktopTable } from "@/features/payroll/components/archive/ArchiveDesktopTable";
+export type { SortDir, SortKey } from "@/features/payroll/components/archive/ArchiveDesktopTable";
 export { usePayrollMoney } from "@/features/payroll/hooks/usePayrollMoney";
 export { usePayrollArchiveFilters } from "@/features/payroll/hooks/usePayrollArchiveFilters";
 export {

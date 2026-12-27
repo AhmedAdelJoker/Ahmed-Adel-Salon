@@ -4,7 +4,6 @@ from app.core.clock import salon_now
 from app.models.activity_log import ActivityLog
 from app.models.employee import Employee
 from app.models.employee_document import EmployeeDocument
-from app.models.employee_time_off import EmployeeTimeOff
 from app.models.leave_request import LeaveRequest
 from tests.helpers import auth_headers, make_user
 
@@ -37,9 +36,10 @@ def test_stats_requires_auth(client):
 def test_on_leave_today_comes_from_leave_tables_not_suspended(client, db_session):
     """`suspended` is an administrative state, never a leave.
 
-    "On leave today" is the union of approved leave requests covering the
-    salon's today and today's time-off rows, one count per person. A
-    suspended employee with no leave row counts as suspended only.
+    "On leave today" counts approved leave requests covering the salon's
+    today, one count per person. (The legacy employee_time_off union arm was
+    drained into leave_requests and dropped with its table.) A suspended
+    employee with no leave row counts as suspended only.
     """
     _, headers = _owner(client, db_session)
     today = salon_now().date()
@@ -66,8 +66,8 @@ def test_on_leave_today_comes_from_leave_tables_not_suspended(client, db_session
         )
     )
 
-    time_off = _seed(db_session, "Time Off Today", "01110000003")
-    db_session.add(EmployeeTimeOff(employee_id=time_off.id, off_date=today))
+    # No leave row at all: not on leave, whatever legacy rows used to say.
+    _seed(db_session, "No Leave Today", "01110000003")
 
     both = _seed(db_session, "Leave And Time Off", "01110000004")
     db_session.add(
@@ -79,7 +79,6 @@ def test_on_leave_today_comes_from_leave_tables_not_suspended(client, db_session
             status="approved",
         )
     )
-    db_session.add(EmployeeTimeOff(employee_id=both.id, off_date=today))
 
     _seed(db_session, "Suspended One", "01110000005", status="suspended")
     db_session.commit()
@@ -87,7 +86,7 @@ def test_on_leave_today_comes_from_leave_tables_not_suspended(client, db_session
     resp = client.get("/api/v1/employees/stats", headers=headers)
     assert resp.status_code == 200, resp.text
     body = resp.json()
-    assert body["onLeaveToday"] == 3
+    assert body["onLeaveToday"] == 2
     assert body["suspended"] == 1
 
 

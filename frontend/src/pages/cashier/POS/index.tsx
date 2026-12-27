@@ -30,8 +30,9 @@ import { PageShell } from "@/components/shared/PageShell";
 import { useOfflineSync } from "@/lib/offline/useOfflineSync";
 import { useBarcodeScanner } from "@/features/pos/hooks/useBarcodeScanner";
 import { findScannableItem } from "@/features/pos/domain/barcode";
+import { shouldIgnorePOSShortcut } from "@/features/pos/utils";
 import type { ID } from "@/types/common";
-import type { POSRecord } from "@/features/pos/types";
+import type { AppointmentServiceRecord } from "@/features/pos/types";
 
 /**
  * Navigation state `/bookings` passes with `handleTransferToPOS`. A booking
@@ -42,7 +43,7 @@ interface BookingHandoffState {
   bookingId?: ID;
   customerId?: ID;
   barberId?: ID;
-  services?: POSRecord[];
+  services?: AppointmentServiceRecord[];
 }
 
 const POSLayout = () => {
@@ -165,6 +166,10 @@ const POSLayout = () => {
     };
 
     const handleKeyDown = (event: KeyboardEvent) => {
+      // A dialog owns the keyboard while it is open (focus trap), and money
+      // keys must not fire while a field is focused: F8 behind the approval
+      // dialog used to click the hidden checkout button.
+      if (shouldIgnorePOSShortcut(event)) return;
       if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
         event.preventDefault();
         clickCheckout();

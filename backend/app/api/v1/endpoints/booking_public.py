@@ -5,6 +5,7 @@ from datetime import date, datetime, timedelta
 from typing import Any, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from sqlalchemy import or_
 
@@ -19,7 +20,6 @@ from app.models.appointment import Appointment
 from app.models.appointment_service import AppointmentService
 from app.models.business_settings import BusinessSettings
 from app.models.employee_working_hour import EmployeeWorkingHour
-from app.models.employee_time_off import EmployeeTimeOff
 from app.models.notification import Notification
 
 from app.schemas.booking import PublicBookingCreate, PublicBookingResponse
@@ -32,6 +32,7 @@ from app.core.employee_rules import (
 from app.core.rate_limit import rate_limit
 from app.core.working_hours import public_payload
 from app.services import booking_scheduler
+from app.services.appointments.slot_rules import translate_slot_integrity_error
 from app.services.meta_whatsapp_service import send_booking_confirmation_template
 
 router = APIRouter(prefix="/public", tags=["Public Booking"])
@@ -573,7 +574,20 @@ def create_public_booking(
             )
             .all()
         )
-        
+
+        # The availability probe below is read-only, so lock every candidate
+        # chair first -- the same row lock the explicit-barber path takes --
+        # in id order so two requests can never deadlock. The second request
+        # waits here and then reads the first one's committed appointment.
+        if barbers:
+            (
+                db.query(Employee)
+                .filter(Employee.id.in_([b.id for b in barbers]))
+                .order_by(Employee.id.asc())
+                .with_for_update()
+                .all()
+            )
+
         try:
             barber = booking_scheduler.auto_assign_barber(
                 db,
@@ -603,15 +617,25 @@ def create_public_booking(
         appointment_time=payload.appointment_time,
         status="pending",
         notes=payload.notes,
+        # Nobody at the salon typed this in: it came from the public site.
+        # Leaving the model default ("shop") made every online booking look
+        # like a counter sale in the source filters and analytics.
+        booking_source="online",
         created_by_user_id=None,
         updated_by_user_id=None,
     )
     db.add(appointment)
-    db.flush()
+    try:
+        db.flush()
 
-    _rebuild_appointment_services_public(db, appointment, payload.services)
+        _rebuild_appointment_services_public(db, appointment, payload.services)
 
-    db.commit()
+        db.commit()
+    except IntegrityError as exc:
+        # The partial unique index on (barber, date, time) is the backstop on
+        # engines without row locks (SQLite). A race must read as a 409 the
+        # customer can act on -- "اختر وقتًا آخر" -- not a 500.
+        translate_slot_integrity_error(db, exc)
     db.refresh(appointment)
 
     # إشعارات داخل النظام

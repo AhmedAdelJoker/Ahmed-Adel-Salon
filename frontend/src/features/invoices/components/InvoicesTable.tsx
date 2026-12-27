@@ -50,6 +50,7 @@ import {
   invoiceStatusLabel,
   invoiceTotal,
   isInvoiceEditable,
+  moneyToNumber,
   type InvoiceRecord,
 } from "@/features/invoices/utils/invoice";
 
@@ -73,6 +74,8 @@ export interface InvoicesTableProps {
   onOpenPdf: (invoice: InvoiceRecord) => void;
   onSendWhatsapp: (invoice: InvoiceRecord) => void;
   onRequestAdjustment: (invoice: InvoiceRecord) => void;
+  /** Mirrors the server write gate: cashier/manager/admin/owner only. */
+  canRequestAdjustment?: boolean;
   onResetFilters: () => void;
   onRetry?: () => void;
   onCreateFromPos?: () => void;
@@ -167,6 +170,7 @@ function RowActions({
   onOpenPdf,
   onSendWhatsapp,
   onRequestAdjustment,
+  canRequestAdjustment = true,
   compact = false,
 }: {
   invoice: InvoiceRecord;
@@ -177,6 +181,7 @@ function RowActions({
   onOpenPdf: (invoice: InvoiceRecord) => void;
   onSendWhatsapp: (invoice: InvoiceRecord) => void;
   onRequestAdjustment: (invoice: InvoiceRecord) => void;
+  canRequestAdjustment?: boolean;
   compact?: boolean;
 }) {
   const { t } = useTranslation("invoices");
@@ -216,13 +221,15 @@ function RowActions({
           <MessageCircle size={14} /> {t("actions.sendWhatsapp")}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem
-          disabled={!editable}
-          onSelect={() => onRequestAdjustment(invoice)}
-          className="text-warning focus:text-warning"
-        >
-          <ShieldCheck size={14} /> {t("actions.requestAdjustment")}
-        </DropdownMenuItem>
+        {canRequestAdjustment && (
+          <DropdownMenuItem
+            disabled={!editable}
+            onSelect={() => onRequestAdjustment(invoice)}
+            className="text-warning focus:text-warning"
+          >
+            <ShieldCheck size={14} /> {t("actions.requestAdjustment")}
+          </DropdownMenuItem>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -287,6 +294,7 @@ export function InvoicesTable({
   onOpenPdf,
   onSendWhatsapp,
   onRequestAdjustment,
+  canRequestAdjustment,
   onResetFilters,
   onRetry,
   onCreateFromPos,
@@ -307,8 +315,24 @@ export function InvoicesTable({
       const id = invoiceId(invoice);
       return id != null && (selectedIds?.has(id) ?? false);
     });
+  const pageSomeSelected =
+    !!onToggleSelectPage &&
+    filteredInvoices.some((invoice) => {
+      const id = invoiceId(invoice);
+      return id != null && (selectedIds?.has(id) ?? false);
+    });
+  const headerIndeterminate = pageSomeSelected && !pageAllSelected;
 
-  if (loading && filteredInvoices.length === 0) return <LoadingSkeleton />;
+  if (loading && filteredInvoices.length === 0) {
+    // The skeleton is decorative; a polite status announces the wait to
+    // screen readers instead of leaving them with an empty region.
+    return (
+      <div role="status" aria-live="polite">
+        <LoadingSkeleton />
+        <span className="sr-only">{t("table.loading")}</span>
+      </div>
+    );
+  }
 
   if (error && filteredInvoices.length === 0) {
     return (
@@ -367,14 +391,13 @@ export function InvoicesTable({
     event: React.KeyboardEvent<HTMLTableRowElement>,
     invoice: InvoiceRecord,
   ) => {
-    // The row is keyboard-activatable, but the inner buttons (row actions)
-    // bubble their own key events up. Without this guard, Enter on the
-    // actions menu opened the invoice details instead of the menu.
-    if (event.target !== event.currentTarget) return;
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      onSelectInvoice(invoice);
-    }
+    // The row is a pointer convenience, not a button: F2 is the explicit
+    // keyboard command to open the focused invoice's details, while inner
+    // controls (checkbox, actions menu, invoice-number button) keep their own
+    // native Enter/Space behaviour.
+    if (event.key !== "F2") return;
+    event.preventDefault();
+    onSelectInvoice(invoice);
   };
 
   return (
@@ -388,14 +411,25 @@ export function InvoicesTable({
                   <Checkbox
                     aria-label={t("bulk.selectAll")}
                     checked={pageAllSelected}
-                    onCheckedChange={(value) =>
-                      onToggleSelectPage(filteredInvoices, value === true)
+                    aria-checked={
+                      headerIndeterminate ? "mixed" : pageAllSelected
+                    }
+                    data-state={
+                      headerIndeterminate
+                        ? "indeterminate"
+                        : pageAllSelected
+                          ? "checked"
+                          : "unchecked"
+                    }
+                    className="relative data-[state=indeterminate]:border-[var(--accent)] data-[state=indeterminate]:bg-[var(--accent)] data-[state=indeterminate]:after:absolute data-[state=indeterminate]:after:start-1/2 data-[state=indeterminate]:after:top-1/2 data-[state=indeterminate]:after:h-0.5 data-[state=indeterminate]:after:w-2.5 data-[state=indeterminate]:after:-translate-x-1/2 data-[state=indeterminate]:after:-translate-y-1/2 data-[state=indeterminate]:after:rounded-full data-[state=indeterminate]:after:bg-white data-[state=indeterminate]:after:content-['']"
+                    onCheckedChange={() =>
+                      onToggleSelectPage(filteredInvoices, !pageAllSelected)
                     }
                   />
                 </TableHead>
               )}
               {visibleColumns.invoiceNo && (
-                <TableHead scope="col" aria-sort={ariaSort("invoiceNo")} className="w-[150px]">
+                <TableHead scope="col" aria-sort={ariaSort("invoiceNo")} className="group/th w-[150px]">
                   <SortLabel
                     label={t("table.invoice")}
                     sortKey="invoiceNo"
@@ -412,7 +446,7 @@ export function InvoicesTable({
                 </TableHead>
               )}
               {visibleColumns.date && (
-                <TableHead scope="col" aria-sort={ariaSort("date")} className="w-[125px]">
+                <TableHead scope="col" aria-sort={ariaSort("date")} className="group/th w-[125px]">
                   <SortLabel
                     label={t("table.date")}
                     sortKey="date"
@@ -436,7 +470,7 @@ export function InvoicesTable({
                 </TableHead>
               )}
               {visibleColumns.amount && (
-                <TableHead scope="col" aria-sort={ariaSort("amount")} className="w-[135px] text-end">
+                <TableHead scope="col" aria-sort={ariaSort("amount")} className="group/th w-[135px] text-end">
                   <SortLabel
                     label={t("table.amount")}
                     sortKey="amount"
@@ -459,10 +493,7 @@ export function InvoicesTable({
               return (
                 <TableRow
                   key={invoiceId(invoice) ?? index}
-                  tabIndex={0}
-                  role="button"
-                  aria-label={`${t("table.invoice")} ${invoiceNo(invoice)} - ${invoiceCustomer(invoice)}`}
-                  className="group/row cursor-pointer border-line/40 transition-colors hover:bg-accent-soft/25 focus-visible:bg-accent-soft/30 focus-visible:outline-none"
+                  className="group/row cursor-pointer border-line/40 transition-colors hover:bg-accent-soft/25"
                   onClick={() => onSelectInvoice(invoice)}
                   onKeyDown={(event) => handleRowKeyDown(event, invoice)}
                 >
@@ -488,12 +519,20 @@ export function InvoicesTable({
                   )}
                   {visibleColumns.invoiceNo && (
                     <TableCell className="py-2.5">
-                      <span
+                      <button
+                        type="button"
                         dir="ltr"
-                        className="whitespace-nowrap font-mono text-[11px] font-bold tracking-tight text-content"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          onSelectInvoice(invoice);
+                        }}
+                        aria-label={t("actions.viewInvoiceDetails", {
+                          no: invoiceNo(invoice),
+                        })}
+                        className="whitespace-nowrap rounded-md font-mono text-[11px] font-bold tracking-tight text-content underline-offset-4 transition-colors hover:text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                       >
                         {invoiceNo(invoice)}
-                      </span>
+                      </button>
                     </TableCell>
                   )}
                   {visibleColumns.customer && (
@@ -531,7 +570,7 @@ export function InvoicesTable({
                   {visibleColumns.amount && (
                       <TableCell className="py-2.5 text-end">
                         <Money
-                          value={invoiceTotal(invoice)}
+                          value={moneyToNumber(invoiceTotal(invoice))}
                           className="text-[13px] font-black text-accent"
                         />
                       </TableCell>
@@ -550,6 +589,7 @@ export function InvoicesTable({
                         onOpenPdf={onOpenPdf}
                         onSendWhatsapp={onSendWhatsapp}
                         onRequestAdjustment={onRequestAdjustment}
+                        canRequestAdjustment={canRequestAdjustment}
                       />
                     </TableCell>
                   )}
@@ -598,7 +638,7 @@ export function InvoicesTable({
                     <div className="shrink-0 text-end">
                       {visibleColumns.amount && (
                         <Money
-                          value={invoiceTotal(invoice)}
+                          value={moneyToNumber(invoiceTotal(invoice))}
                           className="text-base font-black text-accent"
                         />
                       )}
@@ -660,6 +700,7 @@ export function InvoicesTable({
                           onOpenPdf={onOpenPdf}
                           onSendWhatsapp={onSendWhatsapp}
                           onRequestAdjustment={onRequestAdjustment}
+                          canRequestAdjustment={canRequestAdjustment}
                           compact
                         />
                       </div>

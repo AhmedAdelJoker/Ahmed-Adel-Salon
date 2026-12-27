@@ -9,7 +9,10 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/context/AuthContext";
 import { useBookings } from "@/features/bookings/state/BookingsContext";
+import { canUsePOS, canWriteBookings } from "@/features/bookings/utils/board";
+import WaitlistPanel from "@/features/bookings/components/WaitlistPanel";
 
 /**
  * Header actions. Booking/navigation state comes from the BookingsContext;
@@ -25,6 +28,11 @@ export default function BookingsHeaderActions({
 }) {
   const { viewMode, setViewMode, navigate, openCreate } = useBookings();
   const { t } = useTranslation("bookings");
+  const { user } = useAuth();
+  // Barber/accountant roles can open this page but the write endpoints (and
+  // the POS route) refuse them; do not offer the actions at all (APPT-19).
+  const canWrite = canWriteBookings(user?.role);
+  const canOpenPOS = canUsePOS(user?.role);
   return (
     <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full sm:w-auto overflow-x-auto no-scrollbar pb-1">
       <Button
@@ -37,15 +45,19 @@ export default function BookingsHeaderActions({
         <span className="whitespace-nowrap">{t("header.reception")}</span>
       </Button>
 
-      <Button
-        variant="outline"
-        onClick={() => navigate("/pos")}
-        className="h-10 sm:h-11 px-3 text-xs font-bold shadow-sm flex items-center gap-1.5 shrink-0"
-        title={t("header.goPosAria")}
-      >
-        <CreditCard size={16} className="text-success shrink-0" />
-        <span className="whitespace-nowrap">{t("header.pos")}</span>
-      </Button>
+      {canOpenPOS && (
+        <Button
+          variant="outline"
+          onClick={() => navigate("/pos")}
+          className="h-10 sm:h-11 px-3 text-xs font-bold shadow-sm flex items-center gap-1.5 shrink-0"
+          title={t("header.goPosAria")}
+        >
+          <CreditCard size={16} className="text-success shrink-0" />
+          <span className="whitespace-nowrap">{t("header.pos")}</span>
+        </Button>
+      )}
+
+      {canWrite && <WaitlistPanel />}
 
       {surfaceView === "list" && (
         <Button
@@ -96,13 +108,15 @@ export default function BookingsHeaderActions({
         </div>
       )}
 
-      <Button
-        onClick={() => openCreate()}
-        className="h-10 sm:h-11 px-5 sm:px-8 text-xs font-bold shadow-accent flex items-center gap-2 shrink-0"
-      >
-        <Plus size={18} />
-        <span className="whitespace-nowrap">{t("header.newBooking")}</span>
-      </Button>
+      {canWrite && (
+        <Button
+          onClick={() => openCreate()}
+          className="h-10 sm:h-11 px-5 sm:px-8 text-xs font-bold shadow-accent flex items-center gap-2 shrink-0"
+        >
+          <Plus size={18} />
+          <span className="whitespace-nowrap">{t("header.newBooking")}</span>
+        </Button>
+      )}
     </div>
   );
 }

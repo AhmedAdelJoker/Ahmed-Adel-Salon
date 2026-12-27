@@ -1001,6 +1001,83 @@ def test_cash_settlement_xlsx_export_has_summary_and_detail_sheets(client, db_se
     assert detail.max_row == 3  # header + one row per shift (no movements seeded)
 
 
+def test_cash_settlement_summary_detail_strips_ledgers_keeps_totals(client, db_session):
+    """detail=summary: ledgers stripped, totals and audits intact."""
+    from app.models.user import User
+
+    headers = _owner_headers(client, db_session)
+    owner = db_session.query(User).filter(User.username == "owner1").first()
+    shift = _seed_closed_shift(db_session, owner.id)
+    settled = client.post(
+        f"/api/v1/pos-shifts/{shift.id}/settle",
+        json={"counted_cash": 480, "variance_reason": "cash_missing"},
+        headers=headers,
+    )
+    assert settled.status_code == 200, settled.text
+
+    summary = client.get(
+        "/api/v1/pos-shifts/cash-settlement",
+        params={"date_str": SALON_TODAY.isoformat(), "detail": "summary"},
+        headers=headers,
+    ).json()
+    row = summary["shifts"][0]
+    assert row["invoices"] == [] and row["movements"] == [] and row["expenses"] == []
+    assert float(row["variance"]) == 20
+    assert row["settlement_audit"] is not None
+    assert float(summary["summary"]["total_expected"]) == 500
+    assert float(summary["summary"]["total_variance"]) == 20
+
+    full = client.get(
+        "/api/v1/pos-shifts/cash-settlement",
+        params={"date_str": SALON_TODAY.isoformat(), "detail": "full"},
+        headers=headers,
+    ).json()
+    assert any(m["type"] == "settlement_correction" for m in full["shifts"][0]["movements"])
+
+
+def test_cash_settlement_shift_detail_endpoint(client, db_session):
+    """One shift's full ledgers on demand; open/unknown shifts are errors."""
+    from app.models.user import User
+
+    headers = _owner_headers(client, db_session)
+    owner = db_session.query(User).filter(User.username == "owner1").first()
+    customer = _seed_customer(db_session)
+    shift = _seed_closed_shift(db_session, owner.id)
+    invoice = _seed_invoice(db_session, customer.customer_id, owner.id, 300, "INV-DETAIL-1")
+    invoice.shift_id = shift.id
+    db_session.commit()
+
+    settled = client.post(
+        f"/api/v1/pos-shifts/{shift.id}/settle",
+        json={"counted_cash": 480, "variance_reason": "cash_missing"},
+        headers=headers,
+    )
+    assert settled.status_code == 200, settled.text
+
+    resp = client.get(
+        f"/api/v1/pos-shifts/cash-settlement/shifts/{shift.id}/detail",
+        headers=headers,
+    )
+    assert resp.status_code == 200, resp.text
+    row = resp.json()
+    assert row["id"] == shift.id
+    assert [inv["invoice_no"] for inv in row["invoices"]] == ["INV-DETAIL-1"]
+    assert any(m["type"] == "settlement_correction" for m in row["movements"])
+
+    missing = client.get(
+        "/api/v1/pos-shifts/cash-settlement/shifts/999999/detail",
+        headers=headers,
+    )
+    assert missing.status_code == 404, missing.text
+
+    open_shift = _seed_shift(db_session, owner.id, status="open")
+    open_detail = client.get(
+        f"/api/v1/pos-shifts/cash-settlement/shifts/{open_shift.id}/detail",
+        headers=headers,
+    )
+    assert open_detail.status_code == 400, open_detail.text
+
+
 def test_cash_settlement_archive_aggregates_days(client, db_session):
     """Archive endpoint: one light row per day with counts and totals."""
     from app.models.user import User

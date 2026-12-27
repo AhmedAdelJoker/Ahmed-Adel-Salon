@@ -46,7 +46,6 @@ import {
   ExpenseDetailsPanel,
   ExpenseApprovalsPanel,
   ExpenseExportDialog,
-  ExpenseBudgetsPanel,
   RecurringExpensesPanel,
   type ExpenseExportFormat,
 } from "@/features/expenses";
@@ -139,13 +138,17 @@ const ExpensesPage = () => {
     resetForm,
     exportToCSV,
     printStatement,
+    printing,
     exportColumns,
+    exportColumnsStatus,
     fetchExportColumns,
     editReason,
     setEditReason,
     formErrors,
     editRequests,
+    editRequestsError,
     lockedMonths,
+    lockedMonthsError,
     reviewBusy,
     decideEditRequest,
     approveMonth,
@@ -264,6 +267,7 @@ const ExpensesPage = () => {
         }}
         canExport={canExport}
         onPrintStatement={printStatement}
+        printing={printing}
         onArchive={() => navigate("/expenses/archive")}
         onRefresh={fetchData}
       />
@@ -280,7 +284,7 @@ const ExpensesPage = () => {
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList
           aria-label={t("expenses.tabsLabel")}
-          className="flex h-auto w-full flex-wrap justify-start gap-1.5 rounded-2xl border border-line bg-raised p-1.5 shadow-soft"
+          className="flex h-auto w-full flex-nowrap justify-start gap-1.5 overflow-x-auto rounded-2xl border border-line bg-raised p-1.5 shadow-soft [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           <TabsTrigger
             value="ledger"
@@ -351,7 +355,7 @@ const ExpensesPage = () => {
               filteredTotal={filteredTotal}
               pageTotal={pageTotal}
               expenseRowsCount={expenseRows.length}
-              dataAvailable={!loading && !loadError}
+              dataAvailable={!loading && !loadError && !dateRangeInvalid}
               categoryOptions={categoryOptions}
               savedViewPayload={savedViewPayload}
               onApplySavedView={applySavedView}
@@ -546,6 +550,8 @@ const ExpensesPage = () => {
             <ExpenseApprovalsPanel
               requests={editRequests}
               lockedMonths={lockedMonths}
+              requestsError={editRequestsError}
+              lockedMonthsError={lockedMonthsError}
               reviewBusy={reviewBusy}
               canReview={canReviewEdits}
               currentRole={role}
@@ -576,9 +582,6 @@ const ExpensesPage = () => {
             canManageBudgets={isOwner}
             budgetCategoryOptions={categoryOptions}
           />
-          <div className="mt-5">
-            <ExpenseBudgetsPanel month={analyticsMonth} canManage={isOwner} />
-          </div>
         </TabsContent>
 
         {canReviewEdits && (
@@ -593,6 +596,8 @@ const ExpensesPage = () => {
         onOpenChange={setExportOpen}
         columns={exportColumns}
         exporting={exporting}
+        columnsStatus={exportColumnsStatus}
+        onRetryColumns={() => void fetchExportColumns()}
         onExport={handleExport}
       />
 

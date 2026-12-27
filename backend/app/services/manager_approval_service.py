@@ -138,12 +138,14 @@ def issue_manager_approval(
     username: str,
     password: str,
     purpose: ManagerApprovalPurpose,
+    binding: str | None = None,
 ) -> dict[str, Any]:
     approver = authenticate_manager(db, username, password, request, purpose)
     token = create_manager_approval_token(
         approver,
         purpose=purpose,
         requester_id=int(current_user.id),
+        binding=binding,
     )
     audit_log(
         db,
@@ -178,6 +180,7 @@ def consume_manager_approval(
     *,
     purpose: ManagerApprovalPurpose,
     requester_id: int,
+    binding: str | None = None,
 ) -> User:
     """Verify and burn an approval token; return the approving manager.
 
@@ -200,6 +203,13 @@ def consume_manager_approval(
     except (TypeError, ValueError):
         raise _approval_required() from None
     if bound_requester != int(requester_id):
+        raise _approval_required()
+
+    # A token minted for one operation cannot authorise another: the binding
+    # (the sale's Idempotency-Key) must match exactly. Tokens without one --
+    # other purposes, older clients -- keep working as before.
+    expected_binding = claims.get("binding")
+    if expected_binding is not None and str(expected_binding) != str(binding or ""):
         raise _approval_required()
 
     jti = claims.get("jti")

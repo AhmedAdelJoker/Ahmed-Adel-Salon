@@ -15,13 +15,12 @@ from sqlalchemy import and_, case, func
 from sqlalchemy.orm import Session
 
 from app.core.audit import audit_log_atomic
-from app.core.clock import salon_day_bounds_utc, salon_now, utc_now_naive
+from app.core.clock import salon_day_bounds_utc, salon_now, utc_now_naive, utc_to_salon_naive
 from app.core.employee_rules import SERVICE_PROVIDER_JOB_TITLES, digits_only
 from app.core.rbac import can_access
 from app.models.employee import Employee
 from app.models.employment_history import EmployeeCompensation, EmploymentContract
 from app.models.employee_document import EmployeeDocument
-from app.models.employee_time_off import EmployeeTimeOff
 from app.models.leave_request import LeaveRequest
 from app.models.user import User
 from app.schemas.employee import EmployeeArchiveRequest
@@ -123,11 +122,15 @@ def archive_instant(effective_date: Optional[_date], hire_date: Optional[datetim
             status_code=400,
             detail="تاريخ آخر يوم عمل لا يمكن أن يكون في المستقبل",
         )
-    if hire_date is not None and effective_date < hire_date.date():
-        raise HTTPException(
-            status_code=400,
-            detail="تاريخ آخر يوم عمل لا يمكن أن يسبق تاريخ التعيين",
-        )
+    if hire_date is not None:
+        # Same convention as _history_start: the stored stamp is naive UTC, the
+        # effective date is a business day — compare on the salon day of the hire.
+        hire_day = utc_to_salon_naive(hire_date).date()
+        if effective_date < hire_day:
+            raise HTTPException(
+                status_code=400,
+                detail="تاريخ آخر يوم عمل لا يمكن أن يسبق تاريخ التعيين",
+            )
     return salon_day_bounds_utc(effective_date)[0]
 
 
@@ -208,6 +211,13 @@ def restore_employee_record(
     point of not wiping them on the way out -- and the login re-opens with the
     account it belonged to.
     """
+    # HRA-03 (confirmed policy): restore always sets the employee back to
+    # `active`, even if they were `suspended` before being archived. Archiving
+    # means the person left the salon, so the employment period -- and any
+    # suspension that belonged to it -- ended there; the prior status is
+    # deliberately not stored or carried across the archive. If they should
+    # still be suspended after returning, management suspends them again from
+    # the employee screen.
     employee = _get_employee_or_404(db, employee_id)
     ensure_employee_mutable(db, employee, current_user)
 
@@ -303,7 +313,15 @@ def _history_start(employee: Employee) -> _date:
     hire = employee.hire_date
     if hire is None:
         return salon_now().date()
-    return hire.date() if isinstance(hire, datetime) else hire
+    if isinstance(hire, datetime):
+        # The column stores naive UTC (server_default=func.now()), while the
+        # history rows are keyed by BUSINESS day and record_compensation_if_changed
+        # compares against salon_now().date(). Taking the raw stamp's date opens
+        # the package on the UTC day — for a hire at 00:30 salon time (22:30 UTC
+        # the previous day) the "same-day" correction window silently breaks and
+        # a raise appends a second package instead of correcting today's.
+        return utc_to_salon_naive(hire).date()
+    return hire
 
 
 def _money_equal(left, right) -> bool:
@@ -513,17 +531,14 @@ def compute_roster_stats(db: Session) -> dict:
         ),
     ).one()
 
+    # Approved leave requests are the only leave source (the legacy
+    # employee_time_off table was drained into them and dropped).
     on_leave_ids = {
         r[0]
         for r in db.query(LeaveRequest.employee_id).filter(
             LeaveRequest.status == "approved",
             LeaveRequest.start_date <= today,
             LeaveRequest.end_date >= today,
-        ).all()
-    } | {
-        r[0]
-        for r in db.query(EmployeeTimeOff.employee_id).filter(
-            EmployeeTimeOff.off_date == today
         ).all()
     }
 

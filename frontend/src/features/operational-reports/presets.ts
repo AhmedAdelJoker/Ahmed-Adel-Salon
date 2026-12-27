@@ -1,12 +1,15 @@
 import type { OpPresetId, OpRange } from "@/features/operational-reports/types";
-import { dayKeys, salonDayKey, shiftDayKey } from "@/features/operational-reports/utils";
+import { salonDayKey } from "@/features/operational-reports/utils";
+import { buildPresetRange, rangeBuilders } from "@/lib/reporting/presets";
+import { previousRangeOf as previousRangeOfShared } from "@/lib/reporting/range";
 
 /**
  * Range presets for the reports hub, kept free of React and of the data hook.
  *
  * Both the hook (initial state) and the URL state module (reading
  * `?preset=`) need these, so they live in their own module instead of one
- * importing the other.
+ * importing the other. The window maths are shared with the other report
+ * surfaces through `@/lib/reporting`; this module keeps the hub vocabulary.
  */
 
 export const OP_PRESETS: Array<{ id: OpPresetId; label: string }> = [
@@ -23,6 +26,13 @@ function toFallback(): string {
   ).padStart(2, "0")}`;
 }
 
+const OP_RANGES = {
+  today: rangeBuilders.todayDay,
+  week: rangeBuilders.lastDays(7),
+  month: rangeBuilders.monthToDate,
+  quarter: rangeBuilders.lastDays(90),
+} as const;
+
 /**
  * Presets follow the salon calendar, not the browser's.
  *
@@ -31,18 +41,12 @@ function toFallback(): string {
  */
 export function presetRange(id: OpPresetId): OpRange {
   const to = salonDayKey(new Date()) || toFallback();
-  if (id === "today") return { from: to, to };
-  if (id === "week") return { from: shiftDayKey(to, -6), to };
-  if (id === "quarter") return { from: shiftDayKey(to, -89), to };
-  return { from: `${to.slice(0, 7)}-01`, to };
+  return buildPresetRange(id, OP_RANGES, to, rangeBuilders.monthToDate);
 }
 
 /**
  * The window immediately before the current one, of the same length.
  */
 export function previousRangeOf(range: OpRange): OpRange {
-  const length = dayKeys(range.from, range.to).length;
-  if (!length) return { from: range.from, to: range.to };
-  const prevEnd = shiftDayKey(range.from, -1);
-  return { from: shiftDayKey(prevEnd, -(length - 1)), to: prevEnd };
+  return previousRangeOfShared(range);
 }

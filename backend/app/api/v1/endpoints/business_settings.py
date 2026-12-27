@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from app.db.session import get_db
 from app.api.deps import (
     require_owner,
-    require_owner_or_manager,
+    require_owner_manager_or_accountant,
     require_business_settings_writer,
     require_any_staff,
     ensure_page_access,
@@ -303,6 +303,7 @@ _SETTINGS_FIELD_LABELS = {
     "monthly_revenue_target": "هدف المبيعات الشهري",
     "loyalty_settings": "إعدادات الولاء",
     "print_settings": "إعدادات الطباعة",
+    "hide_salaries_in_hr": "إخفاء الرواتب في جداول الموظفين",
 }
 
 
@@ -386,7 +387,7 @@ def read_business_settings(
 def settings_audit_trail(
     limit: int = Query(default=8, ge=1, le=50),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     """أحدث تغييرات الإعدادات: من أجراها، وماذا تغيّر، ومتى.
 
@@ -428,7 +429,7 @@ _REVISION_SUMMARY_FIELDS = {"working_hours", "loyalty_settings", "print_settings
 def list_settings_revisions(
     limit: int = Query(default=20, ge=1, le=50),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     """Restorable revision history (newest first), with summarized diffs."""
     ensure_page_access(current_user, "/owner/settings", "/owner/business-settings")
@@ -982,7 +983,8 @@ def update_shop_settings(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_business_settings_writer),
 ):
-    """Shop identity, structured address, tax/VAT, receipt footer and print prefs."""
+    """Shop identity, structured address, tax/VAT, receipt footer, print prefs
+    and the F-10 salary-hiding privacy toggle (owner/admin only)."""
     return _run_domain_update(db, current_user, payload)
 
 

@@ -407,30 +407,44 @@ def product_facets(
     server instead of downloading the whole filtered catalogue to count
     categories in the browser. Filters mirror `list_products` exactly
     (search fields, archived scope, low-stock rule).
-    """
-    query = db.query(Product.category, func.count(Product.id)).filter(
-        Product.category.isnot(None), Product.category != ""
-    )
-    if q:
-        search = f"%{q}%"
-        query = query.filter(
-            or_(
-                Product.name.ilike(search),
-                Product.sku.ilike(search),
-                Product.category.ilike(search),
-                Product.company_name.ilike(search),
-            )
-        )
-    if is_archived is not None:
-        query = query.filter(Product.is_archived == is_archived)
-    if low_stock:
-        query = query.filter(
-            Product.is_archived.is_(False),
-            Product.quantity <= Product.min_quantity_alert,
-        )
 
+    `total` is the size of the WHOLE searched set (every product matching the
+    scope, including rows with no category) — not the sum of the category chips.
+    The screen's "All" chip must reflect that full set, or it disagrees with the
+    results counter whenever some products are uncategorized (INV-05).
+    """
+
+    def _apply_scope(query):
+        if q:
+            search = f"%{q}%"
+            query = query.filter(
+                or_(
+                    Product.name.ilike(search),
+                    Product.sku.ilike(search),
+                    Product.category.ilike(search),
+                    Product.company_name.ilike(search),
+                )
+            )
+        if is_archived is not None:
+            query = query.filter(Product.is_archived == is_archived)
+        if low_stock:
+            query = query.filter(
+                Product.is_archived.is_(False),
+                Product.quantity <= Product.min_quantity_alert,
+            )
+        return query
+
+    # Whole searched set (uncategorized rows included) for the "All" chip.
+    total = _apply_scope(db.query(func.count(Product.id))).scalar() or 0
+
+    # Named-category census only — a filter you cannot name is not a filter.
+    category_query = _apply_scope(
+        db.query(Product.category, func.count(Product.id)).filter(
+            Product.category.isnot(None), Product.category != ""
+        )
+    )
     rows = (
-        query.group_by(Product.category)
+        category_query.group_by(Product.category)
         .order_by(func.count(Product.id).desc(), Product.category.asc())
         .all()
     )
@@ -438,7 +452,7 @@ def product_facets(
         "categories": [
             {"category": category, "count": int(count)} for category, count in rows
         ],
-        "total": sum(int(count) for _category, count in rows),
+        "total": int(total),
     }
 
 

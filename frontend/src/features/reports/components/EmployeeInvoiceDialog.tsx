@@ -29,9 +29,9 @@ interface EmployeeInvoice {
   id: number;
   invoice_no: string;
   created_at: string;
-  total_amount: number;
+  total_amount: number | string;
   barber_id?: number;
-  items?: Array<{ service_name?: string; name?: string; total_price?: number; quantity?: number }>;
+  items?: Array<{ service_name?: string; name?: string; total_price?: number | string; quantity?: number }>;
 }
 
 export interface DrillEmployee {

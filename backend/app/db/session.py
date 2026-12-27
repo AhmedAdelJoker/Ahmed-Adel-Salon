@@ -67,6 +67,20 @@ if settings.DATABASE_URL.startswith("postgresql"):
 # SQLite pragmas. WAL lets readers run concurrently with the single writer,
 # and `busy_timeout` is what turns "database is locked" into a bounded wait
 # instead of an instant 500 during the booking rush.
+_SQLITE_SYNCHRONOUS_MODES = frozenset({"OFF", "NORMAL", "FULL", "EXTRA"})
+
+
+def sqlite_synchronous_mode() -> str:
+    """Validated PRAGMA synchronous value from settings (POS-17).
+
+    NORMAL is the historical default; deployments with unreliable power can set
+    SQLITE_SYNCHRONOUS=FULL to fsync every commit. Anything unknown falls back
+    to NORMAL rather than being interpolated into the PRAGMA.
+    """
+    mode = (settings.SQLITE_SYNCHRONOUS or "NORMAL").strip().upper()
+    return mode if mode in _SQLITE_SYNCHRONOUS_MODES else "NORMAL"
+
+
 if settings.DATABASE_URL.startswith("sqlite"):
 
     @event.listens_for(engine, "connect")
@@ -78,8 +92,9 @@ if settings.DATABASE_URL.startswith("sqlite"):
             cursor.execute("PRAGMA busy_timeout=10000")
             # NORMAL trades durability of the very last transaction for a large
             # write-speed win; WAL still survives process crashes, only a host
-            # power loss can cost the final commit.
-            cursor.execute("PRAGMA synchronous=NORMAL")
+            # power loss can cost the final commit. FULL is available for hosts
+            # where that loss matters more than throughput.
+            cursor.execute(f"PRAGMA synchronous={sqlite_synchronous_mode()}")
             cursor.execute("PRAGMA cache_size=-64000")  # 64 MB page cache
             cursor.execute("PRAGMA temp_store=MEMORY")
             cursor.execute("PRAGMA mmap_size=268435456")  # 256 MB

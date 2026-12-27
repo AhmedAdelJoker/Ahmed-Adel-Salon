@@ -33,6 +33,16 @@ const escapeHtml = (str: unknown): string => {
 export const printThermalReceipt = async (invoice: Record<string, any> | null | undefined, settings: Record<string, any> = {}): Promise<void> => {
   if (!invoice) return;
 
+  // Open the print window synchronously, while the click that triggered us is
+  // still an active user gesture. Opening it after the `QRCode.toDataURL`
+  // await below no longer counts as gesture-initiated, and the browser blocks
+  // it as a popup (INV-10).
+  const printWindow = window.open("", "_blank", "width=420,height=720");
+  if (!printWindow) {
+    alert(i18n.t("pos:receipt.allow_popup"));
+    return;
+  }
+
   const shopName = settings.salon_name || settings.salonName || i18n.t("pos:receipt.default_shop");
   const shopPhone = settings.shop_phone || settings.shopPhone || "";
   const shopWhatsApp = settings.shop_whatsapp || settings.shopWhatsApp || "";
@@ -151,18 +161,25 @@ export const printThermalReceipt = async (invoice: Record<string, any> | null | 
       0,
   );
 
-  // Generate real QR Code
-  const qrDataUrl = await QRCode.toDataURL(
-    `https://salon-pro.com/${publicSlug}?invoice=${invoiceNo}`,
-    {
-      margin: 1,
-      width: 120,
-      color: {
-        dark: "#111827",
-        light: "#ffffff",
+  // Generate real QR Code. If it fails, close the already-open window rather
+  // than leaving a blank tab behind.
+  let qrDataUrl: string;
+  try {
+    qrDataUrl = await QRCode.toDataURL(
+      `https://salon-pro.com/${publicSlug}?invoice=${invoiceNo}`,
+      {
+        margin: 1,
+        width: 120,
+        color: {
+          dark: "#111827",
+          light: "#ffffff",
+        },
       },
-    },
-  );
+    );
+  } catch (error) {
+    printWindow.close();
+    throw error;
+  }
 
   const html = `
     <!DOCTYPE html>
@@ -451,12 +468,6 @@ export const printThermalReceipt = async (invoice: Record<string, any> | null | 
     </body>
     </html>
   `;
-
-  const printWindow = window.open("", "_blank", "width=420,height=720");
-  if (!printWindow) {
-    alert(i18n.t("pos:receipt.allow_popup"));
-    return;
-  }
 
   printWindow.document.open();
   printWindow.document.write(html);

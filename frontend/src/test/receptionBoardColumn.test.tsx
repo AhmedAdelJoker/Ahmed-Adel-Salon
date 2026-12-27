@@ -15,6 +15,11 @@ import type { ReceptionAppointment } from "@/features/reception/types";
 
 const noop = () => {};
 
+// The card reads the signed-in role to hide actions the server refuses.
+vi.mock("@/context/AuthContext", () => ({
+  useAuth: () => ({ user: { id: 1, role: "owner" } }),
+}));
+
 function makeItems(count: number): ReceptionAppointment[] {
   return Array.from({ length: count }, (_, i) => ({
     id: i + 1,

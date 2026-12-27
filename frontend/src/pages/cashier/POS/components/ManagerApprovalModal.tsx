@@ -26,6 +26,7 @@ const ManagerApprovalModal = () => {
     approverUsername,
     setApproverUsername,
     setApprovalToken,
+    approvalBinding,
   } = usePOS();
   // The password lives only in this dialog's local state, long enough to
   // exchange it for a purpose-bound token. POS state and the checkout
@@ -53,6 +54,9 @@ const ManagerApprovalModal = () => {
         approverUsername,
         approverPassword,
         "invoice_create",
+        // Pins the token to the sale being retried: it cannot authorise a
+        // different sale within its five-minute window.
+        approvalBinding || undefined,
       );
       setApprovalToken(approval.approval_token);
       setApproverPassword("");

@@ -18,6 +18,7 @@ import type {
   EmployeeContractRecord,
   HrStats,
   OnboardingStepRecord,
+  OnboardingSummaryRecord,
 } from "@/features/hr/types";
 
 /**
@@ -149,6 +150,21 @@ export async function setOnboardingStepStatus(
     status,
   });
   return response.data as OnboardingStepRecord;
+}
+
+/**
+ * F-08 — onboarding progress for recent hires (the HR page's panel). Newest
+ * hire first, max 25 rows. The rows are snake_case by design — they mirror
+ * the endpoint verbatim — so they keep their own `OnboardingSummaryRecord`
+ * type instead of the camelCase `OnboardingStepRecord`.
+ */
+export async function getOnboardingSummary(
+  withinDays = 30,
+): Promise<OnboardingSummaryRecord[]> {
+  const response = await api.get("/employees/onboarding-summary", {
+    params: { within_days: withinDays },
+  });
+  return Array.isArray(response.data) ? response.data : [];
 }
 
 /** Upload a profile photo; resolves with its stored URL (undefined if the server sent none). */

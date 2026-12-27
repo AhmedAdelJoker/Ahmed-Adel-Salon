@@ -1,4 +1,4 @@
-import type { POSRecord } from "@/features/pos/types";
+import type { CatalogItemRecord } from "@/features/pos/types";
 
 /**
  * Barcode/SKU lookup for scanner input.
@@ -13,7 +13,7 @@ export type ScannableKind = "product" | "offer";
 
 export interface ScannableMatch {
   kind: ScannableKind;
-  item: POSRecord;
+  item: CatalogItemRecord;
 }
 
 const CODE_FIELDS = ["sku", "barcode", "ean", "code", "product_code"] as const;
@@ -25,13 +25,13 @@ export function normalizeScanCode(value: unknown): string {
     .replace(/[\s-]+/g, "");
 }
 
-export function scanCodesOf(item: POSRecord): string[] {
+export function scanCodesOf(item: CatalogItemRecord): string[] {
   return CODE_FIELDS.map((field) => normalizeScanCode(item[field])).filter(Boolean);
 }
 
 export function findScannableItem(
-  products: POSRecord[],
-  productOffers: POSRecord[],
+  products: CatalogItemRecord[],
+  productOffers: CatalogItemRecord[],
   rawCode: string,
 ): ScannableMatch | null {
   const code = normalizeScanCode(rawCode);

@@ -529,65 +529,6 @@ def test_financial_saved_view_round_trip_and_role_gate(client, db_session):
     assert forbidden.status_code == 403
 
 
-def test_rollup_compute_separates_legacy_and_financial_expense_defs(db_session):
-    """expenses_total keeps approved+recorded (daily-summary legacy);
-    expenses_approved is approved-only via the financial scope."""
-    from app.services.daily_rollup import refresh_daily_rollup
-
-    day = window_days(None, None)[1] - timedelta(days=2)
-    _seed_expense(db_session, amount=30, business_date=day)
-    _seed_expense(db_session, amount=70, status="recorded", business_date=day)
-    db_session.commit()
-
-    row = refresh_daily_rollup(db_session, day)
-    assert row.expenses_total == 100
-    assert row.expenses_approved == 30
-
-
-def test_daily_series_serves_closed_days_from_rollups(db_session):
-    """Sentinel rollup values prove the closed-day fast path is taken;
-    NULL financial rows are recomputed instead of trusted."""
-    from app.models.daily_rollup import DailyRollup
-    from app.services.financial_summary import daily_series
-
-    start, end = window_days(None, None)
-    sentinel_day = end - timedelta(days=3)
-    db_session.add(
-        DailyRollup(
-            rollup_date=sentinel_day,
-            total_sales=Decimal("555"),
-            expenses_approved=Decimal("777"),
-        )
-    )
-    stale_day = end - timedelta(days=5)
-    db_session.add(
-        DailyRollup(
-            rollup_date=stale_day,
-            total_sales=Decimal("999"),  # wrong on purpose: must be recomputed
-            expenses_approved=None,
-        )
-    )
-    customer = _seed_customer(db_session, phone="01000000071")
-    db_session.add(
-        Invoice(
-            invoice_no="INV-ROLL-1",
-            customer_id=customer.customer_id,
-            payment_method="cash",
-            subtotal_amount=Decimal("200"),
-            total_amount=Decimal("200"),
-            created_at=salon_day_bounds_utc(stale_day)[0] + timedelta(hours=12),
-        )
-    )
-    _seed_expense(db_session, amount=40, business_date=stale_day)
-    db_session.commit()
-
-    series = {p["date"]: p for p in daily_series(db_session, start, end)}
-    assert series[sentinel_day.isoformat()]["revenue"] == 555
-    assert series[sentinel_day.isoformat()]["expenses"] == 777
-    assert series[stale_day.isoformat()]["revenue"] == 200
-    assert series[stale_day.isoformat()]["expenses"] == 40
-
-
 def test_daily_series_sums_back_to_the_totals(db_session):
     """Invariant both aggregation paths (SQL GROUP BY / Python buckets)
     must hold: the chart's points add up to the headline totals."""

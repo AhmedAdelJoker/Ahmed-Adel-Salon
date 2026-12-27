@@ -66,13 +66,24 @@ export default function CustomerHeader({
               </Button>
             )}
             {canExport && (
-              <Button
-                variant="outline"
-                onClick={() => onExport("excel")}
-                className="h-10 rounded-xl px-3 text-xs"
-              >
-                <FileDown size={14} className="ms-1.5" /> {t("header.export")}
-              </Button>
+              <>
+                <Button
+                  variant="outline"
+                  onClick={() => onExport("excel")}
+                  className="h-10 rounded-xl px-3 text-xs"
+                >
+                  <FileDown size={14} className="ms-1.5" /> {t("header.export")}
+                </Button>
+                {/* useCustomersList already routes "csv" to the CSV endpoint;
+                    the button was the only missing piece (CUST-31). */}
+                <Button
+                  variant="outline"
+                  onClick={() => onExport("csv")}
+                  className="h-10 rounded-xl px-3 text-xs"
+                >
+                  <FileDown size={14} className="ms-1.5" /> {t("header.exportCsv")}
+                </Button>
+              </>
             )}
             {isManagerOrOwner && (
               <Button

@@ -163,6 +163,19 @@ def create_product(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_cashier_manager_owner),
 ):
+    # INV-03 (confirmed policy): the gate above is the front-desk-wide
+    # `require_cashier_manager_owner` WITHOUT `_require_management`, on purpose.
+    # Creating a product is catalog registration, not a stock or money movement:
+    # the row is written at quantity 0 below — the exact zero-stock state
+    # `update_product` lets the front desk edit (`if _has_stock(product):
+    # _require_management(...)`) — so creation and zero-stock editing share one
+    # permission, per the MANAGEMENT_ROLES policy in `_inventory_common`
+    # (front-desk roles may register and receive stock, but cannot edit stocked
+    # products, adjust balances or spend the cashbox). Stock-moving operations,
+    # stocked-row edits, archiving and price updates stay management-only.
+    # Do not tighten this gate without revisiting that precedent: the front-desk
+    # 201 is pinned by tests/test_inventory_permissions.py and
+    # tests/test_products.py.
     # Owner rule `enableProductCostTracking`: when cost tracking is on, a
     # product without a purchase price would silently inflate inventory value
     # and any margin report, so require it at creation time.

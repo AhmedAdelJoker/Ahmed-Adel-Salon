@@ -1,0 +1,44 @@
+{
+  "login": {
+    "ok": true,
+    "landed_on": "http://localhost:5173/",
+    "issues": [
+      {
+        "kind": "console.error",
+        "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+      },
+      {
+        "kind": "console.error",
+        "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+      },
+      {
+        "kind": "console.error",
+        "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+      },
+      {
+        "kind": "console.error",
+        "text": "Failed to fetch user profile AxiosError: Request failed with status code 401\n    at settle (http://localhost:5173/node_modules/.vite/deps/axios.js?v=a5a06d8d:2359:14)\n    at XMLHttpRequest.onloadend (http://localhost:5173/node_modules/.vite/deps/axios.js?v=a5a06d8d:2968:4)\n    at Axios$1.request (http://localhost:5173/node_modules/.vite/deps/axios.js?v=a5a06d8d:4112:37)\n    at async http://localho"
+      },
+      {
+        "kind": "console.error",
+        "text": "Failed to fetch user profile AxiosError: Request failed with status code 401\n    at settle (http://localhost:5173/node_modules/.vite/deps/axios.js?v=a5a06d8d:2359:14)\n    at XMLHttpRequest.onloadend (http://localhost:5173/node_modules/.vite/deps/axios.js?v=a5a06d8d:2968:4)\n    at Axios$1.request (http://localhost:5173/node_modules/.vite/deps/axios.js?v=a5a06d8d:4112:37)\n    at async http://localho"
+      }
+    ]
+  },
+  "screens": [
+    {
+      "name": "pos-desktop",
+      "viewport": "1440x900",
+      "final_url": "http://localhost:5173/pos",
+      "screenshot": "pos-desktop-1440x900.png",
+      "issues": []
+    },
+    {
+      "name": "pos-mobile",
+      "viewport": "375x812",
+      "final_url": "http://localhost:5173/pos",
+      "screenshot": "pos-mobile-375x812.png",
+      "issues": []
+    }
+  ]
+}

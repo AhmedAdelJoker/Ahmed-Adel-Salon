@@ -9,12 +9,19 @@ agree to the cent. `refresh_daily_rollup` recomputes and upserts one day;
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
+from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session
 
-from app.core.clock import salon_day_bounds_utc, salon_now, utc_now_naive
+from app.core.clock import (
+    as_utc_naive,
+    salon_day_bounds_utc,
+    salon_now,
+    utc_now_naive,
+    utc_to_salon_naive,
+)
 from app.models.daily_rollup import DailyRollup
 from app.models.expense import Expense
 from app.models.invoice import Invoice
@@ -141,10 +148,77 @@ def resolve_rollup_range(
     return from_day, to_day
 
 
+def _latest_money_write_by_day(
+    db: Session, from_day: date, to_day: date
+) -> dict[date, datetime]:
+    """Newest invoice/expense write per salon day in the range.
+
+    Two column-only scans bounded by the range (not the table). A stored
+    rollup older than this stamp summarises a ledger that has since changed:
+    a late void, adjustment, discount or expense approval must not stay
+    invisible behind a closed-day row.
+    """
+    latest: dict[date, datetime] = {}
+
+    def bump(day: date, stamp) -> None:
+        if stamp is None:
+            return
+        stamp = as_utc_naive(stamp)
+        if day not in latest or stamp > latest[day]:
+            latest[day] = stamp
+
+    start_utc, _ = salon_day_bounds_utc(from_day)
+    _, end_utc = salon_day_bounds_utc(to_day)
+
+    for created_at, updated_at in (
+        db.query(Invoice.created_at, Invoice.updated_at)
+        .filter(Invoice.created_at >= start_utc, Invoice.created_at <= end_utc)
+        .all()
+    ):
+        bump(utc_to_salon_naive(as_utc_naive(created_at)).date(), updated_at or created_at)
+
+    for business_date, expense_date, created_at, updated_at in (
+        db.query(
+            Expense.business_date,
+            Expense.expense_date,
+            Expense.created_at,
+            Expense.updated_at,
+        )
+        .filter(
+            or_(
+                Expense.business_date.between(from_day, to_day),
+                Expense.expense_date.between(from_day, to_day),
+                and_(
+                    Expense.business_date.is_(None),
+                    Expense.created_at >= start_utc,
+                    Expense.created_at <= end_utc,
+                ),
+            )
+        )
+        .all()
+    ):
+        day = (
+            business_date
+            or expense_date
+            or utc_to_salon_naive(as_utc_naive(created_at)).date()
+        )
+        bump(day, updated_at or created_at)
+
+    return latest
+
+
+def _is_stale(row: DailyRollup, latest_writes: dict[date, datetime]) -> bool:
+    newest = latest_writes.get(row.rollup_date)
+    if newest is None:
+        return False
+    generated = as_utc_naive(row.generated_at) if row.generated_at else None
+    return generated is None or generated < newest
+
+
 def list_daily_rollups(
     db: Session, from_day: date, to_day: date, *, force_refresh: bool = False
 ) -> list[DailyRollup]:
-    """Rows for [from_day, to_day] ascending; missing days are computed."""
+    """Rows for [from_day, to_day] ascending; missing or stale days recompute."""
     rows: dict[date, DailyRollup] = {
         row.rollup_date: row
         for row in db.query(DailyRollup)
@@ -154,6 +228,7 @@ def list_daily_rollups(
         )
         .all()
     }
+    latest_writes = _latest_money_write_by_day(db, from_day, to_day)
     today = salon_now().date()
     day = from_day
     result: list[DailyRollup] = []
@@ -161,8 +236,14 @@ def list_daily_rollups(
         row = rows.get(day)
         # Today is still trading: its stored row is only a snapshot, so a
         # read always recomputes it. Past days are served from the row
-        # unless the caller forces a refresh.
-        if row is None or force_refresh or day == today:
+        # unless the caller forces a refresh or the ledger changed after it
+        # was generated.
+        if (
+            row is None
+            or force_refresh
+            or day == today
+            or _is_stale(row, latest_writes)
+        ):
             row = refresh_daily_rollup(db, day)
         result.append(row)
         day += timedelta(days=1)
@@ -189,16 +270,37 @@ def list_financial_rollups(
         )
         .all()
     }
+    latest_writes = _latest_money_write_by_day(db, from_day, to_day)
     today = salon_now().date()
     result: list[DailyRollup] = []
     day = from_day
     while day <= to_day:
         row = rows.get(day)
-        if row is None or row.expenses_approved is None or day == today:
+        if (
+            row is None
+            or row.expenses_approved is None
+            or day == today
+            or _is_stale(row, latest_writes)
+        ):
             row = refresh_daily_rollup(db, day)
         result.append(row)
         day += timedelta(days=1)
     return result
+
+
+def reconcile_daily_rollups(db: Session, *, days: int = 30) -> int:
+    """Recompute the last `days` rollup rows (nightly reconciliation).
+
+    Late voids, adjustments, discounts and expense approvals land on days
+    that already closed. Re-deriving a bounded window once a night keeps the
+    stored series matching the ledger without a write-through hook on every
+    money path; read-time staleness detection covers the same drift sooner
+    for the days the cockpit actually asks for.
+    """
+    today = salon_now().date()
+    for offset in range(max(1, days)):
+        refresh_daily_rollup(db, today - timedelta(days=offset))
+    return max(1, days)
 
 
 def rollup_to_dict(row: DailyRollup) -> dict:

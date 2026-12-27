@@ -10,7 +10,7 @@ import { useSalon } from "@/context/SalonContext";
 import { useIntlLocale } from "@/hooks/useAppLocale";
 import { formatCurrency, cn } from "@/lib/core/utils";
 import { printThermalReceipt } from "@/lib/print/receipt";
-import type { POSRecord } from "@/features/pos/types";
+import type { InvoiceItemRecord, InvoiceRecord } from "@/features/pos/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -50,7 +50,7 @@ const RecentInvoicesDialog = ({ open, onOpenChange }: RecentInvoicesDialogProps)
 
   const invoicesQuery = useQuery({
     queryKey: RECENT_KEY,
-    queryFn: async (): Promise<POSRecord[]> => {
+    queryFn: async (): Promise<InvoiceRecord[]> => {
       const response = await api.get("/invoices/today");
       return adaptList(response);
     },
@@ -60,7 +60,7 @@ const RecentInvoicesDialog = ({ open, onOpenChange }: RecentInvoicesDialogProps)
   });
   const invoices = invoicesQuery.data ?? [];
 
-  const handleReprint = async (invoice: POSRecord) => {
+  const handleReprint = async (invoice: InvoiceRecord) => {
     try {
       await printThermalReceipt(invoice, settings);
       toast.success(t("print_toasts.opened_window"));
@@ -70,7 +70,7 @@ const RecentInvoicesDialog = ({ open, onOpenChange }: RecentInvoicesDialogProps)
     }
   };
 
-  const submitVoid = async (invoice: POSRecord) => {
+  const submitVoid = async (invoice: InvoiceRecord) => {
     const reason = voidReason.trim();
     if (reason.length < 3) {
       toast.error(t("recent.void_reason_ph"));
@@ -89,14 +89,18 @@ const RecentInvoicesDialog = ({ open, onOpenChange }: RecentInvoicesDialogProps)
     } catch (error) {
       const detail = (error as { response?: { data?: { detail?: unknown } } })?.response?.data
         ?.detail;
-      toast.error(typeof detail === "string" && detail.trim() ? detail : t("recent.void_sent"));
+      toast.error(
+        typeof detail === "string" && detail.trim()
+          ? detail
+          : t("recent.void_failed"),
+      );
     } finally {
       setSubmittingVoid(false);
     }
   };
 
-  const submitPartialReturn = async (invoice: POSRecord) => {
-    const items = Array.isArray(invoice.items) ? (invoice.items as POSRecord[]) : [];
+  const submitPartialReturn = async (invoice: InvoiceRecord) => {
+    const items = Array.isArray(invoice.items) ? (invoice.items as InvoiceItemRecord[]) : [];
     const lines = items
       .map((item) => ({
         invoice_item_id: item.id,
@@ -127,7 +131,11 @@ const RecentInvoicesDialog = ({ open, onOpenChange }: RecentInvoicesDialogProps)
     } catch (error) {
       const detail = (error as { response?: { data?: { detail?: unknown } } })?.response?.data
         ?.detail;
-      toast.error(typeof detail === "string" && detail.trim() ? detail : t("recent.return_sent"));
+      toast.error(
+        typeof detail === "string" && detail.trim()
+          ? detail
+          : t("recent.return_failed"),
+      );
     } finally {
       setSubmittingReturn(false);
     }
@@ -141,7 +149,11 @@ const RecentInvoicesDialog = ({ open, onOpenChange }: RecentInvoicesDialogProps)
             <History size={18} className="text-accent" aria-hidden="true" />
             {t("recent.title")}
           </DialogTitle>
-          <DialogDescription>{t("recent.empty")}</DialogDescription>
+          <DialogDescription>
+            {invoices.length > 0
+              ? t("recent.description", { count: invoices.length })
+              : t("recent.empty")}
+          </DialogDescription>
         </DialogHeader>
 
         <div className="max-h-[58vh] space-y-2 overflow-y-auto p-5 pt-4">
@@ -186,7 +198,7 @@ const RecentInvoicesDialog = ({ open, onOpenChange }: RecentInvoicesDialogProps)
                       </p>
                     </div>
                     <p className="shrink-0 font-mono text-base font-black tabular-nums text-accent">
-                      {formatCurrency(Number(invoice.total_amount || 0))}
+                      {formatCurrency(invoice.total_amount)}
                     </p>
                   </div>
 
@@ -259,7 +271,7 @@ const RecentInvoicesDialog = ({ open, onOpenChange }: RecentInvoicesDialogProps)
                   {returnForId === invoice.id && (
                     <div className="mt-2.5 space-y-2 border-t border-line/60 pt-2.5">
                       {(Array.isArray(invoice.items) ? invoice.items : []).map(
-                        (item: POSRecord) => (
+                        (item: InvoiceItemRecord) => (
                           <div
                             key={String(item.id)}
                             className="flex items-center justify-between gap-2"

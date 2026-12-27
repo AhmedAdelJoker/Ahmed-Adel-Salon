@@ -2,7 +2,6 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { motion } from "framer-motion";
 import {
-  AlertTriangle,
   ArrowUpRight,
   Calendar,
   CheckCircle2,
@@ -11,7 +10,10 @@ import {
   Clock,
   CreditCard,
   Edit3,
+  CheckSquare,
+  Square,
   ExternalLink,
+  Eye,
   MessageCircle,
   Sparkles,
   Trash2,
@@ -31,8 +33,10 @@ import {
   formatDate,
   formatTime12h,
 } from "@/lib/core/utils";
+import { useAuth } from "@/context/AuthContext";
 import {
   TODAY,
+  canUsePOS,
   normalizeStatus,
   timeOnly,
   getExpectedEndTime,
@@ -50,10 +54,15 @@ export default function BookingCardFull({
   onTransferToPOS,
   onOpenCustomer,
   onReschedule,
+  onDetails,
+  onToggleSelect,
+  selected,
   canEdit,
   loading,
 }: any) {
   const { t } = useTranslation("bookings");
+  const { user } = useAuth();
+  const canPOS = canUsePOS(user?.role);
   const [showAllServices, setShowAllServices] = useState(false);
   const config = statusConfig(booking.status);
   const status = normalizeStatus(booking.status);
@@ -89,8 +98,11 @@ export default function BookingCardFull({
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.95 }}
+      tabIndex={0}
+      data-appointment-card="true"
+      data-appointment-id={booking.id}
       className={cn(
-        "group relative bg-raised border border-line rounded-3xl p-4 sm:p-5 transition-all duration-300 hover:shadow-premium hover:border-accent/30 flex flex-col justify-between gap-3.5 overflow-x-hidden overflow-y-visible min-w-0",
+        "group relative bg-raised border border-line rounded-3xl p-4 sm:p-5 transition-all duration-300 hover:shadow-premium hover:border-accent/30 flex flex-col justify-between gap-3.5 overflow-x-hidden overflow-y-visible min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
         isLateHour &&
           "bg-danger/[0.05] border-danger-line ring-2 ring-danger/30",
         isLate &&
@@ -116,6 +128,22 @@ export default function BookingCardFull({
 
       {/* Row 1: Customer Header & Direct Links */}
       <div className="flex items-start justify-between gap-2 relative z-10">
+        {onToggleSelect && (
+          <button
+            type="button"
+            onClick={() => onToggleSelect(booking.id)}
+            aria-pressed={!!selected}
+            aria-label={t("bulk.selectAria")}
+            className={cn(
+              "mt-0.5 shrink-0 rounded-lg p-0.5 transition-colors",
+              selected
+                ? "text-accent"
+                : "text-content-secondary/50 hover:text-content",
+            )}
+          >
+            {selected ? <CheckSquare size={16} /> : <Square size={16} />}
+          </button>
+        )}
         <div className="space-y-1 min-w-0 flex-1">
           <div className="flex items-center gap-1.5 flex-wrap">
             <button
@@ -135,18 +163,6 @@ export default function BookingCardFull({
                 className="opacity-0 group-hover:opacity-100 transition-opacity text-accent shrink-0"
               />
             </button>
-            {booking.customer?.cancellation_count >= 3 && (
-              <AlertTriangle
-                size={14}
-                className="text-warning shrink-0"
-                {...({ title: t("card.unCommitted") } as any)}
-              />
-            )}
-            {booking.visit_count > 10 && (
-              <Badge className="bg-warning-bg text-warning border border-warning-line text-label-sm font-bold px-1.5 h-4 shrink-0">
-                VIP
-              </Badge>
-            )}
           </div>
 
           {/* Phone & WhatsApp Quick Menu */}
@@ -209,7 +225,7 @@ export default function BookingCardFull({
             </Badge>
           )}
           {isLate && (
-            <Badge className="text-label-sm font-bold bg-danger text-white border-none px-1.5 h-4 animate-pulse">
+            <Badge className="text-label-sm font-bold bg-danger text-white border-none px-1.5 h-4 motion-safe:animate-pulse">
               {t("card.lateMinutes", { minutes: Math.abs(diffMinutes) })}
             </Badge>
           )}
@@ -342,7 +358,7 @@ export default function BookingCardFull({
                   </span>
                   <ArrowUpRight size={14} className="shrink-0" />
                 </Button>
-              ) : (
+              ) : canPOS ? (
                 <Button
                   onClick={() => onTransferToPOS(booking)}
                   className="flex-1 h-10 rounded-xl bg-success hover:bg-success/90 text-white font-bold text-xs shadow-md flex items-center justify-center gap-1.5 min-w-0"
@@ -353,9 +369,20 @@ export default function BookingCardFull({
                     {t("card.transferPOS")}
                   </span>
                 </Button>
-              )}
+              ) : null}
 
               <div className="flex gap-1 shrink-0">
+                {onDetails && (
+                  <Button
+                    variant="ghost"
+                    onClick={() => onDetails(booking)}
+                    className="h-10 w-10 p-0 rounded-xl bg-sunken text-content-secondary hover:bg-raised hover:text-accent border border-line/50"
+                    title={t("details.openAria")}
+                    aria-label={t("details.openAria")}
+                  >
+                    <Eye size={15} />
+                  </Button>
+                )}
                 {canEdit && (
                   <Button
                     variant="ghost"

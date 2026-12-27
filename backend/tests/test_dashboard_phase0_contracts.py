@@ -132,6 +132,20 @@ def test_manager_summary_contract(client, db_session, monkeypatch):
     assert body["appointmentsCount"] == 2
 
 
+def test_manager_summary_respects_revoked_page(client, db_session):
+    """A per-user /manager revocation must be enforced by the API, not only
+    by the React route guard."""
+    headers = _headers(client, db_session, "mgr_revoked", "manager")
+    manager = db_session.query(User).filter(User.username == "mgr_revoked").first()
+    manager.permissions = {"/manager": False}
+    db_session.add(manager)
+    db_session.commit()
+
+    resp = client.get("/api/v1/dashboard/manager-summary", headers=headers)
+
+    assert resp.status_code == 403, resp.text
+
+
 def test_voided_invoice_is_not_revenue(client, db_session):
     headers = _headers(client, db_session, "own_phase0", "owner")
     customer = _customer(db_session, "01090000011")

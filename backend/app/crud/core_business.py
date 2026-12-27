@@ -355,10 +355,6 @@ def create_cash_transaction(
         if int(getattr(settings, "allow_negative_cash", 0) or 0) != 1:
             raise ValueError(f"الرصيد غير كافي. المتاح: {current_balance:.2f} ج.م — فعّل السماح بالسحب على المكشوف من الإعدادات")
 
-    vault.balance = balance_after
-    vault.updated_at = utc_now_naive()
-    db.flush()
-
     if shift_id is None:
         if reference_type == "pos_shift" and reference_id is not None:
             shift_id = reference_id
@@ -389,31 +385,74 @@ def create_cash_transaction(
         recipient_name=recipient_name,
     )
 
-    db.add(row)
-    # Daily aggregates ride the same transaction: a rolled-back movement
-    # never leaves a phantom bucket behind.
-    record_movement_aggregate(db, row, sign=1)
+    def _replay_row() -> "CashTransaction | None":
+        """The winner's row for this idempotency key, if it is already visible."""
+        if not (idempotency_key and user_id is not None):
+            return None
+        query = (
+            db.query(CashTransaction)
+            .filter(
+                CashTransaction.created_by_user_id == user_id,
+                CashTransaction.idempotency_key == idempotency_key,
+            )
+            .order_by(CashTransaction.id.desc())
+        )
+        # A locking read bypasses MySQL's REPEATABLE READ snapshot, which
+        # would otherwise hide the winner's row (committed after our
+        # transaction's first read). Harmless on PostgreSQL's READ COMMITTED.
+        if supports_row_lock(db):
+            query = query.with_for_update()
+        replay = query.first()
+        if replay is not None:
+            replay._idempotent_replay = True
+        return replay
+
+    # Vault balance, movement row and daily aggregate are one atomic unit
+    # inside a SAVEPOINT: when the insert loses a same-key race at flush time
+    # in a caller-owned transaction (commit=False, e.g. the cashbox endpoint),
+    # rolling back to the savepoint also undoes the balance change and the
+    # aggregate, so the vault never counts a movement that was never written
+    # - and the loser answers with the winner's row instead of a 500.
+    #
+    # SQLite is excluded: pysqlite's legacy transaction handling COMMITS the
+    # transaction when a SAVEPOINT that opened it is RELEASEd (verified against
+    # this repo's venv), which would book the movement before the caller's own
+    # commit. SQLite is single-writer serialized anyway, so it keeps the plain
+    # flush path.
+    if supports_row_lock(db):
+        try:
+            with db.begin_nested():
+                vault.balance = balance_after
+                vault.updated_at = utc_now_naive()
+                db.add(row)
+                # Daily aggregates ride the same transaction: a rolled-back
+                # movement never leaves a phantom bucket behind.
+                record_movement_aggregate(db, row, sign=1)
+        except IntegrityError:
+            replay = _replay_row()
+            if replay is not None:
+                return replay
+            raise
+    else:
+        vault.balance = balance_after
+        vault.updated_at = utc_now_naive()
+        db.flush()
+        db.add(row)
+        # Daily aggregates ride the same transaction: a rolled-back movement
+        # never leaves a phantom bucket behind.
+        record_movement_aggregate(db, row, sign=1)
+        db.flush()
 
     if commit:
         try:
             db.commit()
         except IntegrityError:
             db.rollback()
-            if idempotency_key and user_id is not None:
-                # Lost a same-key race at commit time: the winner's row
-                # is the one movement for this intent — return it.
-                replay = (
-                    db.query(CashTransaction)
-                    .filter(
-                        CashTransaction.created_by_user_id == user_id,
-                        CashTransaction.idempotency_key == idempotency_key,
-                    )
-                    .order_by(CashTransaction.id.desc())
-                    .first()
-                )
-                if replay is not None:
-                    replay._idempotent_replay = True
-                    return replay
+            # Lost a same-key race at commit time: the winner's row
+            # is the one movement for this intent — return it.
+            replay = _replay_row()
+            if replay is not None:
+                return replay
             raise
         db.refresh(row)
     else:

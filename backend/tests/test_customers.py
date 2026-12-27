@@ -33,6 +33,47 @@ def test_list_customers_requires_auth(client):
     assert resp.status_code in (401, 403)
 
 
+def test_barber_cannot_reach_the_customer_directory(client, db_session):
+    """The UI never shows /customers to a barber; the API must agree."""
+    make_user(db_session, username="cust_barber", role="barber")
+    headers = auth_headers(client, username="cust_barber")
+
+    assert client.get("/api/v1/customers", headers=headers).status_code == 403
+    assert client.get("/api/v1/customers/search?q=010", headers=headers).status_code == 403
+    created = client.post(
+        "/api/v1/customers",
+        json={"first_name": "لا", "last_name": "مسموح", "phone": "01000000123"},
+        headers=headers,
+    )
+    assert created.status_code == 403
+
+
+def test_revoked_customers_page_blocks_the_api(client, db_session):
+    """A per-user page revocation must apply to the API, not just the menu."""
+    cashier = make_user(db_session, username="cust_revoked", role="cashier")
+    cashier.permissions = {"/customers": False}
+    db_session.commit()
+    headers = auth_headers(client, username="cust_revoked")
+
+    assert client.get("/api/v1/customers", headers=headers).status_code == 403
+    assert (
+        client.post(
+            "/api/v1/customers",
+            json={"first_name": "ممنوع", "last_name": "الصفحة", "phone": "01000000124"},
+            headers=headers,
+        ).status_code
+        == 403
+    )
+    assert (
+        client.post(
+            "/api/v1/customers/bulk/archive",
+            json={"ids": [1], "reason": "اختبار صلاحية"},
+            headers=headers,
+        ).status_code
+        == 403
+    )
+
+
 def test_list_customers_empty(client, db_session):
     make_user(db_session)
     resp = client.get("/api/v1/customers", headers=auth_headers(client))
@@ -102,6 +143,44 @@ def test_list_customers_segment_filter(client, db_session):
         "/api/v1/customers", params={"segment": "regular"}, headers=headers
     )
     assert [c["first_name"] for c in regular.json()] == ["Regular"]
+
+
+def test_visit_segments_are_independent_of_loyalty_tier(client, db_session):
+    """`segment=vip` means frequent visitor, never the loyalty tier (CUST-12)."""
+    make_user(db_session)
+    db_session.add_all([
+        # A gold-tier customer with few visits is not in the frequent segment…
+        Customer(first_name="Gold", last_name="Few", phone="01000000201", visits_count=3, current_tier="gold"),
+        # …and a bronze-tier customer with many visits is.
+        Customer(first_name="Bronze", last_name="Many", phone="01000000202", visits_count=20, current_tier="bronze"),
+        # Boundary: 10 visits is regular, 11 is frequent.
+        Customer(first_name="Ten", last_name="Visits", phone="01000000203", visits_count=10),
+        Customer(first_name="Eleven", last_name="Visits", phone="01000000204", visits_count=11),
+        Customer(first_name="New", last_name="One", phone="01000000205", visits_count=1),
+    ])
+    db_session.commit()
+    headers = auth_headers(client)
+
+    def rows(segment):
+        resp = client.get(
+            "/api/v1/customers", params={"segment": segment}, headers=headers
+        )
+        assert resp.status_code == 200, resp.text
+        return resp.json()
+
+    assert {c["first_name"] for c in rows("vip")} == {"Bronze", "Eleven"}
+    assert {c["first_name"] for c in rows("regular")} == {"Gold", "Ten"}
+    assert {c["first_name"] for c in rows("new")} == {"New"}
+
+    # The frequent filter does not rewrite the tier: the bronze-tier regular
+    # visitor stays bronze while appearing under the legacy `vip` segment.
+    by_name = {c["first_name"]: c for c in rows("vip")}
+    assert by_name["Bronze"]["current_tier"] == "bronze"
+
+    stats = client.get("/api/v1/customers/stats", headers=headers).json()
+    assert stats["vip_count"] == 2
+    assert stats["regular_count"] == 2
+    assert stats["new_count"] == 1
 
 
 def test_customers_stats(client, db_session):
@@ -255,6 +334,68 @@ def test_duplicates_group_by_name_and_phone_tail(client, db_session):
     assert stats["duplicate_customer_count"] == 4
 
 
+def test_list_customers_search_treats_wildcards_literally(client, db_session):
+    make_user(db_session)
+    db_session.add_all([
+        Customer(first_name="Discount", last_name="100%", phone="01000000101"),
+        Customer(first_name="Discount", last_name="100X", phone="01000000102"),
+        Customer(first_name="Under", last_name="score_here", phone="01000000103"),
+        Customer(first_name="Under", last_name="scoreXhere", phone="01000000104"),
+    ])
+    db_session.commit()
+    headers = auth_headers(client)
+
+    # `%` and `_` are LIKE metacharacters; a search term must match them
+    # literally instead of turning into "everything".
+    percent = client.get("/api/v1/customers", params={"q": "100%"}, headers=headers)
+    assert percent.status_code == 200, percent.text
+    assert [c["last_name"] for c in percent.json()] == ["100%"]
+
+    underscore = client.get(
+        "/api/v1/customers", params={"q": "score_here"}, headers=headers
+    )
+    assert underscore.status_code == 200, underscore.text
+    assert [c["last_name"] for c in underscore.json()] == ["score_here"]
+
+
+def test_duplicate_scan_cache_is_shared_and_invalidated_by_writes(
+    client, db_session, monkeypatch
+):
+    from app.api.v1.endpoints import customers_duplicates as duplicates
+
+    make_user(db_session)
+    headers = auth_headers(client)
+    duplicates.invalidate_duplicate_scan_cache()
+
+    calls = {"count": 0}
+    real_scan = duplicates._customer_identity_rows
+
+    def counting_scan(db):
+        calls["count"] += 1
+        return real_scan(db)
+
+    monkeypatch.setattr(duplicates, "_customer_identity_rows", counting_scan)
+
+    first = client.get("/api/v1/customers/duplicates", headers=headers)
+    second = client.get("/api/v1/customers/duplicates", headers=headers)
+    assert first.status_code == 200 and second.status_code == 200
+    # The dialog reopening within the TTL must not rescan every customer.
+    assert calls["count"] == 1
+
+    # Any write to the customers table invalidates immediately: the new pair
+    # is visible without waiting for the TTL.
+    db_session.add_all([
+        Customer(first_name="Fresh", last_name="Pair", phone="01000000081"),
+        Customer(first_name="Fresh", last_name="Pair", phone="01000000082"),
+    ])
+    db_session.commit()
+    third = client.get("/api/v1/customers/duplicates", headers=headers)
+    assert third.status_code == 200, third.text
+    assert calls["count"] == 2
+    assert len(third.json()["groups"]) == 1
+    assert third.json()["total_groups"] == 1
+
+
 def test_canonical_tier_name():
     from app.services.loyalty_service import canonical_tier_name
 
@@ -315,3 +456,110 @@ def test_archive_export_exports_archived_not_active(client, db_session):
     filled = client.get("/api/v1/exports/customers/archive/excel", headers=headers)
     assert filled.status_code == 200, filled.text
     assert filled.headers.get("x-export-empty") == "0"
+
+
+def test_customer_export_is_bounded_and_audited(client, db_session, monkeypatch):
+    from app.models.activity_log import ActivityLog
+
+    make_user(db_session, username="owner_exp", role="owner")
+    headers = auth_headers(client, username="owner_exp")
+    db_session.add_all(
+        [
+            Customer(first_name="A", last_name="One", phone="01000000031"),
+            Customer(first_name="B", last_name="Two", phone="01000000032"),
+        ]
+    )
+    db_session.commit()
+
+    ok = client.get(
+        "/api/v1/exports/customers/csv", params={"segment": "all"}, headers=headers
+    )
+    assert ok.status_code == 200, ok.text
+
+    log = (
+        db_session.query(ActivityLog)
+        .filter(ActivityLog.entity_type == "customer", ActivityLog.action == "export")
+        .order_by(ActivityLog.id.desc())
+        .first()
+    )
+    assert log is not None
+    assert "2 صف" in (log.description or "")
+    assert "segment=all" in (log.description or "")
+
+    # The same rows now exceed a (patched) cap: an explicit 422, not a
+    # silently truncated file.
+    monkeypatch.setattr(
+        "app.api.v1.endpoints.exports.FINANCIAL_EXPORT_MAX_ROWS", 1
+    )
+    refused = client.get("/api/v1/exports/customers/csv", headers=headers)
+    assert refused.status_code == 422, refused.text
+
+
+def test_customer_export_respects_revoked_page(client, db_session):
+    # Accountant passes the export policy (restrictExportsToManagers), so a
+    # 403 here can only come from the per-user page revocation.
+    user = make_user(db_session, username="exp_revoked", role="accountant")
+    user.permissions = {"/customers": False}
+    db_session.commit()
+    headers = auth_headers(client, username="exp_revoked")
+
+    resp = client.get("/api/v1/exports/customers/csv", headers=headers)
+    assert resp.status_code == 403, resp.text
+
+
+def test_bulk_archive_is_management_only_and_needs_a_reason(client, db_session):
+    make_user(db_session, username="bulk_manager", role="manager")
+    make_user(db_session, username="bulk_cashier", role="cashier")
+    customer = Customer(first_name="Bulk", last_name="Target", phone="01000000041")
+    db_session.add(customer)
+    db_session.commit()
+    db_session.refresh(customer)
+
+    denied = client.post(
+        "/api/v1/customers/bulk/archive",
+        json={"ids": [customer.customer_id], "reason": "تنظيف سجلات"},
+        headers=auth_headers(client, username="bulk_cashier"),
+    )
+    assert denied.status_code == 403, denied.text
+
+    manager_headers = auth_headers(client, username="bulk_manager")
+    no_reason = client.post(
+        "/api/v1/customers/bulk/archive",
+        json={"ids": [customer.customer_id]},
+        headers=manager_headers,
+    )
+    assert no_reason.status_code == 422, no_reason.text
+
+    archived = client.post(
+        "/api/v1/customers/bulk/archive",
+        json={"ids": [customer.customer_id], "reason": "تنظيف سجلات"},
+        headers=manager_headers,
+    )
+    assert archived.status_code == 200, archived.text
+    db_session.refresh(customer)
+    assert customer.is_deleted is True
+    assert customer.archive_reason == "تنظيف سجلات"
+
+    # Same policy on the way back: the manager who archived can restore.
+    restored = client.post(
+        "/api/v1/customers/bulk/restore",
+        json={"customer_ids": [customer.customer_id]},
+        headers=manager_headers,
+    )
+    assert restored.status_code == 200, restored.text
+
+
+def test_single_archive_follows_the_same_management_policy(client, db_session):
+    make_user(db_session, username="single_manager", role="manager")
+    customer = Customer(first_name="Single", last_name="Target", phone="01000000042")
+    db_session.add(customer)
+    db_session.commit()
+    db_session.refresh(customer)
+
+    archived = client.request(
+        "DELETE",
+        f"/api/v1/customers/{customer.customer_id}",
+        json={"archive_reason": "طلب العميل"},
+        headers=auth_headers(client, username="single_manager"),
+    )
+    assert archived.status_code == 204, archived.text

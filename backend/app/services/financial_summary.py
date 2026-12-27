@@ -37,6 +37,7 @@ from app.core.clock import (
 )
 from app.models.expense import Expense
 from app.models.expense_budget import ExpenseBudget
+from app.models.cash_transaction import CashTransaction
 from app.models.invoice import Invoice
 from app.models.invoice_payment import InvoicePayment
 from app.utils.expense_labels import expense_label_ar
@@ -372,6 +373,27 @@ def _collected_for_period(db: Session, start_utc: datetime, end_utc: datetime) -
     return paid_rows + fallback
 
 
+def _refunded_for_period(db: Session, start_utc: datetime, end_utc: datetime) -> Decimal:
+    """Money handed back to customers in this window.
+
+    Refunds are cash movements (`invoice_return`), not negative payment rows,
+    because the original tender is history. Measuring them by the movement's
+    own date is what makes the refund land in the period it actually left the
+    drawer, even when the sale was invoiced months earlier.
+    """
+    return _money(
+        db.query(func.coalesce(func.sum(CashTransaction.amount), 0))
+        .filter(
+            CashTransaction.type.in_(("invoice_return",)),
+            CashTransaction.direction == "out",
+            CashTransaction.is_voided.is_not(True),
+            CashTransaction.transaction_date >= start_utc,
+            CashTransaction.transaction_date <= end_utc,
+        )
+        .scalar()
+    )
+
+
 def invoice_totals(db: Session, start: date, end: date) -> dict[str, Any]:
     """Decomposed revenue for one window.
 
@@ -411,6 +433,12 @@ def invoice_totals(db: Session, start: date, end: date) -> dict[str, Any]:
     tax_amount = _money(tax)
     net_revenue = (revenue - tax_amount).quantize(Decimal("0.01"))
     collected = _collected_for_period(db, start_utc, end_utc)
+    refunded = _refunded_for_period(db, start_utc, end_utc)
+    # What the till actually kept: a partial return pays money back out, and
+    # the invoice keeps its original payment rows for history. Without this
+    # subtraction `collected` exceeds `revenue` and the outstanding figure is
+    # masked by the max(0, ...) below.
+    net_collected = (collected - refunded).quantize(Decimal("0.01"))
     return {
         "revenue": revenue,
         "gross_sales": _money(subtotal),
@@ -418,8 +446,9 @@ def invoice_totals(db: Session, start: date, end: date) -> dict[str, Any]:
         "tax_amount": tax_amount,
         "service_charge": _money(service_charge),
         "net_revenue": net_revenue,
-        "collected": collected,
-        "outstanding": max(Decimal("0.00"), revenue - collected),
+        "collected": net_collected,
+        "refunded": refunded,
+        "outstanding": max(Decimal("0.00"), revenue - net_collected),
         "invoice_count": invoice_count,
         "avg_ticket": (revenue / invoice_count).quantize(Decimal("0.01")) if invoice_count else Decimal("0.00"),
     }

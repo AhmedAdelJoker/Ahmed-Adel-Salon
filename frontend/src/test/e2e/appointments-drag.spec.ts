@@ -53,10 +53,16 @@ async function createAppointment(
   const stamp = `${Date.now()}${Math.floor(Math.random() * 1000)}`;
   const customerName = `Drag${stamp.slice(-6)}`;
   const phone = `0109${stamp.slice(-7)}`;
+  // The session cookie is httpOnly: read it from the Playwright context and
+  // hand it to the page for the Bearer header.
+  const token =
+    (await page.context().cookies()).find(
+      (cookie) => cookie.name === 'salonpro_access',
+    )?.value ?? '';
   const fixture = await page.evaluate(
-    async ({ apiBase, date, mode, customerName, phone }) => {
+    async ({ apiBase, date, mode, customerName, phone, token }) => {
       const headers = {
-        Authorization: `Bearer ${localStorage.getItem('token')}`,
+        Authorization: `Bearer ${token}`,
         'Content-Type': 'application/json',
       };
       const j = async (method: string, path: string, body?: unknown) => {
@@ -137,7 +143,7 @@ async function createAppointment(
         targetTime: toHHMM(startMin + targetOffset),
       };
     },
-    { apiBase: E2E_API, date, mode, customerName, phone },
+    { apiBase: E2E_API, date, mode, customerName, phone, token },
   );
   return { ...fixture, date, customerName };
 }
@@ -206,10 +212,14 @@ async function dragCardToSlot(
 }
 
 async function fetchAppointment(page: Page, appointmentId: number) {
+  const token =
+    (await page.context().cookies()).find(
+      (cookie) => cookie.name === 'salonpro_access',
+    )?.value ?? '';
   return page.evaluate(
-    async ({ apiBase, appointmentId }) => {
+    async ({ apiBase, appointmentId, token }) => {
       const res = await fetch(`${apiBase}/appointments/${appointmentId}`, {
-        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
+        headers: { Authorization: `Bearer ${token}` },
       });
       return res.json() as Promise<{
         barber_id: number;
@@ -217,7 +227,7 @@ async function fetchAppointment(page: Page, appointmentId: number) {
         version: number;
       }>;
     },
-    { apiBase: E2E_API, appointmentId },
+    { apiBase: E2E_API, appointmentId, token },
   );
 }
 

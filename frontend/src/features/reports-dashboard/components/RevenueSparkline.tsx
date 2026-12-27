@@ -14,6 +14,18 @@ export interface RevenueSparklineProps {
 const W = 100;
 const H = 28;
 
+/** "2026-12-10" -> the active locale's short day/month, without timezone shift. */
+function formatSparkDate(isoDate: string | undefined, locale: string): string {
+  if (!isoDate) return "";
+  const [year, month, day] = isoDate.split("-").map(Number);
+  if (!year || !month || !day) return isoDate;
+  return new Intl.DateTimeFormat(locale, {
+    day: "numeric",
+    month: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(year, month - 1, day)));
+}
+
 /**
  * Fourteen-day revenue trend as a filled area.
  *
@@ -22,9 +34,11 @@ const H = 28;
  * observer and an accessibility tree to get the same result. The wider charts on
  * the page stay on recharts where axes and tooltips earn the cost.
  *
- * Drawn in a fixed LTR coordinate space and mirrored by the parent's `dir`, so
- * the shape stays a time series in Arabic without each coordinate being flipped
- * by hand.
+ * Drawn left-to-right in a fixed LTR coordinate space. The parent's `dir` does
+ * not mirror SVG geometry -- `direction` has no effect on path coordinates --
+ * so in the Arabic UI the time axis still runs left to right. The labels around
+ * it are logical-direction aware and localized; correcting this comment is
+ * deliberate, the previous one claimed a mirroring that never happened.
  */
 export function RevenueSparkline({
   data,
@@ -32,8 +46,7 @@ export function RevenueSparkline({
   unavailable = false,
   className,
 }: RevenueSparklineProps) {
-  const { t } = useTranslation("owner");
-  const { i18n } = useTranslation("owner");
+  const { t, i18n } = useTranslation("owner");
   if (unavailable || data.length === 0) {
     return (
       <div
@@ -115,7 +128,7 @@ export function RevenueSparkline({
       </svg>
 
       <div className="flex items-center justify-between text-[11px] font-black text-content-secondary">
-        <span>{data[0]?.date.slice(5)}</span>
+        <span>{formatSparkDate(data[0]?.date, getIntlLocale(i18n.language))}</span>
         <span>
           {baseline != null && baseline > 0
             ? t("revenueSparkline.baseline", {
@@ -123,7 +136,7 @@ export function RevenueSparkline({
               })
             : t("revenueSparkline.noBaseline")}
         </span>
-        <span>{data[data.length - 1]?.date.slice(5)}</span>
+        <span>{formatSparkDate(data[data.length - 1]?.date, getIntlLocale(i18n.language))}</span>
       </div>
     </div>
   );

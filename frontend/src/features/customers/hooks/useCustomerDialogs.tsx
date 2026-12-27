@@ -6,11 +6,16 @@ import { toast } from "react-hot-toast";
 import api from "@/services/api";
 import { normalizeItemResponse } from "@/services/apiAdapter";
 import { EMPTY_CUSTOMER_FORM } from "@/features/customers/constants";
-import { customerId, customerName, secondPhone } from "@/features/customers/utils/customer";
+import {
+  customerId,
+  customerName,
+  isValidPhone,
+  secondPhone,
+} from "@/features/customers/utils/customer";
 import { useTranslation } from "react-i18next";
 
 export function useCustomerDialogs(
-  fetchCustomers: () => Promise<void>,
+  refresh: () => Promise<void> | void,
   removeCustomer: (id: number | string) => void,
 ) {
   const { t } = useTranslation("customers");
@@ -68,8 +73,15 @@ export function useCustomerDialogs(
   async function handleCustomerFormSubmit() {
     const name = customerForm.name.trim();
     const phone = customerForm.phone.trim();
+    const phone2 = customerForm.phone2?.trim() || "";
     if (!name || !phone) {
       toast.error(t("toasts.namePhoneRequired"));
+      return;
+    }
+    // Same rule as the backend schema (CUST-16): international "+20…" is
+    // valid, letters are not.
+    if (!isValidPhone(phone) || (phone2 && !isValidPhone(phone2))) {
+      toast.error(t("toasts.invalidPhone"));
       return;
     }
 
@@ -81,7 +93,7 @@ export function useCustomerDialogs(
       first_name: firstName,
       last_name: lastName,
       phone,
-      second_phone: customerForm.phone2?.trim() || null,
+      second_phone: phone2 || null,
       email: editingCustomer?.email || null,
       notes: editingCustomer?.notes || null,
     };
@@ -93,13 +105,13 @@ export function useCustomerDialogs(
         ? await api.put(`/customers/${id}`, payload)
         : await api.post("/customers", payload);
       toast.success(id ? t("toasts.updateSuccess") : t("toasts.saveSuccess"));
-      await fetchCustomers();
+      await refresh();
       closeCustomerForm();
       const saved = normalizeItemResponse(response, null);
       if (saved) openDetails(saved);
     } catch (error) {
       console.error("Customer save error:", error);
-       
+        
       const apiErr2 = error as { response?: { data?: { detail?: unknown } } };
       toast.error((apiErr2?.response?.data?.detail as string) || t("toasts.saveFailed"));
     } finally {
@@ -131,7 +143,7 @@ export function useCustomerDialogs(
                 } catch {
                   toast.error(t("toasts.restoreFailed"));
                 }
-                fetchCustomers();
+                refresh();
               }}
               className="shrink-0 font-black underline underline-offset-2"
             >
@@ -141,10 +153,14 @@ export function useCustomerDialogs(
         ),
         { duration: 6000 },
       );
+      // The KPI row and the segment counts are system-wide and do not know
+      // about the optimistic local removal above, so refresh them instead of
+      // leaving stale totals until the next navigation (CUST-28).
+      await refresh();
     } catch (error) {
       console.error("Customer delete error:", error);
       toast.error(t("toasts.deleteFailed"));
-      fetchCustomers();
+      refresh();
     }
   }
 
@@ -153,21 +169,39 @@ export function useCustomerDialogs(
    * /customers/bulk/archive, then offer a real Undo through bulk/restore.
    * Returns the archived ids so the caller can clear its selection.
    */
-  async function bulkArchiveCustomers(ids: Array<number | string>) {
+  async function bulkArchiveCustomers(ids: Array<number | string>, reason: string) {
     const numericIds = ids
       .map((id) => Number(id))
       .filter((id) => Number.isFinite(id));
     if (numericIds.length === 0) return [];
     try {
-      const res = await api.post("/customers/bulk/archive", { ids: numericIds });
+      const res = await api.post("/customers/bulk/archive", {
+        ids: numericIds,
+        reason,
+      });
       const archivedIds: number[] =
         res.data?.archived_ids ?? numericIds;
+      const skippedIds: number[] = Array.isArray(res.data?.skipped_ids)
+        ? res.data.skipped_ids
+        : [];
+      // Every id was already archived/missing: a green "archived 0" toast
+      // would claim success for doing nothing (CUST-30).
+      if (archivedIds.length === 0) {
+        toast.error(t("bulk.nothingArchived"));
+        refresh();
+        return [];
+      }
+      const successMessage =
+        skippedIds.length > 0
+          ? t("bulk.archivedPartial", {
+              count: archivedIds.length,
+              skipped: skippedIds.length,
+            })
+          : t("bulk.archived", { count: archivedIds.length });
       toast.success(
         (toastObj) => (
           <span className="flex items-center gap-3">
-            <span>
-              {t("bulk.archived", { count: archivedIds.length })}
-            </span>
+            <span>{successMessage}</span>
             <button
               type="button"
               onClick={async () => {
@@ -180,7 +214,7 @@ export function useCustomerDialogs(
                 } catch {
                   toast.error(t("bulk.restoreFailed"));
                 }
-                fetchCustomers();
+                refresh();
               }}
               className="shrink-0 font-black underline underline-offset-2"
             >
@@ -190,12 +224,12 @@ export function useCustomerDialogs(
         ),
         { duration: 8000 },
       );
-      fetchCustomers();
+      await refresh();
       return archivedIds;
     } catch (error) {
       console.error("Customer bulk archive error:", error);
       toast.error(t("bulk.archiveFailed"));
-      fetchCustomers();
+      refresh();
       return [];
     }
   }

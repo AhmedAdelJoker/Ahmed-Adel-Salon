@@ -16,7 +16,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { isProductOnlyOffer } from "@/features/pos/utils";
-import type { POSRecord } from "@/features/pos/types";
+import type { CatalogItemRecord } from "@/features/pos/types";
 
 const PRODUCT_TABS = [
   { id: "all", icon: LayoutGrid, labelKey: "products_sale.tab_all" },
@@ -59,7 +59,7 @@ const ItemSelection = () => {
   const isProductsMode = saleMode === "products";
   const isArabic = String(i18n.language || "").startsWith("ar");
 
-  const itemName = (item: POSRecord): string =>
+  const itemName = (item: CatalogItemRecord): string =>
     (isArabic
       ? item.name_ar || item.nameAr || item.name
       : item.name || item.name_ar || item.nameAr) ||
@@ -68,7 +68,7 @@ const ItemSelection = () => {
     t("logic.item_fallback");
 
   /** Which invoice line this tile becomes. Mixed "all" tabs need per-item type. */
-  const itemTypeFor = (item: POSRecord): string => {
+  const itemTypeFor = (item: CatalogItemRecord): string => {
     if (isProductsMode) return item.isProductOffer ? "offer" : "product";
     if (activeCategory === "offers") return "offer";
     if (activeCategory === "products") return "product";
@@ -121,7 +121,7 @@ const ItemSelection = () => {
     scrollRef.current?.scrollTo?.({ top: 0 });
   }, [itemSearchQuery, activeCategory, saleMode, columnCount]);
 
-  const renderTile = (item: POSRecord, index: number) => {
+  const renderTile = (item: CatalogItemRecord, index: number) => {
     const type = itemTypeFor(item);
     const isOffer = type === "offer";
     const isProductOffer = isOffer && isProductOnlyOffer(item);

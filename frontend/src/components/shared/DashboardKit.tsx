@@ -70,16 +70,94 @@ export interface KpiStripProps {
   /** Grid classes for the strip; defaults to 2-up on phones, 4-up on desktop. */
   gridClassName?: string;
   className?: string;
+  /** Accessible name for the strip section. */
+  ariaLabel?: string;
+  /**
+   * `strip` (default) is the flat hairline-separated bar used across the app.
+   * `cards` lifts each KPI into its own raised card with an icon tile — an
+   * opt-in for dashboard pages that prioritise scanning over density.
+   */
+  variant?: "strip" | "cards";
 }
 
 /**
  * One raised bar of KPI cells separated by hairlines — the strip that
  * replaces the row of shadowed stat cards on every dashboard. Values are
  * tabular; a missing figure is passed as "—" by the caller, never invented.
+ *
+ * `variant="cards"` is the same contract rendered as independent cards; it is
+ * opt-in so every existing dashboard keeps its current density.
  */
-export function KpiStrip({ items, gridClassName, className }: KpiStripProps) {
+const KPI_CARD =
+  "min-w-0 rounded-2xl border border-line bg-raised p-4 text-start shadow-soft transition-colors";
+
+export function KpiStrip({
+  items,
+  gridClassName,
+  className,
+  ariaLabel,
+  variant = "strip",
+}: KpiStripProps) {
+  if (variant === "cards") {
+    return (
+      <section
+        aria-label={ariaLabel}
+        className={cn("grid grid-cols-2 gap-3 lg:grid-cols-4", gridClassName, className)}
+      >
+        {items.map((item) => {
+          const Icon = item.icon;
+          const content = (
+            <>
+              <div className="flex items-start justify-between gap-2">
+                <span className="min-w-0 truncate text-[11px] font-bold text-content-secondary">
+                  {item.label}
+                </span>
+                {Icon && (
+                  <span
+                    className={cn(
+                      "flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-line bg-sunken",
+                      TONE_CLASSES[item.tone ?? "default"],
+                    )}
+                  >
+                    <Icon size={15} aria-hidden="true" />
+                  </span>
+                )}
+              </div>
+              <div className="mt-2 truncate text-2xl font-black tabular-nums tracking-tight text-content">
+                {item.value}
+              </div>
+              {item.hint != null && (
+                <div className="mt-1 truncate text-[10px] font-bold text-content-tertiary">
+                  {item.hint}
+                </div>
+              )}
+            </>
+          );
+          return item.onClick ? (
+            <button
+              key={item.key}
+              type="button"
+              onClick={item.onClick}
+              className={cn(
+                KPI_CARD,
+                "hover:border-accent/40 hover:bg-sunken/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+              )}
+            >
+              {content}
+            </button>
+          ) : (
+            <div key={item.key} className={KPI_CARD}>
+              {content}
+            </div>
+          );
+        })}
+      </section>
+    );
+  }
+
   return (
     <section
+      aria-label={ariaLabel}
       className={cn(
         "grid overflow-hidden rounded-2xl border border-line bg-raised shadow-soft",
         gridClassName ?? "grid-cols-2 lg:grid-cols-4",
@@ -190,15 +268,29 @@ export function DashboardSection({
  * Values are exported as plain numbers/strings — formatting (currency
  * symbols, locale digits) is a presentation concern and stays out of data.
  */
+/**
+ * One CSV cell, quoted when it contains a delimiter and neutralised when it
+ * could be read as a spreadsheet formula.
+ *
+ * A cell beginning with `=`, `+`, `-`, `@` (or a control character) is
+ * executed by Excel/Sheets on open -- the classic CSV injection, where a
+ * customer name like `=HYPERLINK("http://evil","click")` becomes a live link
+ * in the owner's exported report. Prefixing an apostrophe forces the cell to
+ * text. Numbers are exempt: a negative amount is data, not a formula.
+ */
+export function escapeCsvCell(value: string | number | null | undefined): string {
+  let text = value == null ? "" : String(value);
+  if (typeof value === "string" && /^[=+\-@\t\r]/.test(text)) {
+    text = `'${text}`;
+  }
+  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
 export function downloadDashboardCsv(
   filename: string,
   rows: Array<Array<string | number | null | undefined>>,
 ): void {
-  const escapeCell = (value: string | number | null | undefined) => {
-    const text = value == null ? "" : String(value);
-    return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-  };
-  const csv = "﻿" + rows.map((row) => row.map(escapeCell).join(",")).join("\n");
+  const csv = "﻿" + rows.map((row) => row.map(escapeCsvCell).join(",")).join("\n");
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");

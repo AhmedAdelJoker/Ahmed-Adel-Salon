@@ -6,7 +6,7 @@
  * estimated total, arrival/service-start stamps) plus the same stage
  * actions, without losing the board context.
  */
-import { Clock, Edit3, History, Phone, RefreshCw, Scissors, Timer, Trash2, User } from "lucide-react";
+import { ArrowUpRight, Clock, Edit3, History, Phone, RefreshCw, Scissors, Timer, Trash2, User } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -20,6 +20,13 @@ import {
 } from "@/components/ui/dialog";
 import { formatCurrency } from "@/lib/core/utils";
 import { getWaitMinutes, parseServerTimestamp } from "@/features/reception/utils/wait";
+import {
+  canAssignBarber,
+  canCancelAppointment,
+  canMoveTo,
+  canOpenPOS,
+} from "@/features/reception/utils/actionGuard";
+import { useAuth } from "@/context/AuthContext";
 import { fetchAppointmentStatusHistory } from "@/features/reception/api";
 import { useTranslation } from "react-i18next";
 import type { ReceptionAppointment } from "@/features/reception/types";
@@ -54,6 +61,7 @@ export default function ReceptionDetailsDrawer({
   onCancel,
   onReassign,
   onUpdateStatus,
+  onOpenPOS,
 }: {
   appt: ReceptionAppointment | null;
   now: number;
@@ -62,8 +70,11 @@ export default function ReceptionDetailsDrawer({
   onCancel: (appt: ReceptionAppointment) => void;
   onReassign: (appt: ReceptionAppointment) => void;
   onUpdateStatus: (apptId: number, status: string) => void;
+  onOpenPOS?: (appt: ReceptionAppointment) => void;
 }) {
   const { t, i18n } = useTranslation("reception");
+  const { user } = useAuth();
+  const role = user?.role;
   const status = String(appt?.status || "").toLowerCase();
   const waitMins = getWaitMinutes(appt, now);
   const showWait =
@@ -325,7 +336,16 @@ export default function ReceptionDetailsDrawer({
             {/* Sticky footer: stage actions stay reachable while the
                 details/history above scroll inside the drawer. */}
             <DialogFooter className="sticky bottom-0 flex flex-col gap-2 bg-raised pb-1 pt-3">
-              {nextAction && (
+              {status === "ready_for_payment" && canOpenPOS(role) && (
+                <Button
+                  onClick={() => onOpenPOS?.(appt)}
+                  className="h-11 w-full rounded-xl bg-info text-white font-black text-xs shadow-lg shadow-info/20"
+                >
+                  <ArrowUpRight size={15} className="ms-1" />
+                  {t("card.action_open_pos")}
+                </Button>
+              )}
+              {nextAction && canMoveTo(role, status, nextAction.status) && (
                 <Button
                   onClick={act(() => onUpdateStatus(appt.id, nextAction.status))}
                   className="h-11 w-full rounded-xl bg-accent text-white font-black text-xs shadow-lg shadow-accent/20"
@@ -341,17 +361,19 @@ export default function ReceptionDetailsDrawer({
                 >
                   <Edit3 size={13} className="ms-1" /> {t("card.action_edit")}
                 </Button>
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    onClose();
-                    onReassign(appt);
-                  }}
-                  className="h-11 flex-1 rounded-xl border border-dashed border-line/40 text-[11px] font-black text-content-secondary hover:text-accent"
-                >
-                  <RefreshCw size={13} className="ms-1" /> {t("card.action_reassign")}
-                </Button>
-                {status !== "done" && status !== "cancelled" && (
+                {canAssignBarber(role) && (
+                  <Button
+                    variant="ghost"
+                    onClick={() => {
+                      onClose();
+                      onReassign(appt);
+                    }}
+                    className="h-11 flex-1 rounded-xl border border-dashed border-line/40 text-[11px] font-black text-content-secondary hover:text-accent"
+                  >
+                    <RefreshCw size={13} className="ms-1" /> {t("card.action_reassign")}
+                  </Button>
+                )}
+                {canCancelAppointment(role, status) && (
                   <Button
                     variant="ghost"
                     onClick={() => {

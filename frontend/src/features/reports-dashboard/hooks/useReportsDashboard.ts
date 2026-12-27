@@ -86,10 +86,13 @@ export function useReportsDashboard() {
     queryKey,
     placeholderData: keepPreviousData,
     staleTime: OWNER_STALE_MS,
-    refetchInterval: 60_000,
     queryFn: async () => {
       const res = await api.get("/owner/dashboard-stats", {
-        params: { scope: reportScope, employee_id: employeeId, period },
+        // No `scope` param: on this endpoint `scope` is a legacy alias of the
+        // period, so sending the URL's employee-scope ("employee") was read as
+        // an invalid period and answered 422. The employee filter travels in
+        // `employee_id`; the period travels in `period`.
+        params: { employee_id: employeeId, period },
       });
       const data = adaptObject(res.data) as DashboardApiPayload;
 
@@ -98,10 +101,11 @@ export function useReportsDashboard() {
         data.weekly_data.some((d) => Number(d.revenue) > 0);
 
       // A missing field is zero, not an invented figure. `null` occupancy,
-      // `null` monthGoal and `null` trends are preserved: "the server could
-      // not compute it" / "no target configured" / "no measurable previous
-      // window" must survive to the screen as "—"/"no comparison", not
-      // become the 0 ("flat") in DEFAULT_STATS.
+      // `null` monthGoal, `null` trends and a `null` new-customers count are
+      // preserved: "the server could not compute it" / "no target
+      // configured" / "no measurable previous window" must survive to the
+      // screen as "—"/"no comparison", not become the 0 ("flat") in
+      // DEFAULT_STATS.
       const TREND_KEYS = [
         "todayRevenueTrend",
         "todayExpensesTrend",
@@ -116,7 +120,16 @@ export function useReportsDashboard() {
         ...Object.fromEntries(
           Object.entries(data.stats || {}).filter(([key, v]) => {
             if (key === "occupancy" || key === "monthGoal") return false;
-            if (v == null) return TREND_KEYS.includes(key);
+            if (v == null) {
+              // `collectionEfficiency` is null when the period had no revenue
+              // to collect against -- unknown, not 0%. Keep it null so the
+              // panel prints "—" instead of claiming nothing was collected.
+              return (
+                TREND_KEYS.includes(key) ||
+                key === "newCustomersThisWeek" ||
+                key === "collectionEfficiency"
+              );
+            }
             return (
               typeof v !== "object" &&
               String(v) !== "" &&
@@ -165,6 +178,15 @@ export function useReportsDashboard() {
     weeklyData,
     serviceDistribution,
     loading: query.isLoading,
+    // `keepPreviousData` keeps the old period on screen while the new one
+    // loads. That is good for layout stability and bad for meaning: the
+    // header already names the NEW period. Callers use this to mark the
+    // figures as not-yet-current (and to refuse exporting them).
+    isStale: query.isPlaceholderData,
+    // A same-period refetch (manual refresh or the 60s poll) also means the
+    // figures on screen are in flight -- an export taken now can race the
+    // response. `isPlaceholderData` alone does not cover it.
+    refreshing: query.isFetching,
     period,
     chartType,
     // The request failed, so keep the numbers off the screen and say so.

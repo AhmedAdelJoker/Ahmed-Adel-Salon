@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useTranslation } from "react-i18next";
@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { PageHeader, PremiumCard, SkeletonCard } from "@/components/shared/PremiumUI";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import { usePreferences } from "@/context/PreferencesContext";
+import { useAuth } from "@/context/AuthContext";
 import {
   AccountHero,
   AppearanceTab,
@@ -47,10 +48,23 @@ export default function Settings() {
     updatePreferences,
     setLanguage,
     saving: preferencesSaving,
+    error: preferencesError,
   } = usePreferences();
+  const { logout } = useAuth();
 
   const requestedTab = searchParams.get("tab") as PersonalTabId | null;
-  const form = usePersonalSettingsForm({ requestedTab });
+  const form = usePersonalSettingsForm({
+    requestedTab,
+    onPasswordChanged: () => {
+      // The server rotated token_version, so this session's token is invalid
+      // too. Explain it and land on login deliberately instead of letting the
+      // next request fail with a surprise 401.
+      navigate("/login", {
+        state: { message: t("personalSettings.passwordChangedRelogin") },
+      });
+      logout({ silent: true, redirect: false });
+    },
+  });
   const {
     activeTab,
     visibleTabs,
@@ -64,6 +78,24 @@ export default function Settings() {
   const isRtl = i18n.dir() === "rtl";
   const reducedMotion = useReducedMotion();
   const tabListRef = useRef<HTMLDivElement>(null);
+
+  // The rail is vertical on desktop and a horizontal strip below `lg`.
+  // `aria-orientation` must describe the rendered layout, not a fixed guess.
+  const [isWideLayout, setIsWideLayout] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(min-width: 1024px)").matches,
+  );
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+      return;
+    }
+    const media = window.matchMedia("(min-width: 1024px)");
+    const onChange = () => setIsWideLayout(media.matches);
+    media.addEventListener?.("change", onChange);
+    return () => media.removeEventListener?.("change", onChange);
+  }, []);
 
   const setActiveTab = (tab: string) => setSearchParams({ tab });
 
@@ -182,9 +214,10 @@ export default function Settings() {
       : []),
   ];
 
-  const focusSearchDestination = (fieldId: string) => {
+  // Returns whether the target existed, so callers can retry while panels mount.
+  const focusSearchDestination = (fieldId: string): boolean => {
     const target = document.getElementById(fieldId);
-    if (!target) return;
+    if (!target) return false;
     if (typeof target.scrollIntoView === "function") {
       target.scrollIntoView({
         behavior: reducedMotion ? "auto" : "smooth",
@@ -194,6 +227,7 @@ export default function Settings() {
     if (typeof target.focus === "function") {
       target.focus({ preventScroll: true });
     }
+    return true;
   };
 
   const goToSearchDestination = (dest: SettingsSearchDestination) => {
@@ -201,9 +235,16 @@ export default function Settings() {
     if (!dest.fieldId) return;
     const fieldId = dest.fieldId;
     // Panels mount after the URL change (and the exit animation), so retry
-    // once the target exists instead of assuming it is already in the DOM.
+    // until the target exists instead of assuming it is already in the DOM:
+    // a few frames cover the fast path, the timeout covers a panel that only
+    // mounts after the transition finishes. Focusing is idempotent, so the
+    // fallback is harmless when the frame loop already got there.
+    const focusOverFrames = (framesLeft: number) => {
+      if (focusSearchDestination(fieldId) || framesLeft <= 0) return;
+      requestAnimationFrame(() => focusOverFrames(framesLeft - 1));
+    };
+    focusOverFrames(10);
     window.setTimeout(() => focusSearchDestination(fieldId), 250);
-    window.setTimeout(() => focusSearchDestination(fieldId), 700);
   };
 
   // Ctrl/Cmd+K focuses settings search, wherever focus is on this page.
@@ -354,7 +395,7 @@ export default function Settings() {
         roleLabel={roleLabel}
         isBarber={form.isBarber}
         completeness={form.profileCompleteness}
-        onAvatarUpload={form.handleAvatarUpload}
+        onAvatarUpload={enrollmentPending ? undefined : form.handleAvatarUpload}
       />
 
       <div className="flex flex-col items-start gap-6 lg:flex-row">
@@ -382,7 +423,7 @@ export default function Settings() {
                 ref={tabListRef}
                 role="tablist"
                 aria-label={t("personalSettings.tabsAria")}
-                aria-orientation="vertical"
+                aria-orientation={isWideLayout ? "vertical" : "horizontal"}
                 className="flex snap-x snap-mandatory gap-1.5 overflow-x-auto pb-1 no-scrollbar lg:flex-col lg:overflow-visible lg:pb-0"
               >
                 {groupedTabs.map((group) => (
@@ -571,6 +612,7 @@ export default function Settings() {
                   language={preferences.language}
                   notificationsEnabled={preferences.notifications_enabled}
                   saving={preferencesSaving}
+                  error={preferencesError}
                   onLanguageChange={(lang) => void setLanguage(lang)}
                   onNotificationsChange={(enabled) =>
                     void updatePreferences({ notifications_enabled: enabled })

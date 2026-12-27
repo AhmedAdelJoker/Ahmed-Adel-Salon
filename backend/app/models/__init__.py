@@ -5,3 +5,4 @@
 # `InvoiceCounter` import; move it there when that file is next edited.
 from app.models.walk_in_counter import WalkInCounter  # noqa: F401
 from app.models.runtime_setting import RuntimeSetting  # noqa: F401
+from app.models.activity_log_archive import ActivityLogArchive  # noqa: F401

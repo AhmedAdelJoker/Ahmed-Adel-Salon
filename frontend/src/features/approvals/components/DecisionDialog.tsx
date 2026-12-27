@@ -40,30 +40,38 @@ export function DecisionDialog({
   const rejecting = action === "reject";
   const multiple = rows.length > 1;
   const single = rows[0];
+  const cancellingPayroll =
+    rejecting && rows.length > 0 && rows.every((row) => row.queue === "payroll");
   const total = rows.reduce((sum, row) => sum + (row.amount ?? 0), 0);
   const hasAmount = rows.some((row) => row.amount !== null);
 
-  const title = multiple
-    ? rejecting
-      ? t("approvals.confirmBulkRejectTitle", { count: rows.length })
-      : t("approvals.confirmBulkApproveTitle", { count: rows.length })
-    : rejecting
-      ? t("approvals.confirmRejectTitle")
-      : t("approvals.confirmApproveTitle");
+  const title = cancellingPayroll
+    ? multiple
+      ? t("approvals.cancelPayrollBulkTitle", { count: rows.length })
+      : t("approvals.cancelPayrollTitle")
+    : multiple
+      ? rejecting
+        ? t("approvals.confirmBulkRejectTitle", { count: rows.length })
+        : t("approvals.confirmBulkApproveTitle", { count: rows.length })
+      : rejecting
+        ? t("approvals.confirmRejectTitle")
+        : t("approvals.confirmApproveTitle");
 
   const stage =
     single?.queue === "expenseEdits" ? String(single.status).toLowerCase() : "";
-  const description = multiple
-    ? t("approvals.confirmBulkNote")
-    : single?.queue === "expenseEdits"
-      ? stage === "pending_owner"
-        ? t("approvals.confirmOwnerStageNote")
-        : t("approvals.confirmManagerStageNote")
-      : single?.queue === "expenses"
-        ? t("approvals.confirmNoteExpense")
-        : single?.queue === "payroll"
-          ? t("approvals.payrollDecisionHint")
-          : t("approvals.confirmNote");
+  const description = cancellingPayroll
+    ? t("approvals.cancelPayrollDesc")
+    : multiple
+      ? t("approvals.confirmBulkNote")
+      : single?.queue === "expenseEdits"
+        ? stage === "pending_owner"
+          ? t("approvals.confirmOwnerStageNote")
+          : t("approvals.confirmManagerStageNote")
+        : single?.queue === "expenses"
+          ? t("approvals.confirmNoteExpense")
+          : single?.queue === "payroll"
+            ? t("approvals.payrollDecisionHint")
+            : t("approvals.confirmNote");
 
   return (
     <Dialog open={open} onOpenChange={(next) => !submitting && onOpenChange(next)}>
@@ -112,14 +120,24 @@ export function DecisionDialog({
 
           <div className="space-y-2">
             <label htmlFor="approval-decision-note" className="block text-sm font-bold text-content">
-              {rejecting ? t("approvals.rejectReasonLabel") : t("approvals.detailsDecisionNote")}
+              {cancellingPayroll
+                ? t("approvals.cancelPayrollReasonLabel")
+                : rejecting
+                  ? t("approvals.rejectReasonLabel")
+                  : t("approvals.detailsDecisionNote")}
               {rejecting && <span className="text-danger" aria-hidden="true"> *</span>}
             </label>
             <textarea
               id="approval-decision-note"
               value={note}
               onChange={(event) => onNoteChange(event.target.value)}
-              placeholder={rejecting ? t("approvals.rejectReasonPlaceholder") : t("approvals.decisionNotePlaceholder")}
+              placeholder={
+                cancellingPayroll
+                  ? t("approvals.cancelPayrollReasonPlaceholder")
+                  : rejecting
+                    ? t("approvals.rejectReasonPlaceholder")
+                    : t("approvals.decisionNotePlaceholder")
+              }
               rows={3}
               maxLength={2000}
               required={rejecting}
@@ -129,7 +147,11 @@ export function DecisionDialog({
               className="w-full resize-none rounded-xl border border-line bg-raised px-3 py-2 text-sm font-bold text-content outline-none transition-colors placeholder:text-content-tertiary focus:border-accent focus:ring-2 focus:ring-accent/10 disabled:opacity-60"
             />
             <p id="approval-decision-note-hint" className="text-[11px] font-bold leading-relaxed text-content-secondary">
-              {rejecting ? t("approvals.rejectReasonRequired") : t("approvals.decisionNoteHint")}
+              {cancellingPayroll
+                ? t("approvals.cancelPayrollReasonHint")
+                : rejecting
+                  ? t("approvals.rejectReasonRequired")
+                  : t("approvals.decisionNoteHint")}
             </p>
           </div>
         </div>
@@ -144,13 +166,17 @@ export function DecisionDialog({
             loading={submitting}
             disabled={rejecting && !note.trim()}
           >
-            {multiple
-              ? rejecting
-                ? t("approvals.btnConfirmRejectMany", { count: rows.length })
-                : t("approvals.btnConfirmApproveMany", { count: rows.length })
-              : rejecting
-                ? t("approvals.btnConfirmReject")
-                : t("approvals.btnConfirmApprove")}
+            {cancellingPayroll
+              ? multiple
+                ? t("approvals.btnConfirmCancelPayrollMany", { count: rows.length })
+                : t("approvals.btnConfirmCancelPayroll")
+              : multiple
+                ? rejecting
+                  ? t("approvals.btnConfirmRejectMany", { count: rows.length })
+                  : t("approvals.btnConfirmApproveMany", { count: rows.length })
+                : rejecting
+                  ? t("approvals.btnConfirmReject")
+                  : t("approvals.btnConfirmApprove")}
           </Button>
         </DialogFooter>
       </DialogContent>

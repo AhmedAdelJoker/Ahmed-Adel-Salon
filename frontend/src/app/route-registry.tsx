@@ -23,7 +23,6 @@ import {
   Store,
   TrendingUp,
   UserCheck,
-  UserCircle,
   UserPlus,
   Users,
   Users2,
@@ -248,7 +247,8 @@ const BarberEarnings = lazy(() => import("@/pages/barber/BarberEarnings"));
 const BarberAvailability = lazy(
   () => import("@/pages/barber/BarberAvailability"),
 );
-const BarberProfile = lazy(() => import("@/pages/barber/BarberProfile"));
+// BarberProfile is intentionally not routed: /barber/profile redirects to the
+// unified /settings surface (see the route entry below).
 const BarberBookings = lazy(() => import("@/pages/barber/BarberBookings"));
 const BarberRequests = lazy(() => import("@/pages/barber/BarberRequests"));
 
@@ -377,9 +377,16 @@ export const APP_ROUTES: readonly AppRoute[] = [
     // Unified appointments surface: ?view=list (cards/board) and
     // ?view=timeline (day/week boards) in ONE page. /bookings and /schedule
     // below are redirects so old links/bookmarks keep working.
+    //
+    // Front-desk roles only (CONS-06): the surface is built around actions a
+    // barber may not take — creating a booking, rescheduling, POS handoff,
+    // the waitlist — each a 403 waiting to happen on a role the API scopes
+    // to read+own-status. A barber's bookings live on /barber/bookings
+    // (their own list, calendar and queue actions), so they have exactly one
+    // surface and no dead-end buttons.
     path: "/appointments",
     component: Bookings,
-    roles: ROLES.OPERATIONS,
+    roles: ROLES.FRONT_DESK,
     title: "المواعيد",
     subtitle: "إدارة الحجوزات والمواعيد في منظور واحد.",
     nav: {
@@ -388,22 +395,25 @@ export const APP_ROUTES: readonly AppRoute[] = [
       group: "operations",
       order: 7,
       quick: true,
-      roles: ["CASHIER", "MANAGER", "OWNER", "ADMIN", "BARBER"],
+      roles: ["CASHIER", "MANAGER", "OWNER", "ADMIN"],
       mobile: true,
       mobileOrder: 3,
       searchCategory: "تشغيل",
     },
   },
   {
+    // Old-link aliases for the unified surface above; guards match the target
+    // (front desk) so a barber's stale bookmark is stopped here rather than
+    // bouncing through a page whose actions it cannot use.
     path: "/bookings",
     redirectTo: "/appointments?view=list",
-    roles: ROLES.OPERATIONS,
+    roles: ROLES.FRONT_DESK,
     title: "الحجوزات",
   },
   {
     path: "/schedule",
     redirectTo: "/appointments?view=timeline",
-    roles: ROLES.OPERATIONS,
+    roles: ROLES.FRONT_DESK,
     title: "مخطط المواعيد",
   },
   {
@@ -527,18 +537,22 @@ export const APP_ROUTES: readonly AppRoute[] = [
     },
   },
   {
+    // Merged into the unified personal settings (/settings): the profile
+    // page carried the same form fields, its own password form, and a
+    // commission-rate field the API now refuses — three surfaces for one
+    // person. Everything the barber edits lives on /settings; everything
+    // shop-set (the commission rate) shows there read-only. The redirect
+    // keeps old bookmarks and stored per-user permissions resolving.
     path: "/barber/profile",
-    component: BarberProfile,
+    redirectTo: "/settings",
     roles: ROLES.BARBER_ONLY,
     title: "ملفي الشخصي",
-    nav: {
-      label: "ملفي الشخصي",
-      icon: UserCircle,
-      group: "barber",
-      order: 6,
-    },
   },
   {
+    // The barber's only bookings surface (CONS-06): /appointments is a
+    // front-desk surface — create/reschedule/POS handoff — and a barber
+    // reaching it found buttons the API refuses. Their own list+calendar
+    // stays, and it carries the mobile slot the shared page used to hold.
     path: "/barber/bookings",
     component: BarberBookings,
     roles: ROLES.BARBER_ONLY,
@@ -548,6 +562,8 @@ export const APP_ROUTES: readonly AppRoute[] = [
       icon: Calendar,
       group: "barber",
       order: 7,
+      mobile: true,
+      mobileOrder: 7,
     },
   },
   {
@@ -1234,7 +1250,6 @@ export const NAV_ICONS = {
   Store,
   TrendingUp,
   UserCheck,
-  UserCircle,
   UserPlus,
   Users,
   Users2,

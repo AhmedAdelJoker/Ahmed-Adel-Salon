@@ -23,6 +23,7 @@ def test_fast_walkin_creates_customer_and_booking(client, db_session):
     body = resp.json()
     assert body["customer_id"]
     assert body["barber_id"] == barber.id
+    assert body["booking_source"] == "walk_in"
     # Regression: SessionLocal(autoflush=False) used to make this read the
     # still-pending service rows as an empty table, so the session was created
     # with 0.00 and no visible services.

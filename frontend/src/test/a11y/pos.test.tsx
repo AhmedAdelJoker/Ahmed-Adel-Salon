@@ -183,15 +183,14 @@ describe("POS Page Accessibility (axe-core)", () => {
       ).not.toBeInTheDocument();
     });
 
-    // Check for bottom nav (mobile view)
-    const bottomNav = container.querySelector('[role="tablist"]');
+    // The bottom bar is a navigation landmark (not an incomplete tablist):
+    // one aria-current="page" marks the visible view.
+    const bottomNav = container.querySelector("nav[aria-label]");
     if (bottomNav) {
-      expect(bottomNav).toHaveAttribute("aria-label");
-
-      const tabs = bottomNav.querySelectorAll('[role="tab"]');
-      tabs.forEach((tab) => {
-        expect(tab).toHaveAttribute("aria-selected");
-        expect(tab).toHaveAttribute("aria-label");
+      const current = bottomNav.querySelectorAll('[aria-current="page"]');
+      expect(current.length).toBeLessThanOrEqual(1);
+      bottomNav.querySelectorAll("button").forEach((button) => {
+        expect(button).toHaveAttribute("aria-label");
       });
     }
   });

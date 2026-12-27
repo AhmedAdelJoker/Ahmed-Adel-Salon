@@ -18,11 +18,21 @@ export type ThemeName = "light" | "dark";
 /** The persisted choice. `system` resolves through the OS preference. */
 export type ThemePreference = ThemeName | "system";
 export type LanguageCode = "ar" | "en";
+/** Design variant of the barber home. Enterprise is the default, premium is opt-in. */
+export type BarberHomeStyle = "enterprise" | "premium";
 
 export interface Preferences {
   language: LanguageCode;
   theme: ThemePreference;
   notifications_enabled: boolean;
+  /**
+   * Barber home layout. LOCAL-ONLY: the backend `/preferences` schema does not
+   * have this field, so it is never sent in PUT/GET payloads — it lives in
+   * localStorage (`barberHomeStyle`) and is merged onto the server response.
+   * Keeping it out of the PUT payload means a profile save cannot be rejected
+   * by the strict schema for an unknown key.
+   */
+  barberHomeStyle: BarberHomeStyle;
 }
 
 export type PreferencesUpdate =
@@ -36,6 +46,10 @@ export interface PreferencesContextValue {
   theme: ThemePreference;
   /** Painted theme after resolving `system` against the OS. */
   resolvedTheme: ThemeName;
+  /** Barber home design variant; local to this device, never sent to the API. */
+  barberHomeStyle: BarberHomeStyle;
+  /** Switches the barber home variant (local-only, no server round-trip). */
+  setBarberHomeStyle: (style: BarberHomeStyle) => void;
   loading: boolean;
   saving: boolean;
   error: string;
@@ -64,6 +78,7 @@ const DEFAULT_PREFERENCES: Preferences = {
   language: "ar",
   theme: "dark",
   notifications_enabled: true,
+  barberHomeStyle: "enterprise",
 };
 
 const PreferencesContext = createContext<PreferencesContextValue | null>(null);
@@ -74,11 +89,43 @@ const THEME_PREFERENCES: readonly ThemePreference[] = [
   "system",
 ];
 
+const BARBER_HOME_STYLES: readonly BarberHomeStyle[] = [
+  "enterprise",
+  "premium",
+];
+
 function isThemePreference(value: unknown): value is ThemePreference {
   return (
     typeof value === "string" &&
     (THEME_PREFERENCES as readonly string[]).includes(value)
   );
+}
+
+function isBarberHomeStyle(value: unknown): value is BarberHomeStyle {
+  return (
+    typeof value === "string" &&
+    (BARBER_HOME_STYLES as readonly string[]).includes(value)
+  );
+}
+
+/**
+ * Local-only device choice for the barber home. Unlike theme/language this is
+ * not part of the account profile: reading a bad value must fall back quietly
+ * rather than turning into an invalid PUT payload.
+ */
+function getStoredBarberHomeStyle(): BarberHomeStyle | null {
+  if (typeof window === "undefined") return null;
+  const stored = localStorage.getItem("barberHomeStyle");
+  return isBarberHomeStyle(stored) ? stored : null;
+}
+
+function persistBarberHomeStyle(style: BarberHomeStyle): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem("barberHomeStyle", style);
+  } catch {
+    /* storage unavailable (private mode) — the in-memory value still works */
+  }
 }
 
 function systemTheme(): ThemeName {
@@ -162,6 +209,11 @@ function normalizePreferences(
       typeof data.notifications_enabled === "boolean"
         ? data.notifications_enabled
         : true,
+    // A server response will not carry this local-only field: default here and
+    // let the caller overlay the device value when hydrating/updating.
+    barberHomeStyle: isBarberHomeStyle(data.barberHomeStyle)
+      ? data.barberHomeStyle
+      : DEFAULT_PREFERENCES.barberHomeStyle,
   };
 }
 
@@ -200,6 +252,8 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     // Applied before the first paint so an English user never sees a frame of
     // RTL Arabic layout flipping to LTR once preferences resolve.
     language: getStoredLanguage() ?? DEFAULT_PREFERENCES.language,
+    barberHomeStyle:
+      getStoredBarberHomeStyle() ?? DEFAULT_PREFERENCES.barberHomeStyle,
   }));
   const [loading, setLoading] = useState(() => {
     const storedTheme = localStorage.getItem("theme");
@@ -250,13 +304,17 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   }
 
   async function loadPreferences() {
-    const token = localStorage.getItem("token");
+    // isAuthenticated already covers both transports: the cookie session in
+    // the browser (the user may not have loaded yet) and the Bearer token on
+    // file://. Reading localStorage["token"] here only ever saw the latter.
     const storedLanguage = getStoredLanguage();
-    if (!token || !isAuthenticated) {
+    if (!isAuthenticated) {
       const localPreferences = {
         ...DEFAULT_PREFERENCES,
         theme: fallbackThemePreference(),
         language: storedLanguage ?? DEFAULT_PREFERENCES.language,
+        barberHomeStyle:
+          getStoredBarberHomeStyle() ?? DEFAULT_PREFERENCES.barberHomeStyle,
       };
       setPreferencesState(localPreferences);
       applyTheme(localPreferences.theme);
@@ -276,6 +334,8 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
         ...DEFAULT_PREFERENCES,
         theme: fallbackThemePreference(),
         language: storedLanguage ?? DEFAULT_PREFERENCES.language,
+        barberHomeStyle:
+          getStoredBarberHomeStyle() ?? DEFAULT_PREFERENCES.barberHomeStyle,
       };
       setPreferencesState(localPreferences);
       applyTheme(localPreferences.theme);
@@ -303,11 +363,19 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
           getStoredThemePreference(),
           THEME_PREFERENCES,
         ) as ThemePreference,
+        // This field has no profile column. The device choice wins; the
+        // server-normalized default is only a seed for a fresh browser.
+        barberHomeStyle: resolvePreference(
+          serverPreferences.barberHomeStyle,
+          getStoredBarberHomeStyle(),
+          BARBER_HOME_STYLES,
+        ),
       };
       // Persist the resolved values so the bootstrap block, i18next's detector
       // and the next boot all agree with the profile instead of re-deriving it.
       localStorage.setItem("language", nextPreferences.language);
       localStorage.setItem("theme", nextPreferences.theme);
+      persistBarberHomeStyle(nextPreferences.barberHomeStyle);
       setPreferencesState(nextPreferences);
       applyTheme(nextPreferences.theme);
       applyDocumentDirection(nextPreferences.language);
@@ -318,6 +386,8 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
         ...DEFAULT_PREFERENCES,
         theme: fallbackThemePreference(),
         language: storedLanguage ?? DEFAULT_PREFERENCES.language,
+        barberHomeStyle:
+          getStoredBarberHomeStyle() ?? DEFAULT_PREFERENCES.barberHomeStyle,
       };
       setPreferencesState(localPreferences);
       applyTheme(localPreferences.theme);
@@ -333,18 +403,33 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   async function updatePreferences(
     payload: Partial<Preferences>,
   ): Promise<Preferences | null> {
-    const token = localStorage.getItem("token");
-    if (!token || !isAuthenticated) {
+    // `barberHomeStyle` is local-only. Strip it from the PUT body: the backend
+    // /preferences schema does not know the key, and a rejected profile save
+    // must never break unrelated settings. The device keeps its own copy.
+    const { barberHomeStyle: requestedStyle, ...serverPayload } = payload;
+    const localStyle = isBarberHomeStyle(requestedStyle)
+      ? requestedStyle
+      : preferences.barberHomeStyle;
+    if (isBarberHomeStyle(requestedStyle)) persistBarberHomeStyle(requestedStyle);
+
+    if (!isAuthenticated) {
       setPreferences(payload);
-      return normalizePreferences({ ...preferences, ...payload });
+      return normalizePreferences({
+        ...preferences,
+        ...payload,
+        barberHomeStyle: localStyle,
+      });
     }
 
     setSaving(true);
     setError("");
 
     try {
-      const response = await api.put("/preferences", payload);
-      const nextPreferences = normalizePreferences(response.data || {});
+      const response = await api.put("/preferences", serverPayload);
+      const nextPreferences = {
+        ...normalizePreferences(response.data || {}),
+        barberHomeStyle: localStyle,
+      };
       setPreferencesState(nextPreferences);
       applyTheme(nextPreferences.theme);
       return nextPreferences;
@@ -366,6 +451,10 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     const nextPreferences = {
       ...DEFAULT_PREFERENCES,
       theme: fallbackThemePreference(),
+      // Like theme, the barber home variant is a device choice: a "reset
+      // appearance" action must not silently flip the layout on this browser.
+      barberHomeStyle:
+        getStoredBarberHomeStyle() ?? DEFAULT_PREFERENCES.barberHomeStyle,
     };
     setPreferencesState(nextPreferences);
     applyTheme(nextPreferences.theme);
@@ -407,6 +496,19 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     return setLanguage(preferences.language === "ar" ? "en" : "ar");
   }
 
+  /**
+   * Switch the barber home variant without touching the profile endpoint.
+   * Persists locally first so a reload keeps the choice even if the user has
+   * no account session (or the preferences API is down).
+   */
+  function setBarberHomeStyle(style: BarberHomeStyle): void {
+    const next: BarberHomeStyle = isBarberHomeStyle(style)
+      ? style
+      : DEFAULT_PREFERENCES.barberHomeStyle;
+    persistBarberHomeStyle(next);
+    setPreferencesState((prev) => ({ ...prev, barberHomeStyle: next }));
+  }
+
   // Appearance must never depend on the realtime connection. Gating this on
   // the socket meant a dropped or still-connecting websocket left the document
   // showing whatever the previous render had, which is how a user ends up
@@ -444,6 +546,8 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       darkMode,
       theme: preferences.theme,
       resolvedTheme,
+      barberHomeStyle: preferences.barberHomeStyle,
+      setBarberHomeStyle,
       loading,
       saving,
       error,

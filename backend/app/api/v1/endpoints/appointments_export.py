@@ -6,7 +6,7 @@ the CRUD router focused on appointment state.
 """
 import io
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session, joinedload, selectinload
 from reportlab.lib.pagesizes import A4
@@ -23,13 +23,9 @@ from app.utils.arabic_pdf import fix_arabic, ensure_pdf_font
 router = APIRouter(prefix="/appointments", tags=["Appointments"])
 
 
-@router.get("/export/pdf")
-def export_schedule_pdf(
-    date: str = Query(..., description="Date YYYY-MM-DD"),
-    db: Session = Depends(get_db),
-    current_user: User = Depends(require_any_staff),
-):
-    rows = (
+def schedule_export_query(db: Session, date, current_user: User):
+    """Rows a caller may export for one day, already scoped to their chair."""
+    query = (
         db.query(Appointment)
         .options(
             joinedload(Appointment.customer),
@@ -37,9 +33,30 @@ def export_schedule_pdf(
             selectinload(Appointment.services).joinedload(AppointmentService.service),
         )
         .filter(Appointment.appointment_date == date)
-        .order_by(Appointment.appointment_time.asc())
-        .all()
     )
+    # The PDF carries customer names and phones; a barber may only export
+    # their own chair's day (APPT-20).
+    if getattr(current_user, "role", None) == "barber":
+        barber_id = getattr(current_user, "barber_id", None) or getattr(
+            current_user, "employee_id", None
+        )
+        if not barber_id:
+            raise HTTPException(
+                status_code=403, detail="ليس لديك صلاحية لتصدير جدول المواعيد"
+            )
+        query = query.filter(Appointment.barber_id == barber_id)
+    return query
+
+
+@router.get("/export/pdf")
+def export_schedule_pdf(
+    date: str = Query(..., description="Date YYYY-MM-DD"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_any_staff),
+):
+    rows = schedule_export_query(db, date, current_user).order_by(
+        Appointment.appointment_time.asc()
+    ).all()
 
     buffer = io.BytesIO()
     font_name = ensure_pdf_font()

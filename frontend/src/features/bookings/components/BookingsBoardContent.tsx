@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import { formatCurrency, formatDate, formatTime12h } from "@/lib/core/utils";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
-import { Calendar, Clock, Edit3 } from "lucide-react";
+import { Calendar, Clock, Edit3, Eye } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { EmployeeAvatar } from "@/components/shared/EmployeeAvatar";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -15,6 +15,8 @@ import {
 import BookingCardFull from "@/features/bookings/components/BookingCardFull";
 import RescheduleBookingDialog from "@/features/bookings/components/RescheduleBookingDialog";
 import { useBookings } from "@/features/bookings/state/BookingsContext";
+import { useAuth } from "@/context/AuthContext";
+import { canWriteBookings } from "@/features/bookings/utils/board";
 
 export default function BookingsBoardContent() {
   const {
@@ -35,11 +37,18 @@ export default function BookingsBoardContent() {
     handleDrop,
     handleDragOver,
     resetFilters,
+    setDetailBooking,
+    selectedBookingIds,
+    toggleBookingSelected,
   } = useBookings();
   const isLoading = appointmentsQuery.isLoading;
   const isError = appointmentsQuery.isError;
   const onRetry = () => void appointmentsQuery.refetch();
   const { t } = useTranslation("bookings");
+  const { user } = useAuth();
+  // Reassign-by-drag and multi-select are desk writes; barbers keep read +
+  // their own status actions (APPT-19).
+  const canWrite = canWriteBookings(user?.role);
   const [isRescheduleOpen, setIsRescheduleOpen] = useState(false);
   const [rescheduleBooking, setRescheduleBooking] = useState<any>(null);
   // Client-side pagination: the grid renders a fixed page of cards and lets
@@ -150,6 +159,9 @@ export default function BookingsBoardContent() {
                         setRescheduleBooking(booking);
                         setIsRescheduleOpen(true);
                       }}
+                      onDetails={(booking: any) => setDetailBooking(booking)}
+                      selected={selectedBookingIds.includes(b.id)}
+                      onToggleSelect={canWrite ? toggleBookingSelected : undefined}
                       canEdit={canEditBooking(b)}
                       loading={actionLoading}
                     />
@@ -188,8 +200,8 @@ export default function BookingsBoardContent() {
                   return (
                     <div
                       key={emp.id}
-                      onDragOver={handleDragOver}
-                      onDrop={(e) => handleDrop(e, emp.id)}
+                      onDragOver={canWrite ? handleDragOver : undefined}
+                      onDrop={canWrite ? (e) => handleDrop(e, emp.id) : undefined}
                       className="flex-shrink-0 w-[80vw] xs:w-72 sm:w-80 snap-center flex flex-col bg-sunken/40 p-4 rounded-[2rem] border border-line/60 transition-all hover:bg-sunken/70 shadow-sm h-[calc(100dvh-31rem)] min-h-[22rem]"
                     >
                       <div className="flex items-center justify-between p-2 border-b border-line/40 pb-3 shrink-0">
@@ -227,9 +239,16 @@ export default function BookingsBoardContent() {
                           empBookings.map((b: any) => (
                             <div
                               key={b.id}
-                              draggable
-                              onDragStart={(e) => handleDragStart(e, b.id)}
-                              className="bg-raised p-4 rounded-2xl border border-line shadow-sm cursor-grab active:cursor-grabbing transition-all hover:shadow-md group relative space-y-3"
+                              draggable={canWrite}
+                              tabIndex={0}
+                              data-appointment-card="true"
+                              data-appointment-id={b.id}
+                              onDragStart={
+                                canWrite
+                                  ? (e) => handleDragStart(e, b.id)
+                                  : undefined
+                              }
+                              className="bg-raised p-4 rounded-2xl border border-line shadow-sm cursor-grab active:cursor-grabbing transition-all hover:shadow-md group relative space-y-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
                             >
                               <div className="flex justify-between items-start gap-2">
                                 <span className="text-xs font-bold text-content break-words min-w-0">
@@ -263,6 +282,14 @@ export default function BookingsBoardContent() {
                                     </span>
                                   ))}
                                 </div>
+                                <button
+                                  onClick={() => setDetailBooking(b)}
+                                  className="p-1.5 rounded-lg bg-sunken text-content-secondary hover:bg-accent hover:text-content-on-accent transition-all shrink-0"
+                                  title={t("details.openAria")}
+                                  aria-label={t("details.openAria")}
+                                >
+                                  <Eye size={13} />
+                                </button>
                                 <button
                                   onClick={() => openEdit(b)}
                                   className="p-1.5 rounded-lg bg-sunken text-content-secondary hover:bg-accent hover:text-content-on-accent transition-all shrink-0"

@@ -80,5 +80,9 @@ def test_exchange_rates_endpoint_shape(client, db_session, monkeypatch):
     assert body["rates"] == {"USD": 50.25}
     assert body["source"] == "live"
 
+    # The login above left its session in this client's cookie jar, and the
+    # staff API now accepts the session cookie as a credential. Drop it so the
+    # request below is about "no credentials", not about the owner's role.
+    client.cookies.clear()
     denied = client.get("/api/v1/payroll/exchange-rates")
     assert denied.status_code in (401, 403)

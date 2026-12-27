@@ -117,13 +117,6 @@ export function QueueTable({
                 if (target.closest("button, input, a, select, textarea")) return;
                 onOpen(row);
               }}
-              onKeyDown={(event) => {
-                if (event.key !== "Enter" && event.key !== " ") return;
-                const target = event.target as HTMLElement;
-                if (target.closest("button, input, a, select, textarea")) return;
-                event.preventDefault();
-                onOpen(row);
-              }}
               className={cn(
                 "group cursor-pointer transition-colors hover:bg-sunken/60",
                 activeKey === row.key && "bg-accent/[0.06] hover:bg-accent/[0.09]",
@@ -231,10 +224,12 @@ export function QueueTable({
                         className="h-8 min-h-0 px-2"
                         onClick={() => onReject(row)}
                         disabled={!decidable}
-                        title={reason || t("approvals.btnReject")}
+                        title={reason || (row.queue === "payroll" ? t("approvals.btnCancelPayroll") : t("approvals.btnReject"))}
                       >
                         <X size={14} aria-hidden="true" />
-                        <span className="hidden lg:inline">{t("approvals.btnReject")}</span>
+                        <span className="hidden lg:inline">
+                          {row.queue === "payroll" ? t("approvals.btnCancelPayroll") : t("approvals.btnReject")}
+                        </span>
                       </Button>
                     </>
                   )}

@@ -5,13 +5,13 @@ from typing import Optional
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request, status
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from sqlalchemy.sql import func
 
-from app.api.deps import require_owner, require_shift_operator
-from app.core.audit import audit_log
+from app.api.deps import ensure_page_access, require_archive_manager, require_owner, require_shift_operator
+from app.core.audit import audit_log_atomic
 from app.db.session import get_db
 from app.models.activity_log import ActivityLog
 from app.models.customer import Customer
@@ -36,6 +36,10 @@ class BulkArchivePayload(BaseModel):
     # callers following the bulk-restore / bulk-permanent spelling also work.
     ids: Optional[list[int]] = None
     customer_ids: Optional[list[int]] = None
+    # Why the batch is being archived: stored on every row and in the audit
+    # trail. The single-delete path always required a reason; bulk did not,
+    # which is how "bulk archive" ended up as the only explanation ever kept.
+    reason: str = Field(min_length=3, max_length=500)
 
 
 @router.post("/bulk/archive", operation_id="bulk_archive_customers_canonical")
@@ -44,19 +48,21 @@ def bulk_archive_customers(
     payload: BulkArchivePayload,
     request: Request = None,
     db: Session = Depends(get_db),
-    # require_shift_operator is exactly cashier/manager/admin/owner —
-    # accountant and barber are deliberately excluded (unlike
-    # require_cashier_manager_owner, which also admits accountant).
-    current_user: User = Depends(require_shift_operator),
+    # require_archive_manager is owner/admin/manager — the same gate as the
+    # single restore and the archive read's write side. Cashier/accountant/
+    # barber are excluded (the UI's bulk-restore button now matches this gate).
+    current_user: User = Depends(require_archive_manager),
 ):
     """Bulk soft-archive customers, mirroring the single DELETE exactly:
     is_deleted/deleted_at/deleted_by/archive_reason="bulk archive", member
     accounts deactivated with a token_version bump, one commit for the
     batch, then one bulk audit row (the bulk-permanent pattern). Missing
     or already-deleted ids are reported as skipped, not errors."""
+    ensure_page_access(current_user, "/customers")
     requested_ids = payload.ids if payload.ids is not None else payload.customer_ids
     if not requested_ids:
         raise HTTPException(status_code=400, detail="قائمة العملاء فارغة")
+    archive_reason = payload.reason.strip()
 
     ordered_ids: list[int] = []
     seen: set[int] = set()
@@ -91,7 +97,7 @@ def bulk_archive_customers(
         customer.is_deleted = True
         customer.deleted_at = func.now()
         customer.deleted_by_user_id = current_user.id
-        customer.archive_reason = "bulk archive"
+        customer.archive_reason = archive_reason
 
         account = accounts_by_customer.get(cid)
         if account is not None:
@@ -105,7 +111,9 @@ def bulk_archive_customers(
                 action="soft_delete",
                 entity_type="customer",
                 entity_id=customer.customer_id,
-                description=f"حذف ناعم للعميل: {customer.first_name} {customer.last_name} (رقم: {customer.phone}) - السبب: bulk archive",
+                # No PII (name/phone): entity_id identifies the customer and the
+                # trail outlives the row (GDPR / data-minimisation).
+                description=f"حذف ناعم للعميل (عميل #{customer.customer_id}) - السبب: {archive_reason}",
             )
         )
         if account is not None:
@@ -121,17 +129,19 @@ def bulk_archive_customers(
 
         archived_ids.append(cid)
 
-    db.commit()
-    audit_log(
+    # Audit inside the same transaction: a failed audit row must roll the
+    # batch back instead of leaving an untraced archive (CUST-15).
+    audit_log_atomic(
         db, request, current_user,
         action="bulk_archive_customers",
         entity_type="customer",
         description={
             "archived_ids": archived_ids,
             "skipped_ids": skipped_ids,
-            "archive_reason": "bulk archive",
+            "archive_reason": archive_reason,
         },
     )
+    db.commit()
     return {
         "archived_ids": archived_ids,
         "archived_count": len(archived_ids),
@@ -148,11 +158,12 @@ def bulk_archive_customers(
 def bulk_restore_customers(
     customer_ids: list[int] = Body(..., embed=True),
     db: Session = Depends(get_db),
-    # Undo path for bulk-archive: cashier/manager/admin/owner, not
-    # owner-only (single restore stays owner-only).
-    current_user: User = Depends(require_shift_operator),
+    # Undo path for bulk-archive: same gate as single restore
+    # (require_archive_manager = owner/admin/manager).
+    current_user: User = Depends(require_archive_manager),
 ):
-    """Bulk restore multiple archived customers. Cashier/manager/admin/owner."""
+    """Bulk restore multiple archived customers. Owner/admin/manager."""
+    ensure_page_access(current_user, "/customers")
     if not customer_ids:
         raise HTTPException(status_code=400, detail="قائمة العملاء فارغة")
 
@@ -241,7 +252,9 @@ def bulk_restore_customers(
             action="restore",
             entity_type="customer",
             entity_id=customer.customer_id,
-            description=f"استعادة جماعية - العميل: {customer.first_name} {customer.last_name} (رقم: {customer.phone})"
+            # No PII (name/phone): entity_id identifies the customer (see bulk
+            # archive note).
+            description=f"استعادة جماعية (عميل #{customer.customer_id})"
         )
         db.add(log)
         restored.append(customer)
@@ -324,18 +337,32 @@ def bulk_permanent_delete_customers(
             action="permanent_delete",
             entity_type="customer",
             entity_id=customer.customer_id,
-            description=f"حذف نهائي جماعي - العميل: {customer.first_name} {customer.last_name} (رقم: {customer.phone})"
+            # No PII (name/phone): entity_id identifies the customer and the
+            # trail outlives the row (GDPR / data-minimisation).
+            description=f"حذف نهائي جماعي (عميل #{customer.customer_id})"
         )
         db.add(log)
         db.delete(customer)
 
-    # Snapshot of what was actually destroyed — `safe_to_delete` rows are
-    # expunged after commit, so the names must be captured first.
+    # Record which customers were destroyed. `safe_to_delete` rows are expunged
+    # after commit, so the ids must be captured first. No PII (name/phone) —
+    # this audit row outlives the customer, so re-storing their name/phone would
+    # defeat the deletion (GDPR / data-minimisation).
     destroyed = [
-        {"id": c.customer_id, "name": f"{c.first_name} {c.last_name}".strip(), "phone": c.phone}
+        {"id": c.customer_id}
         for c in safe_to_delete
     ]
     try:
+        audit_log_atomic(
+            db, request, current_user,
+            action="bulk_permanent_delete_customers",
+            entity_type="customer",
+            description={
+                "deleted_count": len(destroyed),
+                "blocked_count": len(blocked),
+                "destroyed": destroyed,
+            },
+        )
         db.commit()
     except IntegrityError:
         db.rollback()
@@ -347,17 +374,6 @@ def bulk_permanent_delete_customers(
                 "احتفظ بهم في الأرشيف أو احذف السجلات المرتبطة أولاً."
             ),
         )
-
-    audit_log(
-        db, request, current_user,
-        action="bulk_permanent_delete_customers",
-        entity_type="customer",
-        description={
-            "deleted_count": len(destroyed),
-            "blocked_count": len(blocked),
-            "destroyed": destroyed,
-        },
-    )
 
     # If we deleted some but not all, surface a clear partial-success message.
     if blocked:

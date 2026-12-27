@@ -1,8 +1,8 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import toast from "react-hot-toast";
 
-import api from "@/services/api";
+import { useSavedViews as useSavedViewsShared } from "@/hooks/reporting/useSavedViews";
+import { createSavedViewsApi } from "@/services/savedViewsService";
 
 export interface ReportsViewPayload {
   preset: string;
@@ -17,71 +17,38 @@ export interface SavedView {
   payload: Record<string, unknown>;
 }
 
-type AnyRecord = Record<string, unknown>;
-
-function mapView(row: AnyRecord): SavedView {
-  return {
-    id: Number(row.id),
-    name: String(row.name ?? ""),
-    payload: (row.payload ?? {}) as Record<string, unknown>,
-  };
-}
-
 /**
  * Per-user saved reports views (server-side, see /saved-views).
  * One list per account: applying a view restores range + hub view + tab.
+ *
+ * The CRUD lifecycle is the shared reporting hook; this wrapper keeps the
+ * reports vocabulary, the numeric ids the menu consumes and the toasts.
  */
 export function useSavedViews(kind: string = "reports") {
   const { t } = useTranslation("owner");
-  const queryClient = useQueryClient();
-  const queryKey = ["saved-views", kind] as const;
+  const savedViewsApi = useMemo(() => createSavedViewsApi({ kind }), [kind]);
 
-  const query = useQuery({
-    queryKey,
-    queryFn: async () => {
-      const res = await api.get("/saved-views", { params: { kind } });
-      const rows = Array.isArray(res.data) ? (res.data as AnyRecord[]) : [];
-      return rows.map(mapView);
+  const shared = useSavedViewsShared<Record<string, unknown>>({
+    api: savedViewsApi,
+    queryKey: ["saved-views", kind] as const,
+    toastSaveError: true,
+    messages: {
+      saved: t("opRep.savedViews.saved"),
+      deleted: t("opRep.savedViews.deleted"),
+      saveError: t("opRep.savedViews.saveError"),
     },
-  });
-
-  const invalidate = () => queryClient.invalidateQueries({ queryKey });
-
-  const saveMutation = useMutation({
-    mutationFn: async ({
-      name,
-      payload,
-    }: {
-      name: string;
-      payload: Record<string, unknown>;
-    }) => {
-      const res = await api.post("/saved-views", { kind, name, payload });
-      return mapView(res.data as AnyRecord);
-    },
-    onSuccess: () => {
-      toast.success(t("opRep.savedViews.saved"));
-      void invalidate();
-    },
-    onError: () => toast.error(t("opRep.savedViews.saveError")),
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: async (id: number) => {
-      await api.delete(`/saved-views/${id}`);
-    },
-    onSuccess: () => {
-      toast.success(t("opRep.savedViews.deleted"));
-      void invalidate();
-    },
-    onError: () => toast.error(t("opRep.savedViews.saveError")),
   });
 
   return {
-    savedViews: query.data ?? [],
-    loading: query.isLoading,
+    savedViews: shared.views.map((view) => ({
+      id: Number(view.id),
+      name: view.name,
+      payload: view.payload,
+    })),
+    loading: shared.loading,
     saveView: (name: string, payload: Record<string, unknown>) =>
-      saveMutation.mutateAsync({ name, payload }),
-    deleteView: (id: number) => deleteMutation.mutateAsync(id),
-    saving: saveMutation.isPending,
+      shared.saveView(name, payload),
+    deleteView: (id: number) => shared.deleteView(String(id)),
+    saving: shared.saving,
   };
 }

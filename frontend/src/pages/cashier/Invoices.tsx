@@ -28,6 +28,7 @@ import { PageShell } from "@/components/shared/PageShell";
 import InlineNotice from "@/components/shared/InlineNotice";
 import {
   useInvoicesData,
+  canRequestInvoiceAdjustment,
   formatCurrency,
   isInvoiceEditable,
   InvoicesToolbar,
@@ -79,6 +80,9 @@ export default function Invoices() {
     adjustmentDialog,
     setAdjustmentDialog,
     adjustmentSubmitting,
+    returnSummary,
+    returnSummaryLoading,
+    returnSummaryError,
     busyPdfId,
     busyWhatsappId,
     selectedInvoice,
@@ -110,6 +114,9 @@ export default function Invoices() {
   const canCreateInvoice = !["ACCOUNTANT", "BARBER"].includes(
     String(user?.role ?? "").toUpperCase(),
   );
+  // Same gate as the adjustment write endpoint: the accountant may read the
+  // ledger but not request money changes.
+  const canRequestAdjustment = canRequestInvoiceAdjustment(user?.role);
 
   const locale = getIntlLocale(i18n.resolvedLanguage || i18n.language || "ar");
   const rangeLabel = (from: string, to: string): string => {
@@ -260,6 +267,8 @@ export default function Invoices() {
               icon={Receipt}
               label={t("hero.invoiceCount")}
               value={loading && summary.count === 0 ? "—" : summary.count}
+              onClick={() => setStatusFilter("all")}
+              active={statusFilter === "all"}
             />
             <HeroStat
               icon={TrendingUp}
@@ -274,11 +283,20 @@ export default function Invoices() {
               icon={CircleSlash}
               label={t("hero.cancelled")}
               value={loading && summary.count === 0 ? "—" : summary.closed}
+              onClick={() =>
+                setStatusFilter((current) =>
+                  current === "closed" ? "all" : "closed",
+                )
+              }
+              active={statusFilter === "closed"}
             />
             <HeroStat
               icon={ShieldCheck}
               label={t("hero.adjustmentRequests")}
               value={pendingAdjustments}
+              onClick={
+                canReviewAdjustments ? () => navigate("/approvals") : undefined
+              }
             />
           </div>
         </div>
@@ -355,6 +373,7 @@ export default function Invoices() {
       <TableCard
         title={t("table.ledger")}
         count={totalCount}
+        countLabel={t("table.countIncludesCancelled")}
         tools={
           <div className="flex items-center gap-2">
             {searchPending && (
@@ -417,7 +436,9 @@ export default function Invoices() {
           onPrintInvoice={(invoice) => printThermalReceipt(invoice, settings)}
           onOpenPdf={(invoice) => openInvoicePdf(invoice)}
           onSendWhatsapp={(invoice) => sendInvoicePdfWhatsapp(invoice)}
+          canRequestAdjustment={canRequestAdjustment}
           onRequestAdjustment={(invoice) => {
+            if (!canRequestAdjustment) return;
             if (!isInvoiceEditable(invoice)) {
               toast.error(t("toasts.expiredEdit"));
               return;
@@ -428,10 +449,12 @@ export default function Invoices() {
             setQuery("");
             setPaymentFilter("all");
             setStatusFilter("all");
-            applyPreset("month");
+            // Same preset the page defaults to: resetting to "month" silently
+            // changed the user's period instead of restoring the landing view.
+            applyPreset("last30");
           }}
           onRetry={refreshAll}
-          onCreateFromPos={() => navigate("/pos")}
+          onCreateFromPos={canCreateInvoice ? () => navigate("/pos") : undefined}
           selectedIds={selectedIds}
           onToggleInvoiceSelect={toggleInvoiceSelected}
           onToggleSelectPage={toggleSelectPage}
@@ -453,6 +476,9 @@ export default function Invoices() {
         adjustmentDialog={adjustmentDialog}
         onAdjustmentDialogChange={setAdjustmentDialog}
         adjustmentSubmitting={adjustmentSubmitting}
+        returnSummary={returnSummary}
+        returnSummaryLoading={returnSummaryLoading}
+        returnSummaryError={returnSummaryError}
         onSubmit={submitAdjustmentRequest}
       />
     </PageShell>
@@ -463,13 +489,17 @@ function HeroStat({
   icon: Icon,
   label,
   value,
+  onClick,
+  active,
 }: {
   icon: LucideIcon;
   label: string;
   value: React.ReactNode;
+  onClick?: () => void;
+  active?: boolean;
 }) {
-  return (
-    <div className="rounded-xl border border-line bg-sunken px-3 py-2.5">
+  const content = (
+    <>
       <div className="flex items-center gap-1.5 text-[10px] font-bold text-content-secondary">
         <Icon size={12} className="text-accent" />
         {label}
@@ -477,6 +507,28 @@ function HeroStat({
       <p className="mt-1 truncate text-base font-black tabular-nums text-content">
         {value}
       </p>
-    </div>
+    </>
+  );
+  if (!onClick) {
+    return (
+      <div className="rounded-xl border border-line bg-sunken px-3 py-2.5">
+        {content}
+      </div>
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active === undefined ? undefined : active}
+      className={cn(
+        "rounded-xl border px-3 py-2.5 text-start transition-colors",
+        active
+          ? "border-accent/50 bg-accent/10"
+          : "border-line bg-sunken hover:border-accent/40 hover:bg-accent/5",
+      )}
+    >
+      {content}
+    </button>
   );
 }

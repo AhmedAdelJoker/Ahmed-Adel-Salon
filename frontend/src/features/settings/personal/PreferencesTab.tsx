@@ -9,6 +9,8 @@ type PreferencesTabProps = {
   language: string;
   notificationsEnabled: boolean;
   saving: boolean;
+  /** Last save/load error from PreferencesContext, shown instead of silence. */
+  error?: string | null;
   onLanguageChange: (lang: "ar" | "en") => void;
   onNotificationsChange: (enabled: boolean) => void;
   /** Only rendered for roles that can open the back-office settings. */
@@ -27,6 +29,7 @@ export function PreferencesTab({
   language,
   notificationsEnabled,
   saving,
+  error,
   onLanguageChange,
   onNotificationsChange,
   onOpenShopSettings,
@@ -36,6 +39,14 @@ export function PreferencesTab({
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-4">
+      {error ? (
+        <div
+          role="alert"
+          className="rounded-xl border border-warning-line bg-warning-bg px-4 py-3 text-xs font-semibold text-warning-content"
+        >
+          {error}
+        </div>
+      ) : null}
       <SettingsSection
         id="preferences-language"
         icon={Languages}

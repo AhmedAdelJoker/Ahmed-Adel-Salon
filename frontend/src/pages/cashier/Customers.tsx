@@ -4,6 +4,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui";
 import {
   Dialog,
@@ -35,7 +36,9 @@ import {
   CustomerFormDialog,
   CustomerDeleteDialog,
 } from "@/features/customers";
+import { normalizeCustomerSegment } from "@/features/customers/constants";
 import { customerId } from "@/features/customers/utils/customer";
+import { hasRoleAccess } from "@/lib/access/roles";
 import { SavedViewsMenu } from "@/features/operational-reports";
 
 export default function Customers() {
@@ -50,17 +53,23 @@ function CustomersInner() {
   const { t } = useTranslation("customers");
   const navigate = useNavigate();
   const { user } = useAuth();
-  const isOwner = user?.role === "owner" || user?.role === "admin";
-  const isManagerOrOwner =
-    isOwner || user?.role === "manager" || user?.role === "accountant";
-  // Archiving money-adjacent records is a write: accountant/barber are
-  // read-only here (the bulk/archive endpoint enforces the same gate).
-  const canWrite = ["cashier", "manager", "owner", "admin"].includes(
-    user?.role ?? "",
-  );
+  // One normalization path (roles.ts): raw `user.role === "owner"` comparisons
+  // missed uppercase/alias roles like SUPER_ADMIN even though the router
+  // admitted them (CUST-17).
+  const isOwner = hasRoleAccess(user, ["OWNER", "ADMIN"]);
+  const isManagerOrOwner = hasRoleAccess(user, [
+    "OWNER",
+    "ADMIN",
+    "MANAGER",
+    "ACCOUNTANT",
+  ]);
+  // Archiving/restoring customer records is a management action: the single,
+  // bulk and restore endpoints all require owner/admin/manager.
+  const canArchive = hasRoleAccess(user, ["OWNER", "ADMIN", "MANAGER"]);
   const [isMergeOpen, setIsMergeOpen] = useState(false);
   const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
   const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkReason, setBulkReason] = useState("");
   const [selectedIds, setSelectedIds] = useState<Set<number | string>>(new Set());
   const {
     searchTerm,
@@ -121,7 +130,62 @@ function CustomersInner() {
     }
   }, [location.state, location.pathname, location.search, openCreateCustomer, navigate]);
 
-  const isFiltering = searchTerm.trim() !== "" || activeFilter !== "الكل";
+  // "/" focuses the search box and "n" opens the create dialog: the hints
+  // already existed in i18n (shortcuts.*) with no handler behind them
+  // (CUST-31). Ignored while typing or while another dialog owns focus.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) {
+        return;
+      }
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (
+        isCustomerFormOpen ||
+        isDetailsOpen ||
+        isMergeOpen ||
+        bulkConfirmOpen ||
+        deleteTarget
+      ) {
+        return;
+      }
+      if (event.key === "/") {
+        event.preventDefault();
+        document.getElementById("customers-search")?.focus();
+      } else if (event.key.toLowerCase() === "n") {
+        event.preventDefault();
+        openCreateCustomer();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [
+    isCustomerFormOpen,
+    isDetailsOpen,
+    isMergeOpen,
+    bulkConfirmOpen,
+    deleteTarget,
+    openCreateCustomer,
+  ]);
+
+  const isFiltering = searchTerm.trim() !== "" || activeFilter !== "all";
+
+  // Selection is page-scoped by construction: changing the page, the filter
+  // or the search clears it, so a hidden row from a previous page can never be
+  // archived by accident (CUST-18).
+  useEffect(() => {
+    setSelectedIds(new Set());
+  }, [currentPage, activeFilter, searchTerm]);
+
+  const visibleIds = customers
+    .map((c) => customerId(c))
+    .filter((id): id is number => id != null);
 
   const toggleSelect = (id: number | string) => {
     setSelectedIds((prev) => {
@@ -132,28 +196,32 @@ function CustomersInner() {
     });
   };
   const toggleSelectAll = () => {
-    if (selectedIds.size === customers.length) {
-      setSelectedIds(new Set());
-    } else {
-      setSelectedIds(
-        new Set<number | string>(
-          customers
-            .map((c) => customerId(c))
-            .filter((id): id is number => id != null),
-        ),
-      );
-    }
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (visibleIds.length > 0 && visibleIds.every((id) => next.has(id))) {
+        visibleIds.forEach((id) => next.delete(id));
+      } else {
+        visibleIds.forEach((id) => next.add(id));
+      }
+      return next;
+    });
   };
-  const isAllSelected = customers.length > 0 && selectedIds.size === customers.length;
+  // Derived from the actual visible ids, not from set size: with a selection
+  // carried over from another page, `size === customers.length` used to claim
+  // "all selected" while none of the visible rows was.
+  const isAllSelected =
+    visibleIds.length > 0 && visibleIds.every((id) => selectedIds.has(id));
   const isSomeSelected = selectedIds.size > 0;
 
   const handleBulkDelete = () => setBulkConfirmOpen(true);
 
   const confirmBulkArchive = async () => {
+    if (bulkReason.trim().length < 3) return;
     setBulkBusy(true);
     try {
-      const archived = await bulkArchiveCustomers([...selectedIds]);
+      const archived = await bulkArchiveCustomers([...selectedIds], bulkReason.trim());
       if (archived.length > 0) setSelectedIds(new Set());
+      setBulkReason("");
     } finally {
       setBulkBusy(false);
       setBulkConfirmOpen(false);
@@ -191,12 +259,23 @@ function CustomersInner() {
         onImported={refreshAll}
       />
 
-        {canWrite && isSomeSelected && (
+        {canArchive && isSomeSelected && (
           <div className="sticky bottom-4 z-30 p-4 bg-sunken border border-line/40 rounded-xl flex items-center justify-between shadow-lg">
             <span className="font-bold text-content">
               {t("bulk.selected", { count: selectedIds.size })}
+              <span className="ms-2 text-[10px] font-bold text-content-secondary">
+                {t("bulk.pageScope")}
+              </span>
             </span>
             <div className="flex items-center gap-2">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setSelectedIds(new Set())}
+                className="h-8 text-xs"
+              >
+                {t("bulk.clear")}
+              </Button>
               <Button
                 variant="outline"
                 size="sm"
@@ -248,7 +327,10 @@ function CustomersInner() {
           }}
           onApply={(payload) => {
             if (typeof payload.q === "string") setSearchTerm(payload.q);
-            if (typeof payload.segment === "string") setActiveFilter(payload.segment);
+            // Saved views created before the stable enum stored the Arabic
+            // label; normalize so old views keep filtering as intended.
+            if (typeof payload.segment === "string")
+              setActiveFilter(normalizeCustomerSegment(payload.segment));
             if (payload.viewMode === "table" || payload.viewMode === "cards")
               setViewMode(payload.viewMode);
             if (typeof payload.page === "number" && payload.page > 0)
@@ -288,7 +370,7 @@ function CustomersInner() {
           <CustomerTable
             rows={customers}
             loading={loading}
-            isOwner={isOwner}
+            canArchive={canArchive}
             onOpenDetails={openDetails}
             onNavigate={(id) => navigate(`/customers/${id}`)}
             onDelete={(customer) => setDeleteTarget(customer)}
@@ -297,7 +379,7 @@ function CustomersInner() {
             showClearFilter={isFiltering}
             onClearFilter={() => {
               setSearchTerm("");
-              setActiveFilter("الكل");
+              setActiveFilter("all");
             }}
             selectedIds={selectedIds}
             onSelect={toggleSelect}
@@ -313,7 +395,8 @@ function CustomersInner() {
         {viewMode === "cards" && (
           <CustomerCards
             rows={customers}
-            isOwner={isOwner}
+            loading={loading}
+            canArchive={canArchive}
             onOpenDetails={openDetails}
             onDelete={(customer) => setDeleteTarget(customer)}
             emptyTitle={emptyTitle}
@@ -321,7 +404,7 @@ function CustomersInner() {
             showClearFilter={isFiltering}
             onClearFilter={() => {
               setSearchTerm("");
-              setActiveFilter("الكل");
+              setActiveFilter("all");
             }}
             selectedIds={selectedIds}
             onSelect={toggleSelect}
@@ -382,6 +465,22 @@ function CustomersInner() {
               {t("bulk.deleteConfirm", { count: selectedIds.size })}
             </DialogDescription>
           </DialogHeader>
+          <div className="space-y-2">
+            <label htmlFor="bulk-archive-reason" className="block text-sm font-bold text-content">
+              {t("bulk.reasonLabel")}
+            </label>
+            <Input
+              id="bulk-archive-reason"
+              value={bulkReason}
+              onChange={(event) => setBulkReason(event.target.value)}
+              placeholder={t("bulk.reasonPlaceholder")}
+              maxLength={500}
+              disabled={bulkBusy}
+            />
+            <p className="text-[11px] font-bold text-content-secondary">
+              {t("bulk.reasonHint")}
+            </p>
+          </div>
           <DialogFooter>
             <Button
               variant="secondary"
@@ -392,7 +491,7 @@ function CustomersInner() {
             </Button>
             <Button
               variant="danger"
-              disabled={bulkBusy}
+              disabled={bulkBusy || bulkReason.trim().length < 3}
               onClick={confirmBulkArchive}
               aria-label={t("bulk.deleteSelected")}
             >

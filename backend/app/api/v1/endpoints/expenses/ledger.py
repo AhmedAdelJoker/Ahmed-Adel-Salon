@@ -5,6 +5,14 @@ Routed under /expenses by the package __init__.
 
 from .shared import *  # noqa: F401,F403
 
+from pydantic import BaseModel
+
+# The approvals center sends `manager_note` with every decision. The expense
+# endpoints had no body parameter, so a rejection reason was silently dropped
+# even though the UI made it mandatory. Bounded like the other queues' notes.
+class ExpenseDecisionNote(BaseModel):
+    manager_note: str | None = None
+
 # The ledger carries the /expenses prefix itself: its "" routes (list/create)
 # cannot be mounted through include_router(prefix=...) — FastAPI rejects an
 # empty path there — so this sub-router is defined exactly like the original
@@ -337,10 +345,12 @@ def bulk_decide_expenses(
 @router.post("/{expense_id}/approve", response_model=ExpenseRead)
 def approve_expense(
     expense_id: int,
+    payload: ExpenseDecisionNote | None = None,
     request: Request = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_owner_or_admin),
 ):
+    note = payload.manager_note.strip() if payload and payload.manager_note else None
     dialect = getattr(getattr(db, "bind", None), "dialect", None)
     dialect_name = getattr(dialect, "name", "")
 
@@ -409,6 +419,8 @@ def approve_expense(
         "previous_status": previous_status,
         "cash_movement_created": False,
     }
+    if note:
+        snapshot["note"] = note
 
     if was_pending and expense.amount and float(expense.amount) > 0:
         existing = find_existing_cash_transaction(
@@ -462,6 +474,7 @@ def approve_expense(
             from_status=previous_status,
             to_status="approved",
             actor_id=current_user.id,
+            note=note,
         )
     db.commit()
     db.refresh(expense)
@@ -471,10 +484,12 @@ def approve_expense(
 @router.post("/{expense_id}/reject", response_model=ExpenseRead)
 def reject_expense(
     expense_id: int,
+    payload: ExpenseDecisionNote | None = None,
     request: Request = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_owner_or_admin),
 ):
+    note = payload.manager_note.strip() if payload and payload.manager_note else None
     expense = db.query(Expense).filter(Expense.id == expense_id).first()
     if not expense:
         raise HTTPException(status_code=404, detail="Expense not found")
@@ -502,6 +517,8 @@ def reject_expense(
         "amount": float(expense.amount or 0),
         "previous_status": expense.status,
     }
+    if note:
+        snapshot["note"] = note
     claimed = (
         db.query(Expense)
         .filter(Expense.id == expense_id, Expense.status == "pending_audit")
@@ -530,6 +547,7 @@ def reject_expense(
         from_status=snapshot["previous_status"],
         to_status="rejected",
         actor_id=current_user.id,
+        note=note,
     )
     db.commit()
     db.refresh(expense)
@@ -788,7 +806,7 @@ def update_expense(
 def delete_expense(
     expense_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     """Hard delete of a financial record — permanently disabled.
 

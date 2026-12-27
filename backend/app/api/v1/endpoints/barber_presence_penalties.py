@@ -11,7 +11,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 
 from app.db.session import get_db
-from app.api.deps import require_any_staff, require_owner_or_manager
+from app.api.deps import require_any_staff, require_owner_manager_or_accountant
 from app.api.v1.endpoints.barber_presence_common import _employee_id_for_user
 from app.schemas.attendance import (
     ComputeAbsenceRequest,
@@ -86,7 +86,7 @@ def set_penalty_excused(
     penalty_id: int,
     payload: PenaltyPatchRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     """إعفاء الجزاء أو تعديل قيمته — يتطلب رقم إلغاء من 4 أرقام.
 
@@ -234,7 +234,7 @@ def set_penalty_excused(
 def compute_absence_penalties(
     payload: ComputeAbsenceRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     """Manual backfill for the absence detector.
 
@@ -408,7 +408,7 @@ def list_penalties(
 @router.get("/penalty-months")
 def get_penalty_months(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     """Gate data for the penalties tab: configured PIN + locked months.
 
@@ -442,7 +442,7 @@ def get_penalty_months(
 def create_manual_penalty(
     payload: ManualPenaltyRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     """إضافة جزاء يدوي من المدير/المالك — مع سبب إلزامي.
 

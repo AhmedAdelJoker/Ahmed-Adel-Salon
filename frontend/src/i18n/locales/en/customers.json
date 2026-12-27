@@ -16,6 +16,7 @@
     "export": "Export",
     "archive": "Archive",
     "create": "Add Customer",
+    "exportCsv": "CSV",
     "importError": "Failed to import customers"
   },
   "import": {
@@ -27,8 +28,8 @@
   },
   "stats": {
     "total": "Total customers",
-    "vip": "VIP elite",
-    "regular": "Regular customers",
+    "vip": "Frequent customers",
+    "regular": "Returning customers",
     "new": "New customers",
     "avgSpend": "Average spend",
     "totalSpend": "Total spend",
@@ -38,12 +39,18 @@
   },
   "filterTabs": {
     "all": "All",
-    "vip": "VIP",
-    "regular": "Regular",
+    "vip": "Frequent",
+    "regular": "Returning",
     "new": "New"
+  },
+  "visitSegment": {
+    "new": "New",
+    "regular": "Returning",
+    "frequent": "Frequent"
   },
   "toolbar": {
     "search": "Search by name or phone...",
+    "searchLabel": "Search customers",
     "cardsView": "Cards view",
     "tableView": "Table view",
     "clearFilters": "Clear search and filter"
@@ -57,7 +64,8 @@
     "viewProfile": "View profile",
     "quickOpen": "Quick open",
     "archive": "Archive",
-    "visitBadge": "{{count}} visits",
+    "selectRow": "Select {{name}}",
+    "visitBadge": "{{segment}} · {{count}} visits",
     "emptyTitle": "No matching customers",
     "emptyHint": "Try a different search term or change the filter",
     "emptyNoCustomers": "No customers",
@@ -68,6 +76,7 @@
     "phoneLabel": "Phone",
     "spendLabel": "Spend",
     "record": "Record",
+    "select": "Select {{name}}",
     "archive": "Archive",
     "emptyTitle": "No matching customers",
     "emptyHint": "Try a different search term or change the filter"
@@ -93,6 +102,7 @@
     "phonePlaceholder": "010...",
     "secondPhoneLabel": "Additional phone (optional)",
     "secondPhonePlaceholder": "010...",
+    "phoneInvalid": "Invalid number — enter 5 to 15 digits, prefix international numbers with +.",
     "cancel": "Cancel",
     "saveEdit": "Save changes",
     "create": "Add customer",
@@ -130,6 +140,30 @@
     "deletedBy": "Deleted by",
     "restore": "Restore"
   },
+  "details360": {
+    "account": "Account details",
+    "loyalty": "Loyalty balance & tier",
+    "appointments": "Recent appointments",
+    "invoices": "Recent invoices & payments",
+    "notes": "Notes",
+    "customerNumber": "Customer number",
+    "memberSince": "Member since",
+    "address": "Address",
+    "accountEmpty": "No additional account details",
+    "points": "{{count}} points",
+    "pointsUnavailable": "Points balance unavailable",
+    "totalPaid": "Total paid",
+    "appointmentsEmpty": "No appointments for this customer",
+    "invoicesEmpty": "No invoices for this customer",
+    "notesEmpty": "No notes recorded",
+    "barber": "Barber: {{name}}",
+    "noBarber": "Barber not assigned",
+    "showingLatest": "Showing the latest {{count}} of {{total}}",
+    "loading": "Loading…",
+    "unavailable": "Unavailable",
+    "retry": "Retry",
+    "retrySection": "Retry loading {{section}}"
+  },
   "tabs": {
     "overview": "Overview",
     "appointments": "Appointments",
@@ -160,7 +194,8 @@
     "undo": "Undo",
     "restoreSuccess": "Customer restored",
     "restoreFailed": "Failed to restore customer",
-    "namePhoneRequired": "Name and phone number are required"
+    "namePhoneRequired": "Name and phone number are required",
+    "invalidPhone": "Invalid phone number"
   },
   "search": {
     "shortcut": "Search",
@@ -175,6 +210,9 @@
     "gold": "Gold",
     "silver": "Silver",
     "bronze": "Bronze"
+  },
+  "badges": {
+    "loyalty": "Loyalty tier: {{tier}}"
   },
   "tierHistory": {
     "title": "Tier Change History",
@@ -259,8 +297,8 @@
   },
   "filter": {
     "all": "All",
-    "vip": "VIP",
-    "regular": "Regular",
+    "vip": "Frequent",
+    "regular": "Returning",
     "new": "New"
   },
   "bulk": {
@@ -271,7 +309,14 @@
     "deleteSelected": "Archive selected customers",
     "deleteConfirm": "Archive {{count}} customers? You can undo right away from the notification, or restore them later from the archive.",
     "dialogTitle": "Archive selected customers",
+    "reasonLabel": "Archive reason",
+    "reasonPlaceholder": "e.g. cleaning duplicate records after a merge",
+    "reasonHint": "A reason is required (at least 3 characters) and is stored with the record and in the audit log.",
     "archived": "Archived {{count}} customers",
+    "archivedPartial": "Archived {{count}} customers, skipped {{skipped}} (already archived)",
+    "nothingArchived": "No customers archived — the selected rows were already archived or missing",
+    "pageScope": "on this page",
+    "clear": "Clear",
     "restored": "Customers restored",
     "undo": "Undo",
     "archiveFailed": "Could not archive customers. Please retry.",
@@ -316,6 +361,9 @@
     "emptyValue": "—",
     "aggregateNote": "Loyalty points, visits and spend are added during merge; no history or balance is lost. Tier is recalculated.",
     "groupTruncated": "This group is shortened; remaining records are in the scan.",
+    "scanTruncated": "The group list is truncated — more duplicate groups exist than shown.",
+    "showingCount": "Showing {{shown}} of {{total}}",
+    "showMore": "Show more",
     "fields": {
       "first_name": "First name",
       "last_name": "Last name",

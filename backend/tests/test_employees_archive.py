@@ -171,6 +171,34 @@ def test_restore_leaves_the_employee_visible_at_the_till(client, db_session):
     assert emp.id in pos_ids
 
 
+def test_restore_from_a_suspended_archive_returns_active_by_policy(client, db_session):
+    """Pins HRA-03: a prior suspension is deliberately not preserved by restore.
+
+    Archiving records that the person left the salon, which ends the employment
+    period and any suspension that came with it. Restore always brings them
+    back as `active`; if they should still be suspended after returning,
+    management suspends them again from the employee screen.
+    """
+    headers = _owner_headers(client, db_session)
+    emp = _seed(db_session, "Suspended Leaver", "01000000037", "suspended")
+
+    archived = _archive(client, headers, emp.id, {"reason": "resignation"})
+    assert archived.status_code == 200, archived.text
+    assert archived.json()["status"] == "resigned"
+
+    restored = _restore(client, headers, emp.id)
+    assert restored.status_code == 200, restored.text
+    body = restored.json()
+    assert body["status"] == "active"
+    assert body["isActive"] is True
+
+    db_session.expire_all()
+    row = db_session.query(Employee).filter(Employee.id == emp.id).first()
+    assert row.status == "active"
+    assert row.is_active is True
+    assert row.archived_at is None
+
+
 def test_archiving_by_field_write_is_refused(client, db_session):
     """A `resigned` row with no departure date is the bug, not a shortcut."""
     headers = _owner_headers(client, db_session)

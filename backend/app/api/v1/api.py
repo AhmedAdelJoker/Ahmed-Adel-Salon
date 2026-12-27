@@ -10,13 +10,18 @@ from app.api.v1.endpoints.profile import router as profile_router
 from app.api.v1.endpoints.employees import router as employees_router
 from app.api.v1.endpoints.customers import router as customers_router
 from app.api.v1.endpoints.customers_archive import router as customers_archive_router
+from app.api.v1.endpoints.customers_dsar import router as customers_dsar_router
 from app.api.v1.endpoints.customers_bulk import router as customers_bulk_router
 from app.api.v1.endpoints.customers_duplicates import router as customers_duplicates_router
 from app.api.v1.endpoints.customers_merge import router as customers_merge_router
 from app.api.v1.endpoints.services import router as services_router
 from app.api.v1.endpoints.barbers import router as barbers_router
 from app.api.v1.endpoints.appointments import router as appointments_router
+from app.api.v1.endpoints.appointments_bulk import router as appointments_bulk_router
+from app.api.v1.endpoints.appointments_analytics import router as appointments_analytics_router
+from app.api.v1.endpoints.appointments_templates import router as appointments_templates_router
 from app.api.v1.endpoints.appointments_export import router as appointments_export_router
+from app.api.v1.endpoints.appointments_invoicing import router as appointments_invoicing_router
 from app.api.v1.endpoints.reception_board import router as reception_board_router
 from app.api.v1.endpoints.bookings import router as bookings_router
 from app.api.v1.endpoints.sessions import router as sessions_router
@@ -89,12 +94,17 @@ api_router.include_router(customers_bulk_router)
 api_router.include_router(customers_duplicates_router)
 api_router.include_router(customers_merge_router)
 api_router.include_router(customers_archive_router)
+api_router.include_router(customers_dsar_router)
 api_router.include_router(customers_router)
 api_router.include_router(services_router)
 api_router.include_router(barbers_router)
 
+api_router.include_router(appointments_bulk_router)
+api_router.include_router(appointments_analytics_router)
+api_router.include_router(appointments_templates_router)
 api_router.include_router(appointments_router)
 api_router.include_router(appointments_export_router)
+api_router.include_router(appointments_invoicing_router)
 api_router.include_router(reception_board_router)
 api_router.include_router(bookings_router)
 api_router.include_router(sessions_router)

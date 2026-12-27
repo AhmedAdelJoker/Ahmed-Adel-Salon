@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import api from "@/services/api";
 import type { InventoryInsights } from "@/features/inventory";
 
@@ -9,30 +9,28 @@ import type { InventoryInsights } from "@/features/inventory";
  * `/products/summary` numbers and the insights panel shows its own empty
  * state. Throwing through the page would turn one nice-to-have chart into a
  * museum of red text above the stock table.
+ *
+ * React Query (INV-02): the previous raw `useEffect` + `api.get` fired a second
+ * request on every StrictMode remount. `useQuery` dedupes and caches like the
+ * rest of the inventory reads, so the panel loads once.
  */
 export function useInventoryInsights(days = 60, limit = 4) {
-  const [insights, setInsights] = useState<InventoryInsights | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  const refresh = useCallback(async () => {
-    try {
+  const query = useQuery({
+    queryKey: ["inventory", "insights", days, limit],
+    queryFn: async () => {
       const res = await api.get("/products/insights", {
         params: { days, limit },
       });
-      setInsights(res.data as InventoryInsights);
-    } catch {
-      setInsights(null);
-    } finally {
-      setLoading(false);
-    }
-  }, [days, limit]);
+      return res.data as InventoryInsights;
+    },
+    retry: 1,
+  });
 
-  useEffect(() => {
-    setLoading(true);
-    void refresh();
-  }, [refresh]);
-
-  return { insights, loading, refresh };
+  return {
+    insights: query.data ?? null,
+    loading: query.isPending,
+    refresh: query.refetch,
+  };
 }
 
 export default useInventoryInsights;

@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from app.api.deps import require_owner, require_owner_or_manager
+from app.api.deps import require_owner, require_owner_manager_or_accountant
 from app.crud.core_business import create_audit_log, get_shop_settings, update_shop_settings
 from app.db.session import get_db
 from app.models.user import User
@@ -47,7 +47,7 @@ def _legacy_view(row) -> dict:
 @router.get("/", response_model=ShopSettingsOut)
 def read_shop_settings(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     return _legacy_view(get_shop_settings(db))
 

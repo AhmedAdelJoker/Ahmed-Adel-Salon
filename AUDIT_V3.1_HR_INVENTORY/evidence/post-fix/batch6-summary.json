@@ -1,0 +1,36 @@
+{
+  "ws": {
+    "connections": [
+      "ws://localhost:5174/?token=m7jUmZhbf5AU",
+      "ws://localhost:5174/api/v1/notifications/ws/1",
+      "ws://localhost:5174/?token=m7jUmZhbf5AU",
+      "ws://localhost:5174/api/v1/notifications/ws/1",
+      "ws://localhost:5174/api/v1/notifications/ws/1",
+      "ws://localhost:5174/?token=m7jUmZhbf5AU",
+      "ws://localhost:5174/api/v1/notifications/ws/1",
+      "ws://localhost:5174/api/v1/notifications/ws/1"
+    ],
+    "errors": [],
+    "connectedOk": true
+  },
+  "englishUi": true,
+  "pdfButtonFound": true,
+  "pdfEnglish": {
+    "popupOpened": true,
+    "dirLtr": false,
+    "hasEnglishTitle": false,
+    "hasEnglishMonth": false,
+    "arabicChars": 0,
+    "hasEgp": false,
+    "sample": ""
+  },
+  "pdfArabic": {
+    "popupOpened": true,
+    "dirRtl": false,
+    "hasArabicTitle": false,
+    "hasArabicMonth": false
+  },
+  "axeInvoiceArchive": {
+    "violations": []
+  }
+}

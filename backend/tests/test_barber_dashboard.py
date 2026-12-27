@@ -199,10 +199,19 @@ def test_empty_session_cannot_be_sent_to_payment(client, db_session):
     assert row.status == "in_progress"
 
 
-def test_ready_payment_queue_returns_legacy_empty_sessions_to_reception(
+def test_ready_payment_queue_is_read_only_and_repair_runs_in_sweep(
     client, db_session
 ):
-    """An empty session left over as ready_for_payment is repaired, not shown."""
+    """The GET hides an empty session; the scheduled repair moves it (APPT-14).
+
+    Opening a queue used to mutate appointments for every viewer (barbers
+    included). The read is now pure, and the repair lives in the maintenance
+    sweep.
+    """
+    from app.services.appointment_expiry_service import (
+        repair_unpayable_ready_appointments,
+    )
+
     make_user(db_session, username="queue_manager", role="manager")
     employee = Employee(
         full_name="Queue Barber",
@@ -222,6 +231,12 @@ def test_ready_payment_queue_returns_legacy_empty_sessions_to_reception(
 
     assert resp.status_code == 200, resp.text
     assert resp.json() == []
+    db_session.expire_all()
+    row = db_session.query(Appointment).filter(Appointment.id == apt.id).first()
+    assert row.status == "ready_for_payment"
+
+    repaired = repair_unpayable_ready_appointments(db_session)
+    assert repaired == [apt.id]
     db_session.expire_all()
     row = db_session.query(Appointment).filter(Appointment.id == apt.id).first()
     assert row.status == "waiting"

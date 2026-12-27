@@ -30,7 +30,7 @@ function monthIndex(cohort: string): number | null {
  */
 export function CohortRetentionPanel({ locale }: { locale: string }) {
   const { t } = useTranslation("owner");
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError } = useQuery({
     queryKey: ["reports-customer-cohorts"],
     queryFn: async () =>
       (await api.get("/reports/customer-cohorts")).data as CustomerCohortsPayload,
@@ -76,6 +76,16 @@ export function CohortRetentionPanel({ locale }: { locale: string }) {
     return (
       <OpPanel title={title} subtitle={subtitle} icon={Repeat}>
         <div className="h-64 animate-pulse rounded-xl bg-sunken/60" aria-hidden="true" />
+      </OpPanel>
+    );
+  }
+
+  // A failed fetch is not an empty retention table - say which it is
+  // (a failed background refetch keeps the cached rows).
+  if (isError && !rows.length) {
+    return (
+      <OpPanel title={title} subtitle={subtitle} icon={Repeat}>
+        <OpEmpty title={t("opRep.cohorts.unavailableTitle")} hint={t("opRep.cohorts.unavailableHint")} />
       </OpPanel>
     );
   }
@@ -148,6 +158,9 @@ export function CohortRetentionPanel({ locale }: { locale: string }) {
         </table>
       </div>
       <p className="text-[11px] font-bold text-content-tertiary">{t("opRep.cohorts.footNote")}</p>
+      {/* The panel is all-time by contract: the page's date range above does
+          not scope it, and saying so beats a header that implies it does. */}
+      <p className="text-[11px] font-bold text-content-tertiary">{t("opRep.cohorts.allTimeNote")}</p>
     </OpPanel>
   );
 }

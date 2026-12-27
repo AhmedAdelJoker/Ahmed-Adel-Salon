@@ -41,6 +41,11 @@ export { useHrData } from "@/features/hr/hooks/useHrData";
 export { useEmployeeForm } from "@/features/hr/hooks/useEmployeeForm";
 export { useEmployeeDraft } from "@/features/hr/hooks/useEmployeeDraft";
 export { useSavedViews } from "@/features/hr/hooks/useSavedViews";
+export {
+  useHideSalaries,
+  useCanManageSalaryPrivacy,
+  readHideSalariesInHr,
+} from "@/features/hr/hooks/useHideSalaries";
 export { default as BulkArchiveDialog } from "@/features/hr/components/BulkArchiveDialog";
 export { default as OnboardingChecklist } from "@/features/hr/components/OnboardingChecklist";
 export { useEmployeeDocuments } from "@/features/hr/hooks/useEmployeeDocuments";
@@ -53,6 +58,8 @@ export { default as HrStatsGrid } from "@/features/hr/components/HrStatsGrid";
 export { default as HrToolbar } from "@/features/hr/components/HrToolbar";
 export { default as ArchiveEmployeeDialog } from "@/features/hr/components/ArchiveEmployeeDialog";
 export { default as ExpiringDocsAlert } from "@/features/hr/components/ExpiringDocsAlert";
+export { default as HrAlertsPanel } from "@/features/hr/components/HrAlertsPanel";
+export { default as OnboardingPanel } from "@/features/hr/components/OnboardingPanel";
 export { default as EmployeeCardGrid } from "@/features/hr/components/EmployeeCardGrid";
 export { default as EmployeeTable } from "@/features/hr/components/EmployeeTable";
 export { default as PersonalTab } from "@/features/hr/components/form/PersonalTab";

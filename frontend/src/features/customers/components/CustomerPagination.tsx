@@ -23,16 +23,18 @@ export default function CustomerPagination({
   onPage: (page: number) => void;
 }) {
   const { t, i18n } = useTranslation("customers");
-  // Stable paginator instance — we only need .total for display
-  // (page navigation is handled by parent via onPage).
+  // Rebuild the paginator from props instead of mutating a memoized object:
+  // the old empty-deps memo was created once and then patched on every render,
+  // so a changed total/page could read stale values between renders (CUST-33).
   const paginator = useMemo(
-    () => createPaginationState({ page: currentPage, size: CUSTOMERS_PAGE_SIZE, total: totalCount }),
-    [],
+    () =>
+      createPaginationState({
+        page: currentPage,
+        size: CUSTOMERS_PAGE_SIZE,
+        total: totalCount,
+      }),
+    [currentPage, totalCount],
   );
-  // Mutate the paginator's totals so <Pagination /> renders the correct window.
-  paginator.total = totalCount;
-  paginator.page = currentPage;
-  paginator.size = CUSTOMERS_PAGE_SIZE;
 
   return (
     <div className="card-surface mt-4 rounded-2xl px-2 sm:px-4">

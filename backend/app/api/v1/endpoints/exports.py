@@ -5,7 +5,7 @@ import zipfile
 from collections import defaultdict
 from html import escape as _html_escape
 from datetime import date, datetime, timedelta
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 from io import BytesIO, StringIO
 from pathlib import Path
 
@@ -20,16 +20,17 @@ from reportlab.lib.units import mm
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
-from sqlalchemy import func, or_
+from sqlalchemy import case, func, or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.api.deps import (
+    ensure_page_access,
     require_any_staff,
     require_cashier_manager_owner,
     require_owner,
-    require_owner_or_manager,
+    require_owner_manager_or_accountant,
 )
-from app.api.v1.endpoints.invoices import _ensure_invoice_pdf_path
+from app.api.v1.endpoints.invoices import _ensure_invoice_pdf_path, _month_bounds
 from app.api.v1.endpoints._inventory_common import _unit_cost_of, business_day_window
 from app.services.inventory_service import stock_balances
 from app.db.session import SessionLocal, get_db
@@ -40,6 +41,7 @@ from app.models.employee import Employee
 from app.models.expense import Expense
 from app.models.invoice import Invoice
 from app.models.invoice_item import InvoiceItem
+from app.models.month_closure import MonthClosure
 from app.models.payroll_record import PayrollRecord
 from app.models.product import Product
 from app.models.inventory_log import InventoryLog
@@ -48,6 +50,7 @@ from app.models.user import User
 from app.services.activity_service import log_activity
 from app.utils.arabic_pdf import fix_arabic, ensure_pdf_font
 from app.core.clock import salon_day_bounds_utc, salon_now, utc_to_salon_naive
+from app.core.rate_limit import CUSTOMERS_EXPORT_LIMIT, EXPORTS_FILE_LIMIT
 from app.services.financial_summary import (
     ARCHIVE_SORT_COLUMNS,
     EXPENSE_MOVED,
@@ -455,7 +458,7 @@ def _employee_rows(users: list[User]) -> list[list]:
             _active_label(user.is_active),
             _safe_float(getattr(emp, "base_salary", 0)),
             _safe_float(getattr(emp, "commission_rate", 0)),
-            getattr(emp, "hire_date", user.created_at).strftime("%Y-%m-%d") if getattr(emp, "hire_date", user.created_at) else "",
+            utc_to_salon_naive(getattr(emp, "hire_date", user.created_at)).strftime("%Y-%m-%d") if getattr(emp, "hire_date", user.created_at) else "",
         ])
     return rows
 
@@ -1341,6 +1344,43 @@ CUSTOMER_ARCHIVE_COLUMNS = [
     "سبب الأرشفة",
     "حذف بواسطة",
 ]
+# Stable keys for the `columns` param, positional against
+# CUSTOMER_ARCHIVE_COLUMNS: `_query_archived_customers` returns positional
+# rows, so selecting columns picks row indices rather than rebuilding them.
+# The full list in order reproduces the existing export byte-for-byte.
+CUSTOMER_ARCHIVE_COLUMN_KEYS = [
+    "id",
+    "name",
+    "phone",
+    "second_phone",
+    "email",
+    "loyalty_tier",
+    "loyalty_points",
+    "visits_count",
+    "total_spent",
+    "archived_at",
+    "archive_reason",
+    "deleted_by",
+]
+
+
+def _resolve_customer_archive_columns(raw: str | None) -> list[int]:
+    """Row indices for `columns=a,b,c` against CUSTOMER_ARCHIVE_COLUMNS.
+
+    Lenient by design: unknown keys are dropped and an empty selection falls
+    back to the full set, so a stale UI column list degrades to the complete
+    archive export instead of failing the button.
+    """
+    all_indexes = list(range(len(CUSTOMER_ARCHIVE_COLUMNS)))
+    if raw is None or not raw.strip():
+        return all_indexes
+    requested = {part.strip() for part in raw.split(",") if part.strip()}
+    indexes = [
+        index
+        for index, key in enumerate(CUSTOMER_ARCHIVE_COLUMN_KEYS)
+        if key in requested
+    ]
+    return indexes or all_indexes
 INVOICE_COLUMNS = [
     "رقم الفاتورة",
     "التاريخ",
@@ -1432,15 +1472,29 @@ BOOKING_COLUMNS = [
     "الإجمالي",
     "ملاحظات",
 ]
+# The barber's own earnings export answers the same question the commission
+# table on /barber/earnings answers, so it carries the same columns in the
+# same order — including العمولة (what the barber actually earns on the row)
+# and a الحالة that distinguishes "collected at the till" from "already rode
+# a payslip".
+BARBER_EARNINGS_COLUMNS = [
+    "التاريخ",
+    "رقم الفاتورة",
+    "العميل",
+    "الخدمة",
+    "المبلغ",
+    "العمولة",
+    "الحالة",
+]
 
 
-@router.get("/employees/excel")
+@router.get("/employees/excel", dependencies=[Depends(EXPORTS_FILE_LIMIT)])
 def export_employees_excel(
     search: str | None = Query(default=None),
     q: str | None = Query(default=None),
     status: str | None = Query(default=None),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     rows = _employee_rows(_query_employees(db, search=search, q=q, status=status))
     log_activity(db, user_id=current_user.id, action="export", entity_type="employee", description="تصدير قائمة الموظفين (Excel)")
@@ -1452,20 +1506,229 @@ def export_employees_excel(
     )
 
 
-@router.get("/employees/csv")
+@router.get("/employees/csv", dependencies=[Depends(EXPORTS_FILE_LIMIT)])
 def export_employees_csv(
     search: str | None = Query(default=None),
     q: str | None = Query(default=None),
     status: str | None = Query(default=None),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     rows = _employee_rows(_query_employees(db, search=search, q=q, status=status))
     log_activity(db, user_id=current_user.id, action="export", entity_type="employee", description="تصدير قائمة الموظفين (CSV)")
     return _make_csv_response(columns=EMPLOYEE_COLUMNS, rows=rows, base_name="employees")
 
 
-@router.get("/customers/excel")
+# ── Employee archive (resigned rows) ─────────────────────────────────────────
+#
+# The archive is the roster's departure record: `GET /employees/archive` lists
+# employees whose Employee row is `status == "resigned"` with the trail of when,
+# why and who archived them. These exports carry that same scope as a file —
+# the live `/employees/excel` only knows active/inactive (`user.is_active`) and
+# cannot answer "who left, and when".
+
+# Column registry — same mechanism as the expense/payroll exports: stable keys
+# the UI can ask for via `columns=`, Arabic labels in file order. The default
+# key list reproduces the archive page's own column set.
+EMPLOYEE_ARCHIVE_COLUMN_KEYS = [
+    "id",
+    "full_name",
+    "username",
+    "role",
+    "phone_primary",
+    "phone_secondary",
+    "city",
+    "governorate",
+    "hire_date",
+    "base_salary",
+    "commission_rate",
+    "archived_at",
+    "archive_reason",
+    "archived_by",
+]
+
+EMPLOYEE_ARCHIVE_COLUMN_LABELS = {
+    "id": "كود الموظف",
+    "full_name": "الاسم",
+    "username": "اسم المستخدم",
+    "role": "الدور",
+    "phone_primary": "الهاتف الأساسي",
+    "phone_secondary": "الهاتف الإضافي",
+    "city": "المدينة",
+    "governorate": "المحافظة",
+    "hire_date": "تاريخ التعيين",
+    "base_salary": "المرتب الأساسي",
+    "commission_rate": "نسبة العمولة",
+    "archived_at": "تاريخ الأرشفة",
+    "archive_reason": "سبب الأرشفة",
+    "archived_by": "أرشف بواسطة",
+}
+
+
+def _resolve_employee_archive_columns(raw: str | None) -> list[str]:
+    """Parse `columns=a,b,c` against the archive registry.
+
+    Lenient by design: unknown keys are dropped and an empty selection falls
+    back to the full default set, so a stale UI column list degrades to the
+    complete archive export instead of failing the button.
+    """
+    if raw is None or not raw.strip():
+        return list(EMPLOYEE_ARCHIVE_COLUMN_KEYS)
+    requested = {part.strip() for part in raw.split(",") if part.strip()}
+    selected = [key for key in EMPLOYEE_ARCHIVE_COLUMN_KEYS if key in requested]
+    return selected or list(EMPLOYEE_ARCHIVE_COLUMN_KEYS)
+
+
+def _employee_archive_row_dict(emp: Employee) -> dict:
+    """One archive row as key → value, defensive like `_employee_rows`.
+
+    A resigned employee may have no login account (`linked_user` is NULL) and
+    may predate the archive trail columns (`archived_at`/`archive_reason`/
+    `archived_by` are NULL), so every optional field degrades to an empty
+    value instead of raising.
+    """
+    user = emp.linked_user
+    archived_by = emp.archived_by
+    archived_by_name = ""
+    if archived_by is not None:
+        archived_by_name = (
+            _clean_text(getattr(archived_by, "full_name", None))
+            or _clean_text(archived_by.username)
+        )
+    return {
+        "id": emp.id,
+        "full_name": _clean_text(emp.full_name),
+        "username": _clean_text(getattr(user, "username", "")),
+        "role": _role_label(getattr(user, "role", None)) if user is not None else "",
+        "phone_primary": _clean_text(emp.phone_primary),
+        "phone_secondary": _clean_text(emp.phone_secondary),
+        "city": _clean_text(emp.city),
+        "governorate": _clean_text(emp.governorate),
+        "hire_date": utc_to_salon_naive(emp.hire_date).strftime("%Y-%m-%d") if emp.hire_date else "",
+        "base_salary": _safe_float(emp.base_salary),
+        "commission_rate": _safe_float(emp.commission_rate),
+        "archived_at": emp.archived_at.strftime("%Y-%m-%d %H:%M") if emp.archived_at else "",
+        "archive_reason": _clean_text(emp.archive_reason),
+        "archived_by": archived_by_name,
+    }
+
+
+def _employee_archive_rows(employees: list[Employee], columns: list[str]) -> list[list]:
+    return [
+        [_employee_archive_row_dict(emp)[key] for key in columns]
+        for emp in employees
+    ]
+
+
+def _query_archived_employees(db: Session, *, q: str | None) -> list[Employee]:
+    """Archived (resigned) employees for the archive export.
+
+    Mirrors `GET /employees/archive`: `status == "resigned"` only, most recent
+    departure first, and rows that left before the archive kept a date sort
+    after every dated one. The free-text search covers the same fields the
+    archive screen searches (name, phone, archive reason).
+    """
+    term = _optional_text(q)
+    employees = (
+        db.query(Employee)
+        .options(joinedload(Employee.linked_user), joinedload(Employee.archived_by))
+        .filter(Employee.status == "resigned")
+        .order_by(
+            case((Employee.archived_at.is_(None), 1), else_=0).asc(),
+            Employee.archived_at.desc(),
+            Employee.id.desc(),
+        )
+        .all()
+    )
+    result = []
+    for emp in employees:
+        if not _matches_term(term, emp.full_name, emp.phone_primary, emp.archive_reason):
+            continue
+        result.append(emp)
+    return result
+
+
+@router.get("/employees/archive/excel", dependencies=[Depends(EXPORTS_FILE_LIMIT)])
+def export_employees_archive_excel(
+    q: str | None = Query(default=None),
+    columns: str | None = Query(default=None, description="Comma-separated export column keys"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_owner_manager_or_accountant),
+):
+    """Export the employee archive (resigned rows + archive metadata).
+
+    Same gate as `GET /employees/excel`; the scope mirrors
+    `GET /employees/archive` (status == "resigned", newest departure first).
+    """
+    column_keys = _resolve_employee_archive_columns(columns)
+    rows = _employee_archive_rows(_query_archived_employees(db, q=q), column_keys)
+    log_activity(
+        db,
+        user_id=current_user.id,
+        action="export",
+        entity_type="employee",
+        description=_archive_export_description(
+            "Excel", "أرشيف الموظفين", len(rows), q=_optional_text(q)
+        ),
+    )
+    return _make_excel_response(
+        sheet_name="EmployeesArchive",
+        columns=[EMPLOYEE_ARCHIVE_COLUMN_LABELS[key] for key in column_keys],
+        rows=rows,
+        base_name="employees_archive",
+    )
+
+
+@router.get("/employees/archive/csv", dependencies=[Depends(EXPORTS_FILE_LIMIT)])
+def export_employees_archive_csv(
+    q: str | None = Query(default=None),
+    columns: str | None = Query(default=None, description="Comma-separated export column keys"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_owner_manager_or_accountant),
+):
+    """CSV twin of `GET /exports/employees/archive/excel` — same rows, same gates."""
+    column_keys = _resolve_employee_archive_columns(columns)
+    rows = _employee_archive_rows(_query_archived_employees(db, q=q), column_keys)
+    log_activity(
+        db,
+        user_id=current_user.id,
+        action="export",
+        entity_type="employee",
+        description=_archive_export_description(
+            "CSV", "أرشيف الموظفين", len(rows), q=_optional_text(q)
+        ),
+    )
+    return _make_csv_response(
+        columns=[EMPLOYEE_ARCHIVE_COLUMN_LABELS[key] for key in column_keys],
+        rows=rows,
+        base_name="employees_archive",
+    )
+
+
+def _customer_export_description(fmt: str, row_count: int, **filters) -> str:
+    """One audit line per PII export: how many rows, under which filters.
+
+    The old line said only "تصدير قائمة العملاء" with no volume or scope, which
+    cannot answer "what exactly left the building" after the fact.
+    """
+    applied = "، ".join(f"{key}={value}" for key, value in filters.items() if value)
+    suffix = f" - {applied}" if applied else ""
+    return f"تصدير قائمة العملاء ({fmt}) - {row_count} صف{suffix}"
+
+
+def _archive_export_description(fmt: str, label: str, row_count: int, **filters) -> str:
+    """One audit line per archive export: how many rows, under which filters.
+
+    Mirrors `_customer_export_description` — an archive file carries the same
+    data weight as the live list, so the trail says what left the building,
+    how much of it, and scoped to which filter.
+    """
+    applied = "، ".join(f"{key}={value}" for key, value in filters.items() if value)
+    suffix = f" - {applied}" if applied else ""
+    return f"تصدير {label} ({fmt}) - {row_count} صف{suffix}"
+
+
+@router.get("/customers/excel", dependencies=[Depends(CUSTOMERS_EXPORT_LIMIT)])
 def export_customers_excel(
     search: str | None = Query(default=None),
     q: str | None = Query(default=None),
@@ -1477,6 +1740,7 @@ def export_customers_excel(
     current_user: User = Depends(require_any_staff),
 ):
     _enforce_export_permission(db, current_user)
+    ensure_page_access(current_user, "/customers")
     rows = _query_customers(
         db,
         search=search,
@@ -1486,7 +1750,22 @@ def export_customers_excel(
         status=status,
         segment=segment,
     )
-    log_activity(db, user_id=current_user.id, action="export", entity_type="customer", description="تصدير قائمة العملاء (Excel)")
+    _guard_export_size(rows, "تصدير العملاء")
+    log_activity(
+        db,
+        user_id=current_user.id,
+        action="export",
+        entity_type="customer",
+        description=_customer_export_description(
+            "Excel",
+            len(rows),
+            search=search or q,
+            start_date=start_date,
+            end_date=end_date,
+            status=status,
+            segment=segment,
+        ),
+    )
     return _make_excel_response(
         sheet_name="Customers",
         columns=CUSTOMER_COLUMNS,
@@ -1495,7 +1774,7 @@ def export_customers_excel(
     )
 
 
-@router.get("/customers/csv")
+@router.get("/customers/csv", dependencies=[Depends(CUSTOMERS_EXPORT_LIMIT)])
 def export_customers_csv(
     search: str | None = Query(default=None),
     q: str | None = Query(default=None),
@@ -1507,6 +1786,7 @@ def export_customers_csv(
     current_user: User = Depends(require_any_staff),
 ):
     _enforce_export_permission(db, current_user)
+    ensure_page_access(current_user, "/customers")
     rows = _query_customers(
         db,
         search=search,
@@ -1516,39 +1796,58 @@ def export_customers_csv(
         status=status,
         segment=segment,
     )
-    log_activity(db, user_id=current_user.id, action="export", entity_type="customer", description="تصدير قائمة العملاء (CSV)")
-    return _make_csv_response(columns=CUSTOMER_COLUMNS, rows=rows, base_name="customers")
-
-
-@router.get("/customers/archive/excel")
-def export_archived_customers_excel(
-    q: str | None = Query(default=None),
-    db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
-):
-    """Export the customer archive (deleted rows + archive metadata).
-
-    Same viewer gate as `GET /customers/archive`; the export-restriction
-    policy still applies on top.
-    """
-    _enforce_export_permission(db, current_user)
-    rows = _query_archived_customers(db, q=q)
+    _guard_export_size(rows, "تصدير العملاء")
     log_activity(
         db,
         user_id=current_user.id,
         action="export",
         entity_type="customer",
-        description="تصدير أرشيف العملاء (Excel)",
+        description=_customer_export_description(
+            "CSV",
+            len(rows),
+            search=search or q,
+            start_date=start_date,
+            end_date=end_date,
+            status=status,
+            segment=segment,
+        ),
     )
+    return _make_csv_response(columns=CUSTOMER_COLUMNS, rows=rows, base_name="customers")
+
+
+@router.get("/customers/archive/excel", dependencies=[Depends(CUSTOMERS_EXPORT_LIMIT)])
+def export_archived_customers_excel(
+    q: str | None = Query(default=None),
+    columns: str | None = Query(default=None, description="Comma-separated export column keys"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_owner_manager_or_accountant),
+):
+    """Export the customer archive (deleted rows + archive metadata).
+
+    Same viewer gate as `GET /customers/archive`; the export-restriction
+    policy still applies on top. `columns` selects a subset of the archive
+    columns by key; absent/empty keeps the full default set byte-identical.
+    """
+    _enforce_export_permission(db, current_user)
+    rows = _query_archived_customers(db, q=q)
+    _guard_export_size(rows, "تصدير أرشيف العملاء")
+    log_activity(
+        db,
+        user_id=current_user.id,
+        action="export",
+        entity_type="customer",
+        description=f"تصدير أرشيف العملاء (Excel) - {len(rows)} صف",
+    )
+    column_indexes = _resolve_customer_archive_columns(columns)
     return _make_excel_response(
         sheet_name="Archived Customers",
-        columns=CUSTOMER_ARCHIVE_COLUMNS,
-        rows=rows,
+        columns=[CUSTOMER_ARCHIVE_COLUMNS[index] for index in column_indexes],
+        rows=[[row[index] for index in column_indexes] for row in rows],
         base_name="customers_archive",
     )
 
 
-@router.get("/bookings/excel")
+@router.get("/bookings/excel", dependencies=[Depends(EXPORTS_FILE_LIMIT)])
 def export_bookings_excel(
     search: str | None = Query(default=None),
     q: str | None = Query(default=None),
@@ -1578,7 +1877,7 @@ def export_bookings_excel(
     )
 
 
-@router.get("/bookings/csv")
+@router.get("/bookings/csv", dependencies=[Depends(EXPORTS_FILE_LIMIT)])
 def export_bookings_csv(
     search: str | None = Query(default=None),
     q: str | None = Query(default=None),
@@ -1603,7 +1902,7 @@ def export_bookings_csv(
     return _make_csv_response(columns=BOOKING_COLUMNS, rows=rows, base_name="bookings")
 
 
-@router.get("/invoices/excel")
+@router.get("/invoices/excel", dependencies=[Depends(EXPORTS_FILE_LIMIT)])
 def export_invoices_excel(
     search: str | None = Query(default=None),
     q: str | None = Query(default=None),
@@ -1635,7 +1934,7 @@ def export_invoices_excel(
     )
 
 
-@router.get("/invoices/csv")
+@router.get("/invoices/csv", dependencies=[Depends(EXPORTS_FILE_LIMIT)])
 def export_invoices_csv(
     search: str | None = Query(default=None),
     q: str | None = Query(default=None),
@@ -1662,7 +1961,483 @@ def export_invoices_csv(
     return _make_csv_response(columns=INVOICE_COLUMNS, rows=rows, base_name="invoices")
 
 
-@router.get("/expenses/excel")
+# ── Invoice archive (closed months) ──────────────────────────────────────────
+#
+# The invoice archive is the month-lock record: `month_closures` says which
+# months are locked, and only FINAL invoices of those months belong to it
+# (the same definition `GET /invoices/archive/monthly` counts). The live
+# `/invoices/excel` knows nothing about month locks, so it cannot answer
+# "what did the locked months actually contain". Voided invoices stay in the
+# file, marked ملغاة — the archive UI shows them with a badge, and the export
+# must not silently drop them.
+
+# Column registry — same mechanism as the employee/payroll exports: stable
+# keys the UI can ask for via `columns=`, Arabic labels in file order.
+INVOICE_ARCHIVE_COLUMN_KEYS = [
+    "invoice_no",
+    "month_key",
+    "date",
+    "customer",
+    "employee",
+    "total",
+    "discount",
+    "final",
+    "payment_method",
+    "status",
+]
+
+INVOICE_ARCHIVE_COLUMN_LABELS = {
+    "invoice_no": "رقم الفاتورة",
+    "month_key": "الشهر",
+    "date": "التاريخ",
+    "customer": "العميل",
+    "employee": "الموظف / الحلاق",
+    "total": "الإجمالي",
+    "discount": "الخصم",
+    "final": "الصافي",
+    "payment_method": "طريقة الدفع",
+    "status": "الحالة",
+}
+
+
+def _resolve_invoice_archive_columns(raw: str | None) -> list[str]:
+    """Parse `columns=a,b,c` against the archive registry.
+
+    Lenient by design: unknown keys are dropped and an empty selection falls
+    back to the full default set, so a stale UI column list degrades to the
+    complete archive export instead of failing the button.
+    """
+    if raw is None or not raw.strip():
+        return list(INVOICE_ARCHIVE_COLUMN_KEYS)
+    requested = {part.strip() for part in raw.split(",") if part.strip()}
+    selected = [key for key in INVOICE_ARCHIVE_COLUMN_KEYS if key in requested]
+    return selected or list(INVOICE_ARCHIVE_COLUMN_KEYS)
+
+
+def _parse_month_key(raw: str) -> tuple[int, int]:
+    """Validate an archive `YYYY-MM` month key.
+
+    Mirrors the `?month=` validation `GET /invoices` applies: a malformed key
+    must not silently widen the export to every closed month, so anything that
+    is not a real year-month is a 422 naming the expected format.
+    """
+    parts = raw.split("-")
+    try:
+        if len(parts) != 2:
+            raise ValueError
+        year, month = int(parts[0]), int(parts[1])
+    except ValueError:
+        raise HTTPException(
+            status_code=422,
+            detail="صيغة الشهر غير صالحة — استخدم YYYY-MM",
+        )
+    if not 1 <= month <= 12:
+        raise HTTPException(
+            status_code=422,
+            detail="صيغة الشهر غير صالحة — استخدم YYYY-MM",
+        )
+    return year, month
+
+
+def _query_archived_invoices(
+    db: Session,
+    *,
+    month_key: str | None,
+    q: str | None,
+) -> list[Invoice]:
+    """Final invoices of closed months, for the invoice archive export.
+
+    What counts as archived mirrors `GET /invoices/archive/monthly`: a month
+    is closed only when a `month_closures` row exists, and only final
+    (non-draft) invoices belong to the archive — voided ones included, flagged
+    in the status column rather than dropped. With `month_key`, only that
+    month's window is exported and an unclosed month yields an empty file;
+    without it, every closed month's invoices are exported. Month bucketing
+    is salon-local (created_at is stored UTC), matching the archive page.
+    """
+    closed_months = {
+        (int(row.year), int(row.month))
+        for row in db.query(MonthClosure).all()
+        if row.year is not None and row.month is not None
+    }
+
+    if month_key:
+        year, month = _parse_month_key(month_key)
+        if (year, month) not in closed_months:
+            return []
+        start, end = _month_bounds(year, month)
+        invoices = (
+            db.query(Invoice)
+            .options(
+                joinedload(Invoice.customer),
+                joinedload(Invoice.barber),
+                joinedload(Invoice.created_by_user),
+            )
+            .filter(
+                Invoice.is_draft.is_(False),
+                Invoice.created_at >= start,
+                Invoice.created_at < end,
+            )
+            .order_by(Invoice.id.desc())
+            .all()
+        )
+    else:
+        invoices = (
+            db.query(Invoice)
+            .options(
+                joinedload(Invoice.customer),
+                joinedload(Invoice.barber),
+                joinedload(Invoice.created_by_user),
+            )
+            .filter(Invoice.is_draft.is_(False))
+            .order_by(Invoice.id.desc())
+            .all()
+        )
+        invoices = [
+            invoice
+            for invoice in invoices
+            if invoice.created_at is not None
+            and (
+                utc_to_salon_naive(invoice.created_at).year,
+                utc_to_salon_naive(invoice.created_at).month,
+            )
+            in closed_months
+        ]
+
+    term = _optional_text(q)
+    result = []
+    for invoice in invoices:
+        customer_name = _invoice_customer_name(invoice)
+        employee_name = (
+            _clean_text(getattr(invoice.barber, "display_name", ""))
+            or _clean_text(getattr(invoice.created_by_user, "full_name", ""))
+            or _clean_text(getattr(invoice.created_by_user, "username", ""))
+        )
+        status_label = "ملغاة" if invoice.is_voided else "نهائية"
+        if not _matches_term(
+            term,
+            invoice.invoice_no,
+            customer_name,
+            employee_name,
+            invoice.payment_method,
+            status_label,
+        ):
+            continue
+        result.append(invoice)
+    return result
+
+
+def _invoice_archive_rows(invoices: list[Invoice], columns: list[str]) -> list[list]:
+    rows = []
+    for invoice in invoices:
+        local_created = (
+            utc_to_salon_naive(invoice.created_at) if invoice.created_at else None
+        )
+        values = {
+            "invoice_no": _clean_text(invoice.invoice_no),
+            "month_key": (
+                f"{local_created.year:04d}-{local_created.month:02d}"
+                if local_created
+                else ""
+            ),
+            "date": invoice.created_at.strftime("%Y-%m-%d %H:%M") if invoice.created_at else "",
+            "customer": _invoice_customer_name(invoice),
+            "employee": (
+                _clean_text(getattr(invoice.barber, "display_name", ""))
+                or _clean_text(getattr(invoice.created_by_user, "full_name", ""))
+                or _clean_text(getattr(invoice.created_by_user, "username", ""))
+            ),
+            "total": _safe_float(invoice.total_amount),
+            "discount": _safe_float(invoice.discount_amount),
+            "final": _safe_float(invoice.total_amount),
+            "payment_method": _clean_text(invoice.payment_method),
+            "status": "ملغاة" if invoice.is_voided else "نهائية",
+        }
+        rows.append([values[key] for key in columns])
+    return rows
+
+
+@router.get("/invoices/archive/excel", dependencies=[Depends(EXPORTS_FILE_LIMIT)])
+def export_invoices_archive_excel(
+    month_key: str | None = Query(default=None, description="YYYY-MM closed month; absent = all closed months"),
+    q: str | None = Query(default=None),
+    columns: str | None = Query(default=None, description="Comma-separated export column keys"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_cashier_manager_owner),
+):
+    """Export the invoice archive: final invoices of closed (locked) months.
+
+    Same gate as `GET /invoices/excel`; the scope mirrors
+    `GET /invoices/archive/monthly` (month_closures + non-draft invoices).
+    """
+    _enforce_export_permission(db, current_user)
+    column_keys = _resolve_invoice_archive_columns(columns)
+    rows = _invoice_archive_rows(
+        _query_archived_invoices(db, month_key=month_key, q=q), column_keys
+    )
+    log_activity(
+        db,
+        user_id=current_user.id,
+        action="export",
+        entity_type="invoice",
+        description=_archive_export_description(
+            "Excel",
+            "أرشيف الفواتير",
+            len(rows),
+            month_key=_optional_text(month_key),
+            q=_optional_text(q),
+        ),
+    )
+    return _make_excel_response(
+        sheet_name="InvoicesArchive",
+        columns=[INVOICE_ARCHIVE_COLUMN_LABELS[key] for key in column_keys],
+        rows=rows,
+        base_name="invoices_archive",
+        suffix=_optional_text(month_key),
+    )
+
+
+@router.get("/invoices/archive/csv", dependencies=[Depends(EXPORTS_FILE_LIMIT)])
+def export_invoices_archive_csv(
+    month_key: str | None = Query(default=None, description="YYYY-MM closed month; absent = all closed months"),
+    q: str | None = Query(default=None),
+    columns: str | None = Query(default=None, description="Comma-separated export column keys"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_cashier_manager_owner),
+):
+    """CSV twin of `GET /exports/invoices/archive/excel` — same rows, same gates."""
+    _enforce_export_permission(db, current_user)
+    column_keys = _resolve_invoice_archive_columns(columns)
+    rows = _invoice_archive_rows(
+        _query_archived_invoices(db, month_key=month_key, q=q), column_keys
+    )
+    log_activity(
+        db,
+        user_id=current_user.id,
+        action="export",
+        entity_type="invoice",
+        description=_archive_export_description(
+            "CSV",
+            "أرشيف الفواتير",
+            len(rows),
+            month_key=_optional_text(month_key),
+            q=_optional_text(q),
+        ),
+    )
+    return _make_csv_response(
+        columns=[INVOICE_ARCHIVE_COLUMN_LABELS[key] for key in column_keys],
+        rows=rows,
+        base_name="invoices_archive",
+        suffix=_optional_text(month_key),
+    )
+
+
+# ── Barber's own earnings (self-service export) ──────────────────────────────
+#
+# The barber earnings page had no export: the "تصدير" button was removed
+# (BER-02) because nothing behind `/exports` was scoped to the caller's own
+# employee row. These two endpoints are that scope — the same rows, the same
+# closed period window and the same commission the page reports, as a file the
+# barber can keep.
+
+# A finance role may export any barber's earnings when asked; everyone else
+# asking for a named barber is refused.
+_BARBER_SUPERVISOR_ROLES = {"owner", "admin", "manager", "accountant"}
+
+
+def _barber_earnings_window(period: str) -> tuple[datetime, datetime]:
+    """Closed `[start, end)` UTC window for one of the page's periods.
+
+    Local copy on purpose: the canonical helper lives in the barber endpoints
+    module, and importing it here would tie two routers that are edited
+    independently to each other. What matters is that a row in this file can
+    never sum to more than the figure the page shows for the same period —
+    which is exactly what an "everything so far" window did before.
+
+    Bounds are expressed with `salon_day_bounds_utc` because `invoices.created_at`
+    is stored in UTC while the periods are named in the salon's calendar: a
+    "today" built from local midnight against a UTC column shifts by the whole
+    UTC offset.
+    """
+    reference = salon_now().date()
+    if period == "today":
+        start_day, end_day = reference, reference + timedelta(days=1)
+    elif period == "week":
+        # Rolling 7 days, ending today inclusive.
+        start_day, end_day = reference - timedelta(days=6), reference + timedelta(days=1)
+    elif period == "month":
+        start_day, end_day = reference.replace(day=1), reference + timedelta(days=1)
+    elif period == "year":
+        start_day, end_day = reference.replace(month=1, day=1), reference + timedelta(days=1)
+    else:
+        # Unknown period: the rolling week rather than "everything ever", which
+        # is what an unmatched else used to mean.
+        start_day, end_day = reference - timedelta(days=6), reference + timedelta(days=1)
+    return salon_day_bounds_utc(start_day)[0], salon_day_bounds_utc(end_day)[0]
+
+
+def _barber_rate_fraction(barber: Employee | None) -> Decimal:
+    """The barber's commission rate as a Decimal fraction, e.g. `Decimal("0.15")`.
+
+    A configured **0% is a real setting** — a barber on straight salary earns
+    no commission — so it survives; only a NULL column falls back to 15%. This
+    is the same rule the barber endpoints use, so the العمولة written here is
+    the number the page shows for the same invoice.
+    """
+    rate = getattr(barber, "commission_rate", None)
+    percent = Decimal(str(rate)) if rate is not None else Decimal("15")
+    return percent / Decimal("100")
+
+
+def _barber_commission_amount(subtotal, rate: Decimal) -> Decimal:
+    """`subtotal * rate`, quantised to the money scale every report uses."""
+    amount = subtotal if isinstance(subtotal, Decimal) else Decimal(str(subtotal or 0))
+    return (amount * rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+def _barber_earnings_status(invoice: Invoice, locked_months: set[tuple[int, int]]) -> str:
+    """"ملغاة" / "مُرحَّلة للراتب" / "مدفوع" — the three states the page shows.
+
+    "مدفوع" means the till collected it; "مُرحَّلة للراتب" means the invoice's
+    month has been closed in the archive and its commission already rode a
+    payslip, which is the question the barber is actually asking. A voided
+    invoice is neither.
+    """
+    if invoice.is_voided:
+        return "ملغاة"
+    created = invoice.created_at
+    if created is not None and (created.year, created.month) in locked_months:
+        return "مُرحَّلة للراتب"
+    return "مدفوع"
+
+
+def _barber_earnings_rows(db: Session, *, barber_id: int, period: str) -> list[list]:
+    """One row per invoice the barber is owed commission on, in the period."""
+    window_start, window_end = _barber_earnings_window(period)
+    barber = db.query(Employee).filter(Employee.id == barber_id).first()
+    rate = _barber_rate_fraction(barber)
+
+    # Which months the archive has finalised: a row from a locked month has
+    # been settled, which العمولة alone cannot say.
+    locked_months = {
+        (row.year, row.month)
+        for row in db.query(MonthClosure.year, MonthClosure.month).all()
+    }
+
+    invoices = (
+        db.query(Invoice)
+        .options(joinedload(Invoice.customer), joinedload(Invoice.items))
+        .filter(
+            Invoice.barber_id == barber_id,
+            Invoice.created_at >= window_start,
+            Invoice.created_at < window_end,
+            Invoice.is_draft == False,  # noqa: E712 — SQL, not Python
+        )
+        .order_by(Invoice.created_at.desc())
+        .limit(500)
+        .all()
+    )
+
+    rows = []
+    for invoice in invoices:
+        service_names = [
+            name
+            for name in (
+                _clean_text(getattr(item, "service_name", "")) for item in (invoice.items or [])
+            )
+            if name
+        ]
+        voided = bool(invoice.is_voided)
+        rows.append([
+            invoice.created_at.strftime("%Y-%m-%d %H:%M") if invoice.created_at else "",
+            _clean_text(invoice.invoice_no) or f"#{invoice.id}",
+            _invoice_customer_name(invoice),
+            ", ".join(service_names[:2]) or "خدمة",
+            _safe_float(invoice.subtotal_amount),
+            # A voided invoice is listed for the record but earns nothing, so
+            # it must not add commission the page does not report.
+            _safe_float(Decimal("0") if voided else _barber_commission_amount(invoice.subtotal_amount, rate)),
+            _barber_earnings_status(invoice, locked_months),
+        ])
+    return rows
+
+
+def _barber_earnings_scope(current_user: User, barber_id: int | None) -> int:
+    """Resolve whose earnings are being exported, enforcing the self-scope.
+
+    A barber is always scoped to their own employee row: a `barber_id` they
+    send is ignored, so a hand-edited query string can never widen the file to
+    a colleague's earnings. A supervisor may name any barber; other roles may
+    not name one at all. With no `barber_id` the caller's own row is exported.
+    """
+    role = _clean_text(getattr(current_user, "role", "")).lower()
+    if role == "barber":
+        own = current_user.barber_id or current_user.employee_id
+        if not own:
+            raise HTTPException(status_code=404, detail="ملف الحلاق غير مرتبط بهذا المستخدم")
+        return own
+    if barber_id is not None and role not in _BARBER_SUPERVISOR_ROLES:
+        raise HTTPException(status_code=403, detail="لا يمكنك تصدير أرباح حلاق آخر")
+    if barber_id is not None:
+        return barber_id
+    own = current_user.barber_id or current_user.employee_id
+    if not own:
+        raise HTTPException(status_code=404, detail="ملف الموظف غير مرتبط بهذا المستخدم")
+    return own
+
+
+@router.get("/barber-earnings/csv", dependencies=[Depends(EXPORTS_FILE_LIMIT)])
+def export_barber_earnings_csv(
+    period: str = Query(default="month"),
+    barber_id: int | None = Query(default=None, ge=1),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_any_staff),
+):
+    _enforce_export_permission(db, current_user)
+    rows = _barber_earnings_rows(
+        db,
+        barber_id=_barber_earnings_scope(current_user, barber_id),
+        period=period,
+    )
+    log_activity(
+        db,
+        user_id=current_user.id,
+        action="export",
+        entity_type="invoice",
+        description=f"تصدير الأرباح (CSV) - {len(rows)} صف",
+    )
+    return _make_csv_response(columns=BARBER_EARNINGS_COLUMNS, rows=rows, base_name="barber_earnings")
+
+
+@router.get("/barber-earnings/excel", dependencies=[Depends(EXPORTS_FILE_LIMIT)])
+def export_barber_earnings_excel(
+    period: str = Query(default="month"),
+    barber_id: int | None = Query(default=None, ge=1),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_any_staff),
+):
+    _enforce_export_permission(db, current_user)
+    rows = _barber_earnings_rows(
+        db,
+        barber_id=_barber_earnings_scope(current_user, barber_id),
+        period=period,
+    )
+    log_activity(
+        db,
+        user_id=current_user.id,
+        action="export",
+        entity_type="invoice",
+        description=f"تصدير الأرباح (Excel) - {len(rows)} صف",
+    )
+    return _make_excel_response(
+        sheet_name="Barber Earnings",
+        columns=BARBER_EARNINGS_COLUMNS,
+        rows=rows,
+        base_name="barber_earnings",
+    )
+
+
+@router.get("/expenses/excel", dependencies=[Depends(EXPORTS_FILE_LIMIT)])
 def export_expenses_excel(
     start_date: str | None = Query(default=None),
     end_date: str | None = Query(default=None),
@@ -1674,7 +2449,7 @@ def export_expenses_excel(
     created_by: int | None = Query(default=None, ge=1),
     columns: str | None = Query(default=None, description="Comma-separated column keys"),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     _enforce_export_permission(db, current_user)
     parsed_start = _parse_optional_date(start_date)
@@ -1714,7 +2489,7 @@ def export_expenses_excel(
     )
 
 
-@router.get("/expenses/csv")
+@router.get("/expenses/csv", dependencies=[Depends(EXPORTS_FILE_LIMIT)])
 def export_expenses_csv(
     start_date: str | None = Query(default=None),
     end_date: str | None = Query(default=None),
@@ -1726,7 +2501,7 @@ def export_expenses_csv(
     created_by: int | None = Query(default=None, ge=1),
     columns: str | None = Query(default=None, description="Comma-separated column keys"),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     _enforce_export_permission(db, current_user)
     expenses = _query_expenses(
@@ -1754,10 +2529,10 @@ def export_expenses_csv(
     )
 
 
-@router.get("/expenses/columns")
+@router.get("/expenses/columns", dependencies=[Depends(EXPORTS_FILE_LIMIT)])
 def list_expense_export_columns(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     """The export registry, so the UI offers exactly what the API accepts."""
     _enforce_export_permission(db, current_user)
@@ -1767,7 +2542,7 @@ def list_expense_export_columns(
     ]
 
 
-@router.get("/expenses/pdf")
+@router.get("/expenses/pdf", dependencies=[Depends(EXPORTS_FILE_LIMIT)])
 def export_expenses_pdf(
     start_date: str | None = Query(default=None),
     end_date: str | None = Query(default=None),
@@ -1779,7 +2554,7 @@ def export_expenses_pdf(
     created_by: int | None = Query(default=None, ge=1),
     columns: str | None = Query(default=None, description="Comma-separated column keys"),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     _enforce_export_permission(db, current_user)
     selected = _selected_expense_columns(columns)
@@ -1830,7 +2605,7 @@ def export_expenses_pdf(
     )
 
 
-@router.get("/expenses/archive/excel")
+@router.get("/expenses/archive/excel", dependencies=[Depends(EXPORTS_FILE_LIMIT)])
 def export_expenses_archive_excel(
     start_date: str | None = Query(default=None),
     end_date: str | None = Query(default=None),
@@ -1842,7 +2617,7 @@ def export_expenses_archive_excel(
     sort_by: str = Query("date"),
     sort_dir: str = Query("desc"),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     _enforce_export_permission(db, current_user)
     expenses = _query_archive_expenses(
@@ -1866,7 +2641,7 @@ def export_expenses_archive_excel(
     )
 
 
-@router.get("/expenses/archive/csv")
+@router.get("/expenses/archive/csv", dependencies=[Depends(EXPORTS_FILE_LIMIT)])
 def export_expenses_archive_csv(
     start_date: str | None = Query(default=None),
     end_date: str | None = Query(default=None),
@@ -1878,7 +2653,7 @@ def export_expenses_archive_csv(
     sort_by: str = Query("date"),
     sort_dir: str = Query("desc"),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     _enforce_export_permission(db, current_user)
     expenses = _query_archive_expenses(
@@ -1901,7 +2676,7 @@ def export_expenses_archive_csv(
     )
 
 
-@router.get("/payroll/excel")
+@router.get("/payroll/excel", dependencies=[Depends(EXPORTS_FILE_LIMIT)])
 def export_payroll_excel(
     month: str | None = Query(default=None),
     year: str | None = Query(default=None),
@@ -1913,7 +2688,7 @@ def export_payroll_excel(
     db: Session = Depends(get_db),
     # Same gate as the payroll page itself: a manager/accountant who can see
     # the screen must not hit a 403 from its export button.
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     suffix = _build_payroll_suffix(month, year)
     records = _query_payroll(
@@ -1938,7 +2713,7 @@ def export_payroll_excel(
     )
 
 
-@router.get("/payroll/csv")
+@router.get("/payroll/csv", dependencies=[Depends(EXPORTS_FILE_LIMIT)])
 def export_payroll_csv(
     month: str | None = Query(default=None),
     year: str | None = Query(default=None),
@@ -1948,7 +2723,7 @@ def export_payroll_csv(
     employee_id: str | None = Query(default=None),
     q: str | None = Query(default=None),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     suffix = _build_payroll_suffix(month, year)
     records = _query_payroll(
@@ -2001,7 +2776,7 @@ def _export_payroll_archive_records(db, *, month, year, start_year, end_year, st
     )
 
 
-@router.get("/payroll/archive/excel")
+@router.get("/payroll/archive/excel", dependencies=[Depends(EXPORTS_FILE_LIMIT)])
 def export_payroll_archive_excel(
     month: str | None = Query(default=None),
     year: str | None = Query(default=None),
@@ -2014,7 +2789,7 @@ def export_payroll_archive_excel(
     ids: str | None = Query(default=None, description="Comma-separated payroll record ids (selection scope)"),
     sort: str | None = Query(default=None),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     suffix = _build_payroll_suffix(month, year)
     column_keys = _resolve_payroll_export_columns(columns)
@@ -2034,7 +2809,7 @@ def export_payroll_archive_excel(
     )
 
 
-@router.get("/payroll/archive/csv")
+@router.get("/payroll/archive/csv", dependencies=[Depends(EXPORTS_FILE_LIMIT)])
 def export_payroll_archive_csv(
     month: str | None = Query(default=None),
     year: str | None = Query(default=None),
@@ -2047,7 +2822,7 @@ def export_payroll_archive_csv(
     ids: str | None = Query(default=None, description="Comma-separated payroll record ids (selection scope)"),
     sort: str | None = Query(default=None),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     suffix = _build_payroll_suffix(month, year)
     column_keys = _resolve_payroll_export_columns(columns)
@@ -2065,12 +2840,12 @@ def export_payroll_archive_csv(
     )
 
 
-@router.get("/payroll/transfers")
+@router.get("/payroll/transfers", dependencies=[Depends(EXPORTS_FILE_LIMIT)])
 def export_payroll_transfers(
     month: str | None = Query(default=None),
     year: str | None = Query(default=None),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     """Bank/InstaPay transfer file for one paid payroll month.
 
@@ -2141,7 +2916,7 @@ def export_payroll_transfers(
     )
 
 
-@router.get("/services/excel")
+@router.get("/services/excel", dependencies=[Depends(EXPORTS_FILE_LIMIT)])
 def export_services_excel(
     search: str | None = Query(default=None),
     q: str | None = Query(default=None),
@@ -2159,7 +2934,7 @@ def export_services_excel(
     )
 
 
-@router.get("/products/excel")
+@router.get("/products/excel", dependencies=[Depends(EXPORTS_FILE_LIMIT)])
 def export_products_excel(
     search: str | None = Query(default=None),
     q: str | None = Query(default=None),
@@ -2190,7 +2965,7 @@ def export_products_excel(
     )
 
 
-@router.get("/products/csv")
+@router.get("/products/csv", dependencies=[Depends(EXPORTS_FILE_LIMIT)])
 def export_products_csv(
     search: str | None = Query(default=None),
     q: str | None = Query(default=None),
@@ -2605,7 +3380,7 @@ def _print_stream_logs(params):
         db.close()
 
 
-@router.get("/inventory-print")
+@router.get("/inventory-print", dependencies=[Depends(EXPORTS_FILE_LIMIT)])
 def print_inventory_ledger(
     q: str | None = Query(default=None),
     category: str | None = Query(default=None),
@@ -2634,7 +3409,7 @@ def print_inventory_ledger(
     )
 
 
-@router.get("/inventory-logs-print")
+@router.get("/inventory-logs-print", dependencies=[Depends(EXPORTS_FILE_LIMIT)])
 def print_inventory_logs(
     type: str | None = Query(default=None),
     q: str | None = Query(default=None),
@@ -2665,7 +3440,7 @@ def print_inventory_logs(
     )
 
 
-@router.get("/inventory-logs/excel")
+@router.get("/inventory-logs/excel", dependencies=[Depends(EXPORTS_FILE_LIMIT)])
 def export_inventory_logs_excel(
     type: str | None = Query(default=None),
     q: str | None = Query(default=None),
@@ -2680,7 +3455,7 @@ def export_inventory_logs_excel(
     return _make_excel_response(sheet_name="InventoryLogs", columns=INVENTORY_LOG_COLUMNS, rows=_inventory_log_rows(db, logs), base_name="inventory_logs")
 
 
-@router.get("/inventory-logs/csv")
+@router.get("/inventory-logs/csv", dependencies=[Depends(EXPORTS_FILE_LIMIT)])
 def export_inventory_logs_csv(
     type: str | None = Query(default=None),
     q: str | None = Query(default=None),
@@ -2695,13 +3470,13 @@ def export_inventory_logs_csv(
     return _make_csv_response(columns=INVENTORY_LOG_COLUMNS, rows=_inventory_log_rows(db, logs), base_name="inventory_logs")
 
 
-@router.get("/reports/revenue/excel")
+@router.get("/reports/revenue/excel", dependencies=[Depends(EXPORTS_FILE_LIMIT)])
 def export_revenue_report_excel(
     start_date: str | None = Query(default=None),
     end_date: str | None = Query(default=None),
     period: str | None = Query(default="week"),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     rows, period_label = _revenue_rows(
         db,
@@ -2723,13 +3498,13 @@ def export_revenue_report_excel(
     )
 
 
-@router.get("/reports/revenue/pdf")
+@router.get("/reports/revenue/pdf", dependencies=[Depends(EXPORTS_FILE_LIMIT)])
 def export_revenue_report_pdf(
     start_date: str | None = Query(default=None),
     end_date: str | None = Query(default=None),
     period: str | None = Query(default="week"),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     parsed_start = _parse_optional_date(start_date)
     parsed_end = _parse_optional_date(end_date)
@@ -2754,12 +3529,12 @@ def export_revenue_report_pdf(
     )
 
 
-@router.get("/reports/daily/pdf")
+@router.get("/reports/daily/pdf", dependencies=[Depends(EXPORTS_FILE_LIMIT)])
 def export_daily_report_pdf(
     start_date: str | None = Query(default=None),
     end_date: str | None = Query(default=None),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     parsed_start = _parse_optional_date(start_date) or salon_now().date()
     parsed_end = _parse_optional_date(end_date) or parsed_start
@@ -3045,12 +3820,12 @@ def _build_operational_pdf(report) -> BytesIO:
     return output
 
 
-@router.get("/reports/operational/excel")
+@router.get("/reports/operational/excel", dependencies=[Depends(EXPORTS_FILE_LIMIT)])
 def export_operational_report_excel(
     from_date: str | None = Query(default=None),
     to_date: str | None = Query(default=None),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     report = _operational_report_for_export(
         db, _parse_optional_date(from_date), _parse_optional_date(to_date)
@@ -3065,12 +3840,12 @@ def export_operational_report_excel(
     )
 
 
-@router.get("/reports/operational/pdf")
+@router.get("/reports/operational/pdf", dependencies=[Depends(EXPORTS_FILE_LIMIT)])
 def export_operational_report_pdf(
     from_date: str | None = Query(default=None),
     to_date: str | None = Query(default=None),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     report = _operational_report_for_export(
         db, _parse_optional_date(from_date), _parse_optional_date(to_date)
@@ -3207,7 +3982,7 @@ def _strategic_growth_pdf_buffer(
     return output
 
 
-@router.get("/reports/strategic-growth/pdf")
+@router.get("/reports/strategic-growth/pdf", dependencies=[Depends(EXPORTS_FILE_LIMIT)])
 def export_strategic_growth_report_pdf(
     start_date: str | None = Query(default=None),
     end_date: str | None = Query(default=None),
@@ -3270,12 +4045,12 @@ def _best_products_rows(db: Session, *, start_date: date | None, end_date: date 
     return rows, suffix
 
 
-@router.get("/reports/best-products/excel")
+@router.get("/reports/best-products/excel", dependencies=[Depends(EXPORTS_FILE_LIMIT)])
 def export_best_products_excel(
     start_date: str | None = Query(default=None),
     end_date: str | None = Query(default=None),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     parsed_start = _parse_optional_date(start_date)
     parsed_end = _parse_optional_date(end_date)
@@ -3289,12 +4064,12 @@ def export_best_products_excel(
     )
 
 
-@router.get("/reports/best-products/pdf")
+@router.get("/reports/best-products/pdf", dependencies=[Depends(EXPORTS_FILE_LIMIT)])
 def export_best_products_pdf(
     start_date: str | None = Query(default=None),
     end_date: str | None = Query(default=None),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     parsed_start = _parse_optional_date(start_date)
     parsed_end = _parse_optional_date(end_date)
@@ -3343,7 +4118,7 @@ def _expenses_report_rows(
     return rows, suffix
 
 
-@router.get("/reports/expenses/excel")
+@router.get("/reports/expenses/excel", dependencies=[Depends(EXPORTS_FILE_LIMIT)])
 def export_expenses_report_excel(
     start_date: str | None = Query(default=None),
     end_date: str | None = Query(default=None),
@@ -3353,7 +4128,7 @@ def export_expenses_report_excel(
     status: str | None = Query(default=None),
     created_by: int | None = Query(default=None, ge=1),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     _enforce_export_permission(db, current_user)
     parsed_start = _parse_optional_date(start_date)
@@ -3379,7 +4154,7 @@ def export_expenses_report_excel(
     )
 
 
-@router.get("/reports/expenses/pdf")
+@router.get("/reports/expenses/pdf", dependencies=[Depends(EXPORTS_FILE_LIMIT)])
 def export_expenses_report_pdf(
     start_date: str | None = Query(default=None),
     end_date: str | None = Query(default=None),
@@ -3389,7 +4164,7 @@ def export_expenses_report_pdf(
     status: str | None = Query(default=None),
     created_by: int | None = Query(default=None, ge=1),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     _enforce_export_permission(db, current_user)
     parsed_start = _parse_optional_date(start_date)
@@ -3420,12 +4195,12 @@ def export_expenses_report_pdf(
     )
 
 
-@router.get("/reports/bundle/zip")
+@router.get("/reports/bundle/zip", dependencies=[Depends(EXPORTS_FILE_LIMIT)])
 def export_financial_bundle_zip(
     start_date: str | None = Query(default=None),
     end_date: str | None = Query(default=None),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     """The five financial reports as ONE zip download.
 
@@ -3537,7 +4312,7 @@ def export_financial_bundle_zip(
     )
 
 
-@router.get("/invoices/{invoice_id}/pdf")
+@router.get("/invoices/{invoice_id}/pdf", dependencies=[Depends(EXPORTS_FILE_LIMIT)])
 def export_invoice_pdf(
     invoice_id: int,
     db: Session = Depends(get_db),
@@ -3672,7 +4447,7 @@ def _build_payslip_pdf(record: PayrollRecord) -> BytesIO:
     return output
 
 
-@router.get("/payroll/{payroll_id}/pdf")
+@router.get("/payroll/{payroll_id}/pdf", dependencies=[Depends(EXPORTS_FILE_LIMIT)])
 def export_payroll_pdf(
     payroll_id: int,
     db: Session = Depends(get_db),

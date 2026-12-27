@@ -233,22 +233,6 @@ export function useBookingActions(deps: {
     [],
   );
 
-  const isBookingLate = useCallback(
-    (booking: BookingRecord) => {
-      const today = new Date().toISOString().slice(0, 10);
-      if (booking.appointment_date !== today) return false;
-      const now = new Date();
-      const [h, m] = String(booking.appointment_time || "").split(":");
-      const apptTime = new Date();
-      apptTime.setHours(parseInt(h || "0"), parseInt(m || "0"), 0);
-      const diffMinutes = Math.round(
-        (now.getTime() - apptTime.getTime()) / (1000 * 60),
-      );
-      return diffMinutes > 60;
-    },
-    [],
-  );
-
   const handleDragStart = useCallback(
     (e: React.DragEvent, bookingId: string | number) => {
       e.dataTransfer.setData("text/plain", String(bookingId));
@@ -440,7 +424,6 @@ export function useBookingActions(deps: {
     handleActivateBooking,
     handleRescheduleBooking,
     canEditBooking,
-    isBookingLate,
     handleDragStart,
     handleDrop,
     handleDragOver,

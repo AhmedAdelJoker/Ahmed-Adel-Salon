@@ -9,6 +9,7 @@ import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/core/utils";
 import { useAuth } from "@/context/AuthContext";
+import { hasRoleAccess } from "@/lib/access/roles";
 
 const TABS = [
   { key: "active", to: "/customers" },
@@ -24,7 +25,9 @@ export default function CustomerScopeTabs({
   const { t } = useTranslation("customers");
   const { user } = useAuth();
   // Same set as the archive route: a cashier gets one scope, not a dead link.
-  if (!["owner", "admin", "manager", "accountant"].includes(user?.role ?? "")) {
+  // Normalized through roles.ts so aliases/case variants (SUPER_ADMIN, OWNER)
+  // do not lose the control (CUST-17).
+  if (!hasRoleAccess(user, ["OWNER", "ADMIN", "MANAGER", "ACCOUNTANT"])) {
     return null;
   }
   return (

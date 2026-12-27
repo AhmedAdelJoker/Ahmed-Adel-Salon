@@ -1,6 +1,7 @@
 from datetime import date
 
 from app.crud.core_business import create_cash_transaction
+from app.models.approval_event import ApprovalEvent
 from app.models.employee import Employee
 from app.models.expense import Expense
 from tests.helpers import auth_headers, make_user
@@ -84,9 +85,24 @@ def test_cancel_payroll(client, db_session):
     calc = client.post("/api/v1/payroll/calculate", json=_period(), headers=headers)
     payroll_id = calc.json()[0]["id"]
 
-    cancelled = client.post(f"/api/v1/payroll/{payroll_id}/cancel", headers=headers)
+    cancelled = client.post(
+        f"/api/v1/payroll/{payroll_id}/cancel",
+        json={"manager_note": "كشف مكرر لشهر سابق"},
+        headers=headers,
+    )
     assert cancelled.status_code == 200, cancelled.text
     assert cancelled.json()["status"] == "cancelled"
+
+    event = (
+        db_session.query(ApprovalEvent)
+        .filter(
+            ApprovalEvent.kind == "payroll",
+            ApprovalEvent.source_id == payroll_id,
+            ApprovalEvent.action == "cancel",
+        )
+        .one()
+    )
+    assert event.note == "كشف مكرر لشهر سابق"
 
 
 def test_pay_missing_payroll_404(client, db_session):

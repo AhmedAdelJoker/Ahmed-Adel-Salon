@@ -13,13 +13,13 @@ import { adaptList } from "@/services/apiAdapter";
 import { loadErrorMessage } from "@/lib/core/asyncError";
 import { digitsOnly } from "@/features/hr/utils/digits";
 import type { ID } from "@/types/common";
-import type { POSRecord } from "@/features/pos/types";
+import type { CustomerRecord } from "@/features/pos/types";
 
 /** Digits only: the phone matcher must not care about spaces or dashes, and
  * Arabic-Indic numerals typed on an Arabic keyboard are the same number. */
 const digitsOf = (value: unknown): string => digitsOnly(String(value ?? ""));
 
-const fullNameOf = (record: POSRecord | null): string => {
+const fullNameOf = (record: CustomerRecord | null): string => {
   if (!record) return "";
   return `${String(record.first_name ?? record.firstName ?? "").trim()} ${String(
     record.last_name ?? record.lastName ?? "",
@@ -29,8 +29,8 @@ const fullNameOf = (record: POSRecord | null): string => {
 export interface POSCustomerLookupDeps {
   customerPhone: string;
   isCustomerLocked: boolean;
-  setCustomerMatch: Dispatch<SetStateAction<POSRecord | null>>;
-  setSelectedCustomer: Dispatch<SetStateAction<POSRecord | null>>;
+  setCustomerMatch: Dispatch<SetStateAction<CustomerRecord | null>>;
+  setSelectedCustomer: Dispatch<SetStateAction<CustomerRecord | null>>;
   setSelectedCustomerId: Dispatch<SetStateAction<string>>;
   setCustomerName: Dispatch<SetStateAction<string>>;
   setCustomerPhone: Dispatch<SetStateAction<string>>;
@@ -106,7 +106,7 @@ export function usePOSCustomerLookup(deps: POSCustomerLookupDeps) {
         if (cancelled) return;
         const rows = adaptList(response);
         const match =
-          rows.find((row: POSRecord) =>
+          rows.find((row: CustomerRecord) =>
             digitsOf(row.phone) === digits ||
             digitsOf(row.second_phone ?? row.secondPhone) === digits,
           ) ?? null;
@@ -154,7 +154,7 @@ export function usePOSCustomerLookup(deps: POSCustomerLookupDeps) {
       try {
         const response = await api.get(`/customers/${customerId}`);
         if (requestId !== sessionCustomerRequest.current) return;
-        const record = (response.data?.data ?? response.data) as POSRecord;
+        const record = (response.data?.data ?? response.data) as CustomerRecord;
         if (!record || typeof record !== "object") return;
         setSelectedCustomer(record);
         setSelectedCustomerId(

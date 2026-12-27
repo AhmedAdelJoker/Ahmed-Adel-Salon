@@ -20,6 +20,7 @@ import { dirname } from 'node:path';
  */
 export const AUTH_STATE = 'test-results-auth/a11y.json';
 export const FINANCE_AUTH_STATE = 'test-results-auth/financial.json';
+export const OWNER_AUTH_STATE = 'test-results-auth/owner.json';
 
 async function tryLoginOnce(
   browser: Browser,
@@ -72,6 +73,8 @@ export default async function globalSetup(config: FullConfig) {
   const password = process.env.E2E_PASSWORD ?? 'E2eCashier!2026';
   const financeUsername = process.env.E2E_FINANCE_USERNAME ?? 'e2e_accountant';
   const financePassword = process.env.E2E_FINANCE_PASSWORD ?? 'E2eAccountant!2026';
+  const ownerUsername = process.env.E2E_OWNER_USERNAME ?? 'e2e_owner';
+  const ownerPassword = process.env.E2E_OWNER_PASSWORD ?? 'E2eOwner!2026';
 
   const browser = await chromium.launch();
   try {
@@ -89,6 +92,18 @@ export default async function globalSetup(config: FullConfig) {
         `[a11y global-setup] finance login unavailable ("${financeUsername}") — ` +
           'financial-a11y spec will skip. Seed it via backend/scripts/seed_e2e_users.py ' +
           'or set E2E_FINANCE_USERNAME/E2E_FINANCE_PASSWORD.',
+      );
+    }
+
+    // /owner is owner/admin-gated, so neither the cashier nor the accountant
+    // state can open it. Best-effort like the finance login: the owner spec
+    // skips itself if e2e_owner has not been seeded.
+    const ownerOk = await loginAndSave(browser, baseURL, ownerUsername, ownerPassword, OWNER_AUTH_STATE);
+    if (!ownerOk) {
+      console.warn(
+        `[a11y global-setup] owner login unavailable ("${ownerUsername}") — ` +
+          'owner a11y spec will skip. Seed it via backend/scripts/seed_e2e_users.py ' +
+          'or set E2E_OWNER_USERNAME/E2E_OWNER_PASSWORD.',
       );
     }
   } finally {

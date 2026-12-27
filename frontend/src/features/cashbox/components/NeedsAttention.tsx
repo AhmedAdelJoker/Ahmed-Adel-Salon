@@ -1,10 +1,21 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { AlertTriangle, ArrowUpRight, BellRing } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, BellRing, Lock } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import api from "@/services/api";
 import { cn, formatCurrency } from "@/lib/core/utils";
 import type { NeedsAttentionItem, NeedsAttentionResponse } from "@/types/expenses";
+
+type NeedsAttentionProps = {
+  /**
+   * Optional destination resolver. Returning `null` keeps the count visible
+   * but renders the tile as a non-link: a manager who cannot open the target
+   * page must not be sent to a route the guard will bounce.
+   */
+  resolveHref?: (item: NeedsAttentionItem) => string | null;
+  /** Why a tile has no link, shown in its subtitle and title attribute. */
+  blockedHint?: string;
+};
 
 const LABEL_KEYS: Record<string, string> = {
   pending_expenses: "cashbox.naPendingExpenses",
@@ -23,7 +34,7 @@ const LABEL_KEYS: Record<string, string> = {
  * screen that resolves it. Renders nothing when the desk is clean or
  * the board fails to load — an outage here must never blank the vault.
  */
-export function NeedsAttention() {
+export function NeedsAttention({ resolveHref, blockedHint }: NeedsAttentionProps = {}) {
   const { t } = useTranslation("owner");
   const { data, isLoading, isError } = useQuery<NeedsAttentionResponse>({
     queryKey: ["reports", "needs-attention"],
@@ -53,14 +64,27 @@ export function NeedsAttention() {
       </h2>
       <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
         {data.items.map((item) => (
-          <NeedsAttentionTile key={item.key} item={item} />
+          <NeedsAttentionTile
+            key={item.key}
+            item={item}
+            href={resolveHref ? resolveHref(item) : item.href}
+            blockedHint={blockedHint}
+          />
         ))}
       </div>
     </section>
   );
 }
 
-function NeedsAttentionTile({ item }: { item: NeedsAttentionItem }) {
+function NeedsAttentionTile({
+  item,
+  href,
+  blockedHint,
+}: {
+  item: NeedsAttentionItem;
+  href: string | null;
+  blockedHint?: string;
+}) {
   const { t } = useTranslation("owner");
   const danger = item.severity === "danger";
   const label = LABEL_KEYS[item.key] ? t(LABEL_KEYS[item.key]) : item.key;
@@ -71,16 +95,16 @@ function NeedsAttentionTile({ item }: { item: NeedsAttentionItem }) {
         ? t("cashbox.naOldest", { days: item.oldest_days })
         : null;
 
-  return (
-    <Link
-      to={item.href}
-      className={cn(
-        "group flex min-h-16 items-center gap-3 rounded-2xl border p-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
-        danger
-          ? "border-danger-line bg-danger-bg hover:border-danger/50"
-          : "border-warning-line bg-warning-soft hover:border-warning/50",
-      )}
-    >
+  const className = cn(
+    "group flex min-h-16 items-center gap-3 rounded-2xl border p-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+    danger
+      ? "border-danger-line bg-danger-bg hover:border-danger/50"
+      : "border-warning-line bg-warning-soft hover:border-warning/50",
+    !href && "cursor-default opacity-80 hover:border-line",
+  );
+
+  const body = (
+    <>
       <AlertTriangle
         size={18}
         aria-hidden
@@ -94,13 +118,32 @@ function NeedsAttentionTile({ item }: { item: NeedsAttentionItem }) {
             <span dir="ltr" className="tabular-nums">{formatCurrency(item.total)}</span>
           ) : null}
           {ageText ? <span>{ageText}</span> : null}
+          {!href && blockedHint ? <span className="text-content-tertiary">{blockedHint}</span> : null}
         </span>
       </span>
-      <ArrowUpRight
-        size={14}
-        aria-hidden
-        className="shrink-0 text-content-tertiary transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 rtl:-scale-x-100 rtl:group-hover:-translate-x-0.5"
-      />
+      {href ? (
+        <ArrowUpRight
+          size={14}
+          aria-hidden
+          className="shrink-0 text-content-tertiary transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 rtl:-scale-x-100 rtl:group-hover:-translate-x-0.5"
+        />
+      ) : (
+        <Lock size={14} aria-hidden className="shrink-0 text-content-tertiary" />
+      )}
+    </>
+  );
+
+  if (!href) {
+    return (
+      <div className={className} title={blockedHint} aria-disabled="true">
+        {body}
+      </div>
+    );
+  }
+
+  return (
+    <Link to={href} className={className}>
+      {body}
     </Link>
   );
 }

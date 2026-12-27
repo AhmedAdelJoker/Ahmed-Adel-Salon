@@ -35,7 +35,6 @@ export {
   pctChange,
   paymentMethodKey,
 } from "./utils";
-export { OpHero } from "./components/OpHero";
 export {
   OpEmpty,
   OpKpiCell,
@@ -47,7 +46,6 @@ export {
 export {
   CashflowChart,
   DemandByHour,
-  MiniTrend,
   MixDonut,
   RankList,
   ServiceRanking,

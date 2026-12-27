@@ -520,7 +520,7 @@ def test_expected_net_deducts_active_penalties_only(client, db_session):
 
 
 def test_fingerprint_device_uses_same_state_machine(client, db_session):
-    # Fingerprint records through require_owner_or_manager (the device acts as
+    # Fingerprint records through require_owner_manager_or_accountant (the device acts as
     # a trusted writer) and the shared apply_punch engine.
     make_user(db_session, role="owner")
     _seed_settings(db_session)

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "react-hot-toast";
@@ -7,8 +8,10 @@ import {
   Calendar,
   Check,
   Clock,
+  Download,
   FileText,
   Percent,
+  Printer,
   RefreshCw,
   ShieldCheck,
   Users,
@@ -22,9 +25,9 @@ import { getIntlLocale } from "@/lib/format/locale";
 import { normalizeRole } from "@/lib/access/roles";
 import { cn, getApiErrorMessage } from "@/lib/core/utils";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Pagination, createPaginationState } from "@/components/shared/Pagination";
 import { PageHeader } from "@/components/shared/PremiumUI";
+import { downloadDashboardCsv } from "@/components/shared/DashboardKit";
 import { StatStrip } from "@/components/shared/StatStrip";
 import { TableCard } from "@/components/shared/TableCard";
 
@@ -36,10 +39,7 @@ import {
   QueueTable,
   SIZE,
   SavedViewsMenu,
-  SLA_HOURS,
-  ageInHours,
   ageOf,
-  createdTime,
   isPendingStage,
   queueLabel,
   toQueueRow,
@@ -65,6 +65,13 @@ const QUEUE_ICONS = {
 
 const isTabId = (value: string | null): value is QueueId =>
   value !== null && (QUEUE_IDS as string[]).includes(value);
+
+const QUEUE_SORTS: QueueSort[] = ["oldest", "newest", "amount"];
+
+// Elements whose native keyboard behaviour (Enter/Space activation) must win
+// over the page-wide shortcuts.
+const INTERACTIVE_SELECTOR =
+  "button, a[href], input, textarea, select, summary, [role='button'], [role='menuitem'], [role='tab'], [contenteditable='true']";
 
 const sameUserId = (left: unknown, right: unknown): boolean =>
   left !== null &&
@@ -99,15 +106,16 @@ export default function ApprovalsPage() {
   const { t, i18n } = useTranslation("owner");
   const { user } = useAuth();
   const locale = getIntlLocale(i18n.resolvedLanguage || i18n.language || "ar");
+  const isRtl = i18n.dir(i18n.resolvedLanguage || i18n.language) === "rtl";
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const initialTab = useMemo(() => {
-    const fromUrl = searchParams.get("tab");
-    return isTabId(fromUrl) ? fromUrl : "adjustments";
-    // Only the landing value matters; later param changes are ours.
-  }, []);
+  // `?tab` is the source of truth for the queue, not just the landing value:
+  // back/forward and notification deep links must switch it after mount
+  // (APPR-14).
+  const tabParam = searchParams.get("tab");
+  const urlTab: QueueId = isTabId(tabParam) ? tabParam : "adjustments";
 
-  const [activeTab, setActiveTab] = useState<QueueId>(initialTab);
+  const [activeTab, setActiveTab] = useState<QueueId>(urlTab);
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState(query);
   const [staleOnly, setStaleOnly] = useState(false);
@@ -122,10 +130,19 @@ export default function ApprovalsPage() {
   const [submitting, setSubmitting] = useState(false);
 
   const searchRef = useRef<HTMLInputElement>(null);
+  const queueStripRef = useRef<HTMLDivElement>(null);
   const probedRef = useRef(false);
   const { tabs, fetchTab, probeCounts, lastUpdatedAt } = useApprovalQueues(t);
 
   const activeState = tabs[activeTab];
+  // The poll reads the current page at tick time; depending on the whole
+  // `tabs` object recreated the interval on every state update.
+  const tabsRef = useRef(tabs);
+  tabsRef.current = tabs;
+
+  useEffect(() => {
+    setActiveTab(urlTab);
+  }, [urlTab]);
 
   /* ------------------------------------------------------------ reviewer */
   const currentReviewerId = user?.id ?? user?.user_id;
@@ -174,16 +191,44 @@ export default function ApprovalsPage() {
     [canDecideExpenseEdit, currentReviewerId, currentReviewerIsOwnerAdmin, t],
   );
 
+  /**
+   * Who asked for this row -- the server's own maker-checker fields. The
+   * payload shapes differ per queue, so the mapping lives here once.
+   */
+  const requesterOf = useCallback((row: QueueRow): unknown => {
+    const raw = row.raw as unknown as Record<string, unknown>;
+    if (row.queue === "payroll") return raw.created_by_id;
+    if (row.queue === "expenses") return raw.created_by_user_id;
+    return raw.requested_by_user_id;
+  }, []);
+
+  /**
+   * Mirrors the server gates (deps.py): the accountant is read/audit only,
+   * payroll decisions are owners-only, discounts/adjustments are management,
+   * expenses are owners-only, and nobody reviews their own request.
+   */
   const canDecide = useCallback(
-    (row: QueueRow): boolean =>
-      row.queue === "expenseEdits" ? canDecideExpenseEdit(row.raw as ExpenseEditRow) : true,
-    [canDecideExpenseEdit],
+    (row: QueueRow): boolean => {
+      if (row.queue === "expenseEdits") return canDecideExpenseEdit(row.raw as ExpenseEditRow);
+      if (sameUserId(currentReviewerId, requesterOf(row))) return false;
+      if (row.queue === "expenses" || row.queue === "payroll") {
+        return ["OWNER", "ADMIN"].includes(currentReviewerRole);
+      }
+      return ["OWNER", "ADMIN", "MANAGER"].includes(currentReviewerRole);
+    },
+    [canDecideExpenseEdit, currentReviewerId, currentReviewerRole, requesterOf],
   );
 
   const blockedReason = useCallback(
-    (row: QueueRow): string =>
-      row.queue === "expenseEdits" ? expenseEditBlockReason(row.raw as ExpenseEditRow) : "",
-    [expenseEditBlockReason],
+    (row: QueueRow): string => {
+      if (row.queue === "expenseEdits") return expenseEditBlockReason(row.raw as ExpenseEditRow);
+      if (sameUserId(currentReviewerId, requesterOf(row))) {
+        return t("approvals.errCannotReviewOwn");
+      }
+      if (!canDecide(row)) return t("approvals.errReviewNotAllowed");
+      return "";
+    },
+    [canDecide, currentReviewerId, expenseEditBlockReason, requesterOf, t],
   );
 
   const actionable = useCallback((row: QueueRow) => isPendingStage(row.queue, row.status), []);
@@ -225,10 +270,10 @@ export default function ApprovalsPage() {
     const id = window.setInterval(() => {
       if (document.visibilityState !== "visible" || detail || decision.open) return;
       void probeCounts();
-      void fetchTab(activeTab, tabs[activeTab].page, queueQuery);
+      void fetchTab(activeTab, tabsRef.current[activeTab].page, queueQuery);
     }, 60_000);
     return () => window.clearInterval(id);
-  }, [activeTab, decision.open, detail, fetchTab, probeCounts, queueQuery, tabs]);
+  }, [activeTab, decision.open, detail, fetchTab, probeCounts, queueQuery]);
 
   /* ------------------------------------------------------------ rows/view */
   const queueRows = useMemo(
@@ -236,13 +281,10 @@ export default function ApprovalsPage() {
     [activeState.items, activeTab, t],
   );
 
-  // The API already applied q / sort / overdue; what came back is the page.
-  const filteredRows = queueRows;
-
   const hasFilters = Boolean(query.trim()) || staleOnly;
   const selectableVisible = useMemo(
-    () => filteredRows.filter((row) => canSelect(row)),
-    [filteredRows, canSelect],
+    () => queueRows.filter((row) => canSelect(row)),
+    [queueRows, canSelect],
   );
   const allVisibleSelected =
     selectableVisible.length > 0 && selectableVisible.every((row) => selected.has(row.key));
@@ -255,6 +297,18 @@ export default function ApprovalsPage() {
     setActiveIndex(0);
     setSelected(new Set());
   }, [activeTab, debouncedQuery, staleOnly, sort]);
+
+  // A row that left the page (decision, poll, pagination) must not keep
+  // counting in the bulk bar while the action can no longer reach it
+  // (APPR-12).
+  useEffect(() => {
+    setSelected((prev) => {
+      if (!prev.size) return prev;
+      const visible = new Set(queueRows.map((row) => row.key));
+      const next = new Set([...prev].filter((key) => visible.has(key)));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [queueRows]);
 
   /* ------------------------------------------------------------- actions */
   const selectTab = useCallback(
@@ -277,15 +331,54 @@ export default function ApprovalsPage() {
     [setSearchParams],
   );
 
+  /**
+   * The queue index is a filter group, not a tablist, but it keeps the
+   * keyboard model the old Radix tablist had: one tab stop, arrows move
+   * between queues following the document direction, Home/End jump to the
+   * ends. preventDefault also keeps the page-wide arrow shortcuts from
+   * moving the table selection while a filter has focus.
+   */
+  const onQueueStripKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const index = QUEUE_IDS.indexOf(activeTab);
+    if (index < 0) return;
+    let nextIndex: number | null = null;
+    if (event.key === "Home") nextIndex = 0;
+    else if (event.key === "End") nextIndex = QUEUE_IDS.length - 1;
+    else if (
+      event.key === "ArrowDown" ||
+      (isRtl ? event.key === "ArrowLeft" : event.key === "ArrowRight")
+    )
+      nextIndex = (index + 1) % QUEUE_IDS.length;
+    else if (
+      event.key === "ArrowUp" ||
+      (isRtl ? event.key === "ArrowRight" : event.key === "ArrowLeft")
+    )
+      nextIndex = (index - 1 + QUEUE_IDS.length) % QUEUE_IDS.length;
+    if (nextIndex === null) return;
+    event.preventDefault();
+    selectTab(QUEUE_IDS[nextIndex]);
+    queueStripRef.current
+      ?.querySelectorAll<HTMLButtonElement>("[data-queue-filter]")
+      [nextIndex]?.focus();
+  };
+
   const applyView = useCallback(
     (view: ApprovalViewPayload) => {
       const tab = view.tab && isTabId(view.tab) ? view.tab : activeTab;
       if (tab !== activeTab) selectTab(tab);
-      const nextQuery = view.q ?? "";
+      // A saved view is stored JSON, not a typed value: the generic store
+      // accepts any payload, so `q` can come back as a number and
+      // `query.trim()` would throw on the next render. Normalize instead of
+      // trusting the cast (APPR-17).
+      const nextQuery =
+        typeof view.q === "string" ? view.q : view.q == null ? "" : String(view.q);
       setQuery(nextQuery);
       // Skip the debounce: the view is an explicit, settled choice.
       setDebouncedQuery(nextQuery);
-      setSort(view.sort ?? "oldest");
+      const nextSort = QUEUE_SORTS.includes(view.sort as QueueSort)
+        ? (view.sort as QueueSort)
+        : "oldest";
+      setSort(nextSort);
       setStaleOnly(Boolean(view.overdue));
     },
     [activeTab, selectTab],
@@ -295,6 +388,40 @@ export default function ApprovalsPage() {
     void probeCounts();
     void fetchTab(activeTab, tabs[activeTab].page, queueQuery);
   }, [activeTab, fetchTab, probeCounts, queueQuery, tabs]);
+
+  const changePage = useCallback(
+    (page: number) => {
+      // Selection is page-scoped by design; carrying it across pages made the
+      // counter say 5 while the bulk action only saw 1 (APPR-12).
+      setSelected(new Set());
+      setActiveIndex(0);
+      void fetchTab(activeTab, page, queueQuery);
+    },
+    [activeTab, fetchTab, queueQuery],
+  );
+
+  // The page already ships `exportCsv`/`print` labels: wire them instead of
+  // leaving dead keys behind (APPR-19). The export is the page on screen --
+  // the same rows the table shows -- not a silent server-wide dump.
+  const exportCsv = useCallback(() => {
+    if (!queueRows.length) return;
+    downloadDashboardCsv(`approvals-${activeTab}.csv`, [
+      [
+        t("approvals.thReference"),
+        t("approvals.thOperation"),
+        t("approvals.thAmount"),
+        t("approvals.thStatus"),
+        t("approvals.thAge"),
+      ],
+      ...queueRows.map((row) => [
+        row.reference,
+        [row.subject, row.context].filter(Boolean).join(" · "),
+        row.amount ?? "",
+        row.statusLabel,
+        ageOf(row.createdAt, t)?.text ?? "",
+      ]),
+    ]);
+  }, [activeTab, queueRows, t]);
 
   const toggleRow = useCallback((row: QueueRow) => {
     setSelected((prev) => {
@@ -390,6 +517,9 @@ export default function ApprovalsPage() {
         return;
       }
       if (typing || decision.open) return;
+      // A key already handled by the focused control (or by another handler)
+      // is not ours to re-handle.
+      if (event.defaultPrevented) return;
 
       if (detail) {
         if (event.key === "a" || event.key === "A") {
@@ -402,23 +532,27 @@ export default function ApprovalsPage() {
         return;
       }
 
-      if (!filteredRows.length) return;
+      if (!queueRows.length) return;
       if (event.key === "j" || event.key === "J" || event.key === "ArrowDown") {
         event.preventDefault();
         setActiveIndex((index) => {
-          const next = Math.min(index + 1, filteredRows.length - 1);
-          document.getElementById(filteredRows[next].key)?.scrollIntoView({ block: "nearest" });
+          const next = Math.min(index + 1, queueRows.length - 1);
+          document.getElementById(queueRows[next].key)?.scrollIntoView({ block: "nearest" });
           return next;
         });
       } else if (event.key === "k" || event.key === "K" || event.key === "ArrowUp") {
         event.preventDefault();
         setActiveIndex((index) => {
           const next = Math.max(index - 1, 0);
-          document.getElementById(filteredRows[next].key)?.scrollIntoView({ block: "nearest" });
+          document.getElementById(queueRows[next].key)?.scrollIntoView({ block: "nearest" });
           return next;
         });
       } else if (event.key === "Enter") {
-        const row = filteredRows[Math.min(activeIndex, filteredRows.length - 1)];
+        // Enter on a focused button/checkbox/link belongs to that control:
+        // preventing its default here made "اعتماد" open the drawer instead.
+        const element = event.target instanceof HTMLElement ? event.target : null;
+        if (element?.closest(INTERACTIVE_SELECTOR)) return;
+        const row = queueRows[Math.min(activeIndex, queueRows.length - 1)];
         if (row) {
           event.preventDefault();
           setDetail(row);
@@ -428,7 +562,7 @@ export default function ApprovalsPage() {
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [activeIndex, decision.open, detail, filteredRows, openDecision]);
+  }, [activeIndex, decision.open, detail, queueRows, openDecision]);
 
   /* ------------------------------------------------------------ timeline */
   // The row payload carries the request; the decision timeline lives behind
@@ -459,22 +593,18 @@ export default function ApprovalsPage() {
 
   /* ------------------------------------------------------------- summary */
   const totalPending = QUEUE_IDS.reduce((sum, queue) => sum + tabs[queue].total, 0);
-  const overdueCount = queueRows.filter(
-    (row) => (ageInHours(row.createdAt) ?? 0) >= SLA_HOURS,
-  ).length;
-  const oldest = queueRows.reduce<QueueRow | null>((acc, row) => {
-    if (!row.createdAt) return acc;
-    if (!acc) return row;
-    return createdTime(row.createdAt) < createdTime(acc.createdAt) ? row : acc;
-  }, null);
-  const oldestAge = oldest ? ageOf(oldest.createdAt, t) : null;
+  // SLA figures come from the summary endpoint over the WHOLE queue. They
+  // used to be derived from the current page of rows, so a late request on
+  // page 2 read as "0 overdue".
+  const overdueCount = activeState.overdue;
+  const oldestAge = ageOf(activeState.oldestAt ?? undefined, t);
   const lastUpdatedLabel = lastUpdatedAt
     ? t("approvals.lastUpdated", {
         time: new Date(lastUpdatedAt).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" }),
       })
     : null;
 
-  const activeRow = filteredRows[Math.min(activeIndex, Math.max(filteredRows.length - 1, 0))] ?? null;
+  const activeRow = queueRows[Math.min(activeIndex, Math.max(queueRows.length - 1, 0))] ?? null;
   const emptyMessage =
     activeTab === "adjustments"
       ? t("approvals.noPendingAdjustments")
@@ -523,10 +653,27 @@ export default function ApprovalsPage() {
         subtitle={t("approvals.subtitle")}
         actions={
           <>
-            <span className="hidden items-center gap-1.5 text-[11px] font-bold tabular-nums text-content-tertiary sm:inline-flex">
-              <Clock size={12} aria-hidden="true" />
-              {lastUpdatedLabel ?? "—"}
-            </span>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={exportCsv}
+              disabled={!queueRows.length}
+              className="gap-1.5"
+              aria-label={t("approvals.exportCsv")}
+            >
+              <Download size={14} aria-hidden="true" />
+              <span className="hidden sm:inline">{t("approvals.exportCsv")}</span>
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => window.print()}
+              className="gap-1.5"
+              aria-label={t("approvals.print")}
+            >
+              <Printer size={14} aria-hidden="true" />
+              <span className="hidden sm:inline">{t("approvals.print")}</span>
+            </Button>
             <Button
               variant="outline"
               size="sm"
@@ -575,37 +722,52 @@ export default function ApprovalsPage() {
       </p>
 
       {/* ------------------------------------------------------ queue index */}
-      <Tabs
-        value={activeTab}
-        onValueChange={(value) => selectTab(value as QueueId)}
-        className="mt-5"
+      {/*
+        The queues narrow one shared table; they do not switch panels. A
+        tablist without tabpanels emits aria-controls that point at nothing
+        (axe aria-valid-attr-value), so this is a group of toggle buttons with
+        aria-pressed -- the same pattern as SecondarySwitcher.
+      */}
+      <div
+        ref={queueStripRef}
+        role="group"
+        aria-label={t("approvals.queueFilterLabel")}
+        onKeyDown={onQueueStripKeyDown}
+        className="mt-5 flex h-auto w-full items-center justify-start gap-1 overflow-x-auto rounded-xl bg-sunken p-1 text-content-secondary sm:w-auto"
       >
-        <TabsList className="h-auto w-full justify-start gap-1 overflow-x-auto sm:w-auto">
-          {QUEUE_IDS.map((queue) => {
-            const Icon = QUEUE_ICONS[queue];
-            const count = tabs[queue].total;
-            const isActive = queue === activeTab;
-            return (
-              <TabsTrigger
-                key={queue}
-                value={queue}
-                className="h-9 shrink-0 gap-2 px-3 text-xs sm:text-sm"
+        {QUEUE_IDS.map((queue) => {
+          const Icon = QUEUE_ICONS[queue];
+          const count = tabs[queue].total;
+          const isActive = queue === activeTab;
+          return (
+            <button
+              key={queue}
+              type="button"
+              data-queue-filter
+              aria-pressed={isActive}
+              tabIndex={isActive ? 0 : -1}
+              onClick={() => selectTab(queue)}
+              className={cn(
+                "inline-flex h-9 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-3 text-xs font-bold ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 sm:text-sm",
+                isActive
+                  ? "bg-raised text-content shadow-sm"
+                  : "text-content-secondary hover:bg-raised/50",
+              )}
+            >
+              <Icon size={15} aria-hidden="true" className={isActive ? "text-accent" : ""} />
+              {queueLabel(queue, t)}
+              <span
+                className={cn(
+                  "rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums transition-colors",
+                  isActive ? "bg-accent/10 text-accent" : "bg-canvas text-content-tertiary",
+                )}
               >
-                <Icon size={15} aria-hidden="true" className={isActive ? "text-accent" : ""} />
-                {queueLabel(queue, t)}
-                <span
-                  className={cn(
-                    "rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums transition-colors",
-                    isActive ? "bg-accent/10 text-accent" : "bg-canvas text-content-tertiary",
-                  )}
-                >
-                  {count}
-                </span>
-              </TabsTrigger>
-            );
-          })}
-        </TabsList>
-      </Tabs>
+                {count}
+              </span>
+            </button>
+          );
+        })}
+      </div>
 
       {/* --------------------------------------------------------- toolbar */}
       <ApprovalsToolbar
@@ -615,8 +777,8 @@ export default function ApprovalsPage() {
         onStaleOnlyChange={setStaleOnly}
         sort={sort}
         onSortChange={setSort}
-        shown={filteredRows.length}
-        total={activeState.total}
+        shown={queueRows.length}
+        total={activeState.resultTotal}
         lastUpdatedLabel={lastUpdatedLabel}
         searchRef={searchRef}
         trailing={
@@ -630,10 +792,10 @@ export default function ApprovalsPage() {
       />
 
       {/* ----------------------------------------------------- bulk actions */}
-      {selected.size > 0 && (
+      {selectedRows.length > 0 && (
         <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-accent/30 bg-accent/[0.06] px-3 py-2">
           <span className="text-xs font-extrabold tabular-nums text-content">
-            {t("approvals.selectedCount", { count: selected.size })}
+            {t("approvals.selectedCount", { count: selectedRows.length })}
           </span>
           <Button
             size="sm"
@@ -650,7 +812,7 @@ export default function ApprovalsPage() {
             onClick={() => openDecision(selectedRows, "reject")}
           >
             <X size={14} aria-hidden="true" />
-            {t("approvals.bulkReject")}
+            {activeTab === "payroll" ? t("approvals.bulkCancelPayroll") : t("approvals.bulkReject")}
           </Button>
           <Button
             size="sm"
@@ -678,21 +840,21 @@ export default function ApprovalsPage() {
       <TableCard
         title={queueLabel(activeTab, t)}
         description={activeTab === "expenseEdits" ? t("approvals.expenseEditsHint") : undefined}
-        count={activeState.total}
+        count={activeState.resultTotal}
         loading={!activeState.loaded}
-        empty={activeState.loaded && !activeState.loading && filteredRows.length === 0}
+        empty={activeState.loaded && !activeState.loading && queueRows.length === 0}
         emptyTitle={emptyTitle}
         emptyDescription={emptyDescription}
         emptyAction={emptyAction}
         footer={
-          activeState.total > SIZE ? (
+          activeState.resultTotal > SIZE ? (
             <Pagination
               paginator={createPaginationState({
                 page: activeState.page,
                 size: SIZE,
-                total: activeState.total,
+                total: activeState.resultTotal,
               })}
-              onPageChange={(page) => void fetchTab(activeTab, page, queueQuery)}
+              onPageChange={changePage}
               showSizeChanger={false}
               locale={locale.startsWith("ar") ? "ar" : "en"}
             />
@@ -700,7 +862,7 @@ export default function ApprovalsPage() {
         }
       >
         <QueueTable
-          rows={filteredRows}
+          rows={queueRows}
           selected={selected}
           activeKey={activeRow?.key ?? null}
           canSelect={canSelect}

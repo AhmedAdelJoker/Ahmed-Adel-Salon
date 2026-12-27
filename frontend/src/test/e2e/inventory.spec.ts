@@ -38,10 +38,15 @@ async function api(
   path: string,
   body?: unknown,
 ): Promise<ApiResult> {
+  // httpOnly cookie: readable from the Playwright context, not from page JS.
+  const token =
+    (await page.context().cookies()).find(
+      (cookie) => cookie.name === 'salonpro_access',
+    )?.value ?? '';
   return page.evaluate(
-    async ({ apiBase, method, path, body }) => {
+    async ({ apiBase, method, path, body, token }) => {
       const headers: Record<string, string> = {
-        Authorization: `Bearer ${localStorage.getItem('token')}`,
+        Authorization: `Bearer ${token}`,
       };
       if (body !== undefined) headers['Content-Type'] = 'application/json';
       const res = await fetch(`${apiBase}${path}`, {
@@ -51,7 +56,7 @@ async function api(
       });
       return { status: res.status, json: (await res.json().catch(() => null)) as unknown };
     },
-    { apiBase: E2E_API, method, path, body },
+    { apiBase: E2E_API, method, path, body, token },
   );
 }
 

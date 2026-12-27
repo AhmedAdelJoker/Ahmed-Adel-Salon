@@ -3,7 +3,15 @@ import {
   tierForVisits,
 } from "@/features/loyalty/utils/loyaltyHelpers";
 import type { LoyaltyTier } from "@/types/loyalty";
-import type { CartItem, POSRecord } from "@/features/pos/types";
+import type {
+  AppointmentServiceRecord,
+  BarberRecord,
+  BusinessSettingsRecord,
+  CartItem,
+  CatalogItemRecord,
+  CustomerRecord,
+  ReadyAppointmentRecord,
+} from "@/features/pos/types";
 import i18n from "@/i18n";
 import { formatCurrency } from "@/lib/core/utils";
 
@@ -31,7 +39,7 @@ export const isOpenShiftStatus = (
  * algorithm the backend applies when it assigns and prices a tier.
  */
 export const resolveCustomerTier = (
-  customer: POSRecord | null | undefined,
+  customer: CustomerRecord | null | undefined,
   loyaltySettingsRaw: unknown,
 ): LoyaltyTier | null => {
   if (!customer) return null;
@@ -63,7 +71,7 @@ export interface DiscountAllowance {
  * spelling is owner-editable ("percent" and "percentage" both mean a share).
  */
 export const cashierDiscountAllowance = (
-  businessSettings: POSRecord | null | undefined,
+  businessSettings: BusinessSettingsRecord | null | undefined,
   subtotal: number,
 ): DiscountAllowance => {
   const rawType = String(
@@ -100,7 +108,7 @@ export const cashierDiscountAllowance = (
  * still carries them as a normal `offer` line with its own price.
  */
 export const isProductOnlyOffer = (
-  offer: POSRecord | null | undefined,
+  offer: CatalogItemRecord | null | undefined,
 ): boolean => {
   if (!offer) return false;
   const products = Array.isArray(offer.offer_products)
@@ -118,12 +126,12 @@ export const isProductOnlyOffer = (
  * cannot be assembled at all, which reads as zero rather than infinity.
  */
 export const offerAvailableUnits = (
-  offer: POSRecord | null | undefined,
-  products: POSRecord[] = [],
+  offer: CatalogItemRecord | null | undefined,
+  products: CatalogItemRecord[] = [],
 ): number => {
   if (!isProductOnlyOffer(offer)) return 0;
 
-  const lines = (offer as POSRecord).offer_products as POSRecord[];
+  const lines = offer?.offer_products ?? [];
   let available = Number.POSITIVE_INFINITY;
 
   for (const line of lines) {
@@ -146,6 +154,31 @@ export const offerAvailableUnits = (
 };
 
 /**
+ * What the till should do with a failed checkout request.
+ *
+ * Every 403 used to open the manager-approval dialog, including the cashier
+ * discount cap -- a limit an approval token cannot lift (only an approved
+ * discount request can), so the cashier was asked for a manager password that
+ * could never help. The structured code decides: the approval gate opens the
+ * dialog, the cap gets its own guidance, anything else stays a plain error.
+ */
+export type CheckoutGate = "manager_approval" | "discount_limit" | null;
+
+export interface CheckoutApiError {
+  code?: string;
+  response?: { status?: number; data?: { detail?: unknown } };
+}
+
+export const checkoutGate = (
+  error: CheckoutApiError | null | undefined,
+): CheckoutGate => {
+  if (error?.response?.status !== 403) return null;
+  if (error.code === "MANAGER_APPROVAL_REQUIRED") return "manager_approval";
+  if (error.code === "DISCOUNT_LIMIT_EXCEEDED") return "discount_limit";
+  return null;
+};
+
+/**
  * Whether a cart line must be attributed to an expert.
  *
  * Products and product-only offers come off the shelf; nothing was
@@ -164,8 +197,8 @@ export const cartLineNeedsExpert = (item: {
  * the two entry points cannot drift apart on field spellings.
  */
 export const appointmentToCartItems = (
-  appointment: POSRecord | null | undefined,
-  barbers: POSRecord[] = [],
+  appointment: ReadyAppointmentRecord | null | undefined,
+  barbers: BarberRecord[] = [],
   fallbackBarberId: string | number | null = null,
 ): CartItem[] => {
   if (!appointment) return [];
@@ -181,8 +214,8 @@ export const appointmentToCartItems = (
     (b) => String(b.id) === String(appointmentBarberId),
   );
 
-  return (appointment.services || []).map((svc: POSRecord) => {
-    const serviceId = svc.service_id || svc.serviceId || svc.id;
+  return (appointment.services || []).map((svc: AppointmentServiceRecord) => {
+    const serviceId = svc.service_id || svc.serviceId || svc.id || "";
     return {
       id: serviceId,
       serviceId,
@@ -222,4 +255,60 @@ export const appointmentToCartItems = (
         i18n.t("pos:cart.expert_fallback"),
     };
   });
+};
+
+/**
+ * Is the event aimed at a field the user is typing in?
+ *
+ * The POS shortcuts listen on `window`; without this the F8 checkout key can
+ * fire while the cashier is mid-way through the discount reason or a phone
+ * number.
+ */
+export const isEditableShortcutTarget = (
+  target: EventTarget | null | undefined,
+): boolean => {
+  const el = target as HTMLElement | null;
+  if (!el || typeof el.tagName !== "string") return false;
+  return (
+    el.tagName === "INPUT" ||
+    el.tagName === "TEXTAREA" ||
+    el.tagName === "SELECT" ||
+    el.isContentEditable === true
+  );
+};
+
+/**
+ * Is a modal dialog open right now?
+ *
+ * Radix dialogs mount only while open and carry `data-state="open"`; native
+ * `<dialog>` elements expose `[open]`. While one is open it owns the keyboard
+ * (focus trap), so a global shortcut must not reach the page behind it.
+ */
+export const hasOpenDialog = (doc: Document = document): boolean =>
+  Boolean(
+    doc.querySelector(
+      '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"], dialog[open], [aria-modal="true"]',
+    ),
+  );
+
+/** Keys that only move focus, safe to use while typing. */
+const FOCUS_MOVING_SHORTCUTS = new Set(["F2", "F3", "F4"]);
+
+/**
+ * Should a POS keyboard shortcut be ignored for this event?
+ *
+ * Two confirmed failure modes from the audit: F8/Ctrl+Enter clicking the
+ * checkout button hidden behind an open dialog, and money keys firing while
+ * a field has focus. Focus-moving keys (F2/F3/F4) stay live inside inputs
+ * because they are the documented way out of a field.
+ */
+export const shouldIgnorePOSShortcut = (
+  event: Pick<KeyboardEvent, "key" | "target">,
+  doc: Document = document,
+): boolean => {
+  if (hasOpenDialog(doc)) return true;
+  if (isEditableShortcutTarget(event.target)) {
+    return !FOCUS_MOVING_SHORTCUTS.has(event.key);
+  }
+  return false;
 };

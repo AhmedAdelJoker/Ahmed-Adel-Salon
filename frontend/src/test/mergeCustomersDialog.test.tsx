@@ -70,7 +70,8 @@ describe("MergeCustomersDialog side-by-side field comparison", () => {
     expect(screen.getByText("برونزي")).toBeTruthy();
     expect(screen.getByText(/اسم مشابه/)).toBeTruthy();
 
-    // Choose source only for first_name + email; every other field keeps target.
+    // Choose source only for first_name + email; the rest keep their
+    // non-empty default (target where it has a value, source otherwise).
     fireEvent.click(screen.getByRole("radio", { name: /Ahmad/ }));
     fireEvent.click(screen.getByRole("radio", { name: /source@example.com/ }));
     fireEvent.click(screen.getByRole("button", { name: /دمج الباقي مع المحدد/ }));
@@ -84,17 +85,62 @@ describe("MergeCustomersDialog side-by-side field comparison", () => {
     fireEvent.click(confirmButtons[confirmButtons.length - 1]);
 
     await waitFor(() => expect(api.post).toHaveBeenCalled());
+    // One atomic group request, not one POST per source (CUST-19).
     const [url, payload] = vi.mocked(api.post).mock.calls[0];
-    expect(url).toBe("/customers/2/merge");
+    expect(url).toBe("/customers/merge-group");
     expect(payload).toMatchObject({ target_customer_id: 1 });
-    const fieldChoices = (payload as { field_choices: Record<string, string> })
-      .field_choices;
+    const merges = (
+      payload as {
+        merges: Array<{
+          source_customer_id: number;
+          field_choices: Record<string, string>;
+        }>;
+      }
+    ).merges;
+    expect(merges).toHaveLength(1);
+    expect(merges[0].source_customer_id).toBe(2);
+    const fieldChoices = merges[0].field_choices;
     expect(fieldChoices.email).toBe("source");
     expect(fieldChoices.first_name).toBe("source"); // from attempted per-field click when available
     expect(fieldChoices.last_name).toBe("target");
     expect(fieldChoices.phone).toBe("target");
-    expect(fieldChoices.second_phone).toBe("target");
+    // The target's second phone is empty, so the non-empty duplicate wins by
+    // default instead of silently discarding it (CUST-20).
+    expect(fieldChoices.second_phone).toBe("source");
     expect(fieldChoices.notes).toBe("target");
     expect(onMerged).toHaveBeenCalled();
+  });
+
+  it("shows how many groups are displayed out of the total (CUST-10)", async () => {
+    api.get = vi.fn().mockResolvedValue({
+      data: { groups: [group], truncated: true, total_groups: 7 },
+    });
+    render(
+      <MergeCustomersDialog open onOpenChange={vi.fn()} onMerged={vi.fn()} />,
+    );
+
+    expect(await screen.findByText("معروض 1 من 7")).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "عرض المزيد" }),
+    ).toBeTruthy();
+  });
+
+  it("surfaces a truncated duplicate scan (CUST-29)", async () => {
+    api.get = vi.fn().mockResolvedValue({
+      data: { groups: [group], truncated: true },
+    });
+    render(
+      <MergeCustomersDialog open onOpenChange={vi.fn()} onMerged={vi.fn()} />,
+    );
+
+    expect(
+      await screen.findByText(
+        "قائمة المجموعات مختصرة — توجد مجموعات تكرار إضافية لم تُعرض.",
+      ),
+    ).toBeTruthy();
+    // The scan can be widened without closing the dialog.
+    expect(
+      screen.getByRole("button", { name: "عرض المزيد" }),
+    ).toBeTruthy();
   });
 });

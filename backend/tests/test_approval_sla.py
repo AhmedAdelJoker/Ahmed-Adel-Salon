@@ -40,6 +40,11 @@ def _seed(db_session):
 
 def test_escalates_only_stale_items_to_eligible_reviewers(db_session):
     owner, manager, cashier, invoice = _seed(db_session)
+    # Two pending adjustments need two invoices: the partial unique index
+    # (INV-12) allows only one pending request per invoice.
+    fresh_invoice = Invoice(invoice_no="INV-SLA-2", customer_id=invoice.customer_id)
+    db_session.add(fresh_invoice)
+    db_session.flush()
     db_session.add_all(
         [
             InvoiceAdjustmentRequest(
@@ -51,7 +56,7 @@ def test_escalates_only_stale_items_to_eligible_reviewers(db_session):
                 created_at=_stale(),
             ),
             InvoiceAdjustmentRequest(
-                invoice_id=invoice.id,
+                invoice_id=fresh_invoice.id,
                 requested_by_user_id=cashier.id,
                 request_type="discount",
                 reason="حديث",

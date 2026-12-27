@@ -22,6 +22,8 @@ interface ExpensesPageHeaderProps {
   onExport: () => void;
   canExport: boolean;
   onPrintStatement: () => void;
+  /** The statement fetch/print is running: disable the button instead of double-firing it. */
+  printing?: boolean;
   onArchive: () => void;
   onRefresh: () => void;
 }
@@ -40,6 +42,7 @@ export function ExpensesPageHeader({
   onExport,
   canExport,
   onPrintStatement,
+  printing = false,
   onArchive,
   onRefresh,
 }: ExpensesPageHeaderProps) {
@@ -107,6 +110,7 @@ export function ExpensesPageHeader({
           <Button
             variant="outline"
             onClick={onPrintStatement}
+            disabled={printing}
             className="h-11 rounded-xl px-4 text-[11px] font-black"
           >
             <Printer size={15} className="me-1.5" aria-hidden="true" />

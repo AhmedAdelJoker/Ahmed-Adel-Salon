@@ -16,6 +16,7 @@ import { useIntlLocale } from "@/hooks/useAppLocale";
 import { motion } from "framer-motion";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Badge } from "@/components/ui/badge";
+import type { ReadyAppointmentRecord } from "@/features/pos/types";
 
 
 const ESTIMATED_ITEM_HEIGHT = 152; // First guess; each card is measured after it renders.
@@ -41,7 +42,7 @@ const SessionsQueue = () => {
   const parentRef = useRef<HTMLDivElement | null>(null);
 
   const handleLoadAppointment = useCallback(
-    (appointment) => {
+    (appointment: ReadyAppointmentRecord) => {
       loadSession(appointment);
     },
     [loadSession],
@@ -181,9 +182,9 @@ const SessionCard = React.memo(
     activeAppointmentId,
     handleLoadAppointment,
   }: {
-    appt: any;
+    appt: ReadyAppointmentRecord;
     activeAppointmentId: string | number | null;
-    handleLoadAppointment: (appointment: any) => void;
+    handleLoadAppointment: (appointment: ReadyAppointmentRecord) => void;
   }) => {
     const { t } = useTranslation("pos");
     const locale = useIntlLocale();

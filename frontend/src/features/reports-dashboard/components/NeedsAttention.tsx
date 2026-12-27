@@ -29,7 +29,12 @@ export interface NeedsAttentionProps {
  */
 export function NeedsAttention({ onNavigate }: NeedsAttentionProps) {
   const { t } = useTranslation("owner");
-  const { alerts, counts, loading, error, reload } = useNeedsAttention(4);
+  const { alerts, counts, loading, error, forbidden, reload } = useNeedsAttention(4);
+
+  // The `/owner` page can be granted while `/owner/alerts` is not. That is a
+  // permission boundary, not a failure: render nothing instead of an error
+  // strip at the top of a page the user is allowed to see.
+  if (forbidden) return null;
 
   if (loading) {
     return (
@@ -120,9 +125,14 @@ export function NeedsAttention({ onNavigate }: NeedsAttentionProps) {
             <button
               type="button"
               onClick={() => onNavigate(alert.destination)}
-              className="flex w-full items-center gap-3 px-5 py-3.5 text-right transition-colors hover:bg-sunken group"
+              // The severity used to exist only as the dot's colour. Naming it
+              // in the accessible name is what makes the row readable when the
+              // colour is not (screen reader, colour-vision deficiency).
+              aria-label={`${t(`needsAttention.${alert.priority}`)}: ${alert.title}`}
+              className="group flex w-full items-center gap-3 px-5 py-3.5 text-start transition-colors hover:bg-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/60"
             >
               <span
+                aria-hidden="true"
                 className={cn(
                   "h-2 w-2 shrink-0 rounded-full",
                   alert.priority === "high"

@@ -1,20 +1,43 @@
-from fastapi import Depends, HTTPException, status
-from fastapi.security import OAuth2PasswordBearer
+from fastapi import Cookie, Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt.exceptions import PyJWTError as JWTError
 from sqlalchemy.orm import Session
 
+from app.core.auth_cookies import ACCESS_COOKIE
 from app.core.roles import normalize_role
 from app.core.security import decode_token, is_jti_revoked, token_version_of
 from app.core.totp_enforcement import ENROLLMENT_SCOPE
 from app.db.session import get_db
 from app.models.user import User
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
-# Same scheme with auto_error off: an absent header becomes `None` instead of
-# an immediate 401, which is what `get_current_user_optional` needs.
-oauth2_scheme_optional = OAuth2PasswordBearer(
-    tokenUrl="/api/v1/auth/login", auto_error=False
-)
+# The staff API accepts two transports for the same token: an Authorization
+# header (API clients, tests, the Electron file:// shell) and the httpOnly
+# session cookie the browser app runs on. `auto_error=False` so the cookie can
+# be tried when the header is absent; the 401 is raised by the dependency that
+# actually requires a token.
+bearer_scheme = HTTPBearer(auto_error=False)
+
+
+def get_access_token(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    access_cookie: str | None = Cookie(default=None, alias=ACCESS_COOKIE),
+) -> str | None:
+    """The caller's access token, header first, cookie second.
+
+    Header wins when both are present: an API client that sends an explicit
+    token must be authenticated as that token, not as whatever session cookie
+    its HTTP client happens to carry.
+    """
+    if credentials is not None and credentials.credentials:
+        return credentials.credentials
+    return access_cookie
+
+
+def _require_access_token(token: str | None = Depends(get_access_token)) -> str:
+    if not token:
+        raise _credentials_exception()
+    return token
+
 
 
 def _credentials_exception() -> HTTPException:
@@ -73,14 +96,14 @@ def authenticate_access_token(db: Session, token: str) -> User:
 
 def get_current_user(
     db: Session = Depends(get_db),
-    token: str = Depends(oauth2_scheme),
+    token: str = Depends(_require_access_token),
 ) -> User:
     return authenticate_access_token(db, token)
 
 
 def get_current_user_optional(
     db: Session = Depends(get_db),
-    token: str | None = Depends(oauth2_scheme_optional),
+    token: str | None = Depends(get_access_token),
 ) -> User | None:
     """Resolve the caller if a valid token is present, else ``None``.
 
@@ -115,7 +138,7 @@ def get_current_active_user(
 
 def get_current_enrollment_user(
     db: Session = Depends(get_db),
-    token: str = Depends(oauth2_scheme),
+    token: str = Depends(_require_access_token),
 ) -> User:
     """The one dependency that accepts an enrolment-only token.
 
@@ -150,7 +173,7 @@ def get_current_enrollment_user(
 
 def get_current_user_or_enrolling(
     db: Session = Depends(get_db),
-    token: str = Depends(oauth2_scheme),
+    token: str = Depends(_require_access_token),
 ) -> User:
     """Accepts a full session *or* an enrolment-only token.
 

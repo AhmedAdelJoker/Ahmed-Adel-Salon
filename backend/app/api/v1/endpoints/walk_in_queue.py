@@ -6,8 +6,14 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status, Query, Response
 from sqlalchemy.orm import Session, selectinload
 
-from app.api.deps import require_cashier_manager_owner, get_current_active_shift
+from app.api.deps import (
+    require_cashier_manager_owner,
+    require_cashier_manager_owner_write,
+    get_current_active_shift,
+)
 from app.core.customer_names import compose_customer_name
+from app.core.employee_rules import is_service_provider_job_title
+from app.core.rate_limit import rate_limit
 from app.db.session import get_db
 from app.models.customer import Customer, normalize_phone
 from app.services.customer_archive_service import find_active_phone_conflict
@@ -28,6 +34,29 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 logger = logging.getLogger("app.walk_in_queue")
 
 router = APIRouter(prefix="/walk-in-queue", tags=["Walk-in Queue"])
+
+# Queue mutations are operational writes: the read alias admits accountants,
+# so each mutation takes the explicit write gate plus a quota.
+WALK_IN_WRITE_LIMIT = rate_limit("walk-in-write", max_requests=120, window_seconds=60)
+
+
+def _ensure_assignable_employee(db: Session, employee_id: int | None) -> None:
+    """The queue assigns chairs to people who can actually serve."""
+    if employee_id is None:
+        return
+    from app.models.employee import Employee
+
+    employee = db.query(Employee).filter(Employee.id == employee_id).first()
+    if not employee:
+        raise HTTPException(status_code=404, detail="الخبير غير موجود")
+    if not employee.is_active or not (
+        is_service_provider_job_title(employee.job_title)
+        or str(employee.job_title or "").strip().lower() == "barber_assistant"
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="الموظف المحدد ليس مقدّم خدمة نشطًا",
+        )
 
 
 def _queue_eager_options():
@@ -78,6 +107,8 @@ def _serialize_queue_item(db: Session, row: WalkInQueue):
         "customer_name": cust_name,
         "ticket_no": row.ticket_no,
         "service_name": row.service.name if row.service else None,
+        "requested_employee_id": row.requested_employee_id,
+        "assigned_employee_id": row.assigned_employee_id,
         "requested_barber_name": (
             row.requested_employee.display_name if row.requested_employee else None
         ),
@@ -250,14 +281,16 @@ def _next_ticket_no(db: Session) -> str:
     return f"T-{counter.next_ticket:03d}"
 
 
-@router.post("")
+@router.post("", dependencies=[Depends(WALK_IN_WRITE_LIMIT)])
 def add_to_queue(
     payload: WalkInQueueCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_cashier_manager_owner),
+    current_user: User = Depends(require_cashier_manager_owner_write),
     active_shift: PosShift = Depends(get_current_active_shift)
 ):
     # ERP Rule: Walk-ins must happen during an active shift
+    _ensure_assignable_employee(db, payload.requested_barber_id)
+    _ensure_assignable_employee(db, payload.assigned_barber_id)
     ticket_no = _next_ticket_no(db)
     customer = _ensure_queue_customer(db, payload)
     
@@ -280,11 +313,11 @@ def add_to_queue(
     return _serialize_queue_item(db, row)
 
 
-@router.post("/{queue_id}/convert")
+@router.post("/{queue_id}/convert", dependencies=[Depends(WALK_IN_WRITE_LIMIT)])
 def convert_to_session_route(
     queue_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_cashier_manager_owner)
+    current_user: User = Depends(require_cashier_manager_owner_write)
 ):
     row = db.query(WalkInQueue).filter(WalkInQueue.id == queue_id).first()
     if not row:
@@ -314,14 +347,15 @@ def convert_to_session_route(
     return {
         "queue": _serialize_queue_item(db, row),
         "session_id": session.id,
+        "appointment_id": session.appointment_id,
     }
 
 
-@router.patch("/{queue_id}/call")
+@router.patch("/{queue_id}/call", dependencies=[Depends(WALK_IN_WRITE_LIMIT)])
 def call_queue_ticket(
     queue_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_cashier_manager_owner),
+    current_user: User = Depends(require_cashier_manager_owner_write),
 ):
     row = db.query(WalkInQueue).filter(WalkInQueue.id == queue_id).first()
     if not row:
@@ -338,12 +372,12 @@ def call_queue_ticket(
     return _serialize_queue_item(db, row)
 
 
-@router.patch("/{queue_id}/assign")
+@router.patch("/{queue_id}/assign", dependencies=[Depends(WALK_IN_WRITE_LIMIT)])
 def assign_queue_ticket(
     queue_id: int,
     payload: WalkInQueueAssign,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_cashier_manager_owner),
+    current_user: User = Depends(require_cashier_manager_owner_write),
 ):
     row = db.query(WalkInQueue).filter(WalkInQueue.id == queue_id).first()
     if not row:
@@ -351,6 +385,7 @@ def assign_queue_ticket(
     if row.status in {"converted", "cancelled"}:
         raise HTTPException(status_code=400, detail="لا يمكن تعديل تذكرة مؤرشفة أو ملغاة")
 
+    _ensure_assignable_employee(db, payload.assigned_barber_id)
     row.assigned_employee_id = payload.assigned_barber_id
     db.add(row)
     db.commit()
@@ -359,11 +394,11 @@ def assign_queue_ticket(
     return _serialize_queue_item(db, row)
 
 
-@router.patch("/{queue_id}/cancel")
+@router.patch("/{queue_id}/cancel", dependencies=[Depends(WALK_IN_WRITE_LIMIT)])
 def cancel_queue_ticket(
     queue_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_cashier_manager_owner),
+    current_user: User = Depends(require_cashier_manager_owner_write),
 ):
     row = db.query(WalkInQueue).filter(WalkInQueue.id == queue_id).first()
     if not row:
@@ -379,11 +414,11 @@ def cancel_queue_ticket(
     return _serialize_queue_item(db, row)
 
 
-@router.post("/{queue_id}/start-service")
+@router.post("/{queue_id}/start-service", dependencies=[Depends(WALK_IN_WRITE_LIMIT)])
 def start_queue_service(
     queue_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_cashier_manager_owner),
+    current_user: User = Depends(require_cashier_manager_owner_write),
 ):
     row = db.query(WalkInQueue).filter(WalkInQueue.id == queue_id).first()
     if not row:

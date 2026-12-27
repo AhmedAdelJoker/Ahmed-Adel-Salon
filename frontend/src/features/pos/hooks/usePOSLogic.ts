@@ -34,13 +34,16 @@ import { usePOSQueueQuery } from "@/features/pos/hooks/usePOSQueueQuery";
 import { usePOSShiftQuery } from "@/features/pos/hooks/usePOSShiftQuery";
 import type { ID } from "@/types/common";
 import type {
-  POSRecord,
+  CatalogItemRecord,
+  CustomerRecord,
+  InvoiceRecord,
   CartItem,
   CustomerValidation,
   HeldSale,
   HeldSaleSnapshot,
   POSContextValue,
   PaymentMethod,
+  ReadyAppointmentRecord,
   SaleMode,
   SplitLine,
 } from "@/features/pos/types";
@@ -51,7 +54,7 @@ const digitsOf = (value: unknown): string => digitsOnly(String(value ?? ""));
 
 export function usePOSLogic(): POSContextValue {
   const { t } = useTranslation("pos");
-  const socketContext = useSocket?.();
+  const socketContext = useSocket();
   const socket = socketContext?.socket || null;
   const { refreshBalance } = useSalon();
   const { user } = useAuth();
@@ -86,6 +89,7 @@ export function usePOSLogic(): POSContextValue {
   const [discountReason, setDiscountReason] = useState("");
   const [approverUsername, setApproverUsername] = useState("");
   const [approvalToken, setApprovalToken] = useState("");
+  const [approvalBinding, setApprovalBinding] = useState("");
 
   // Search & Filtering State
   const [itemSearchQuery, setItemSearchQuery] = useState("");
@@ -107,12 +111,12 @@ export function usePOSLogic(): POSContextValue {
   // the server resolves it the same way the till previews it here.
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
-  const [customerMatch, setCustomerMatch] = useState<POSRecord | null>(null);
+  const [customerMatch, setCustomerMatch] = useState<CustomerRecord | null>(null);
   const [customerLookupLoading, setCustomerLookupLoading] = useState(false);
   const [customerLookupError, setCustomerLookupError] = useState<string | null>(
     null,
   );
-  const [selectedCustomer, setSelectedCustomer] = useState<POSRecord | null>(
+  const [selectedCustomer, setSelectedCustomer] = useState<CustomerRecord | null>(
     null,
   );
   const [selectedCustomerId, setSelectedCustomerId] = useState("walk_in");
@@ -271,7 +275,9 @@ export function usePOSLogic(): POSContextValue {
       "all",
       "offers",
       "products",
-      ...categories.map((c) => c.name_ar || c.name).filter(Boolean),
+      ...categories
+        .map((c) => c.name_ar || c.name)
+        .filter((name): name is string => Boolean(name)),
     ];
   }, [categories, saleMode]);
 
@@ -292,7 +298,7 @@ export function usePOSLogic(): POSContextValue {
 
   const localFilteredItems = useMemo(() => {
     const query = itemSearchQuery.trim().toLowerCase();
-    const matches = (item: POSRecord) =>
+    const matches = (item: CatalogItemRecord) =>
       String(item.name_ar || item.nameAr || item.name || "")
         .toLowerCase()
         .includes(query);
@@ -339,7 +345,7 @@ export function usePOSLogic(): POSContextValue {
       const barberServiceIds = barber?.serviceIds ?? barber?.service_ids;
       if (barber && barberServiceIds && barberServiceIds.length > 0) {
         baseServices = services.filter((s) =>
-          barberServiceIds.includes(s.id),
+          s.id != null && barberServiceIds.includes(s.id),
         );
       }
     }
@@ -391,7 +397,7 @@ export function usePOSLogic(): POSContextValue {
   // Actions — pure cart rules live in domain/cart; the hook only maps
   // outcomes to localized toasts and applies the resulting cart.
   const addToCart = useCallback(
-    (item: POSRecord, type: string, quantity: number = 1) => {
+    (item: CatalogItemRecord, type: string, quantity: number = 1) => {
       const outcome = addItemToCart({
         cart,
         item,
@@ -507,6 +513,7 @@ export function usePOSLogic(): POSContextValue {
     setDiscountReason("");
     setApproverUsername("");
     setApprovalToken("");
+    setApprovalBinding("");
     setSelectedBarberId("");
     setSelectedCustomerId("walk_in");
     setSelectedCustomer(null);
@@ -524,94 +531,15 @@ export function usePOSLogic(): POSContextValue {
     sessionCustomerRequest.current += 1;
   }, [getOwnerDefaultPaymentMethod]);
 
-  /** Wipe every sale-scoped field. Mode returns to the session queue. */
-  const resetPOS = useCallback(
-    (options?: { silent?: boolean }) => {
-      clearSaleState();
-      setSaleMode("idle");
-      if (!options?.silent) toast.success(t("logic.pos_reset"));
-    },
-    [clearSaleState, t],
-  );
 
-  const startSaleMode = useCallback(
-    (mode: "products", options?: { silent?: boolean }) => {
-      clearSaleState();
-      setSaleMode(mode);
-      if (!options?.silent) toast.success(t("products_sale.started"));
-    },
-    [clearSaleState, t],
-  );
 
-  /**
-   * Load a reception session into the till.
-   *
-   * The appointment owns the buyer: the name and phone are prefilled from it
-   * and shown read-only. The loyalty record is fetched separately because the
-   * appointment payload only carries the id and the snapshot name.
-   */
-  const loadSession = useCallback(
-    (appointment: POSRecord, options?: { notify?: boolean }) => {
-      if (!appointment) return;
-      const appointmentId =
-        appointment.appointment_id ||
-        appointment.appointmentId ||
-        appointment.id;
-      const appointmentBarberId =
-        appointment.employee_id ||
-        appointment.employeeId ||
-        appointment.barber_id ||
-        appointment.barberId ||
-        "";
-      const customerId =
-        appointment.customer_id ?? appointment.customerId ?? null;
-      const snapshotName = String(
-        appointment.customer_name ?? appointment.customerName ?? "",
-      ).trim();
-      const unknownName = t("sessions.unknown_customer");
-      const phone = String(
-        appointment.customer_phone ?? appointment.customerPhone ?? "",
-      ).trim();
-
-      sessionCustomerRequest.current += 1;
-      const requestId = sessionCustomerRequest.current;
-
-      setCart(appointmentToCartItems(appointment, barbers, appointmentBarberId));
-      setActiveAppointmentId(appointmentId);
-      setSelectedBarberId(appointmentBarberId ? String(appointmentBarberId) : "");
-      setSelectedCustomerId(customerId ? String(customerId) : "walk_in");
-      setSelectedCustomer(null);
-      setCustomerMatch(null);
-      setCustomerName(
-        snapshotName && snapshotName !== unknownName ? snapshotName : "",
-      );
-      setCustomerPhone(phone);
-      setCustomerLookupError(null);
-      setDiscount(0);
-      paymentMethodTouchedRef.current = false;
-      setPaymentMethod(getOwnerDefaultPaymentMethod());
-      setIsSplitPayment(false);
-      setSplitLines([]);
-      setItemSearchQuery("");
-      setActiveCategory("all");
-      setSaleMode("session");
-
-      if (customerId) {
-        void hydrateSessionCustomer(customerId, requestId);
-      }
-      if (options?.notify !== false) {
-        toast.success(t("sessions.loaded"));
-      }
-    },
-    [barbers, hydrateSessionCustomer, t],
-  );
 
 
 
 
   // WebSocket Integration
   useEffect(() => {
-    const handleMessage = (event) => {
+    const handleMessage = (event: MessageEvent) => {
       try {
         const msg = JSON.parse(event.data);
         if (
@@ -632,7 +560,7 @@ export function usePOSLogic(): POSContextValue {
     return () => socket?.removeEventListener("message", handleMessage);
   }, [socket, fetchReadyAppointments, t]);
 
-  const [lastInvoice, setLastInvoice] = useState<POSRecord | null>(null);
+  const [lastInvoice, setLastInvoice] = useState<InvoiceRecord | null>(null);
   const [completedCustomerName, setCompletedCustomerName] = useState("");
   const [completedBarberName, setCompletedBarberName] = useState("");
 
@@ -727,15 +655,21 @@ export function usePOSLogic(): POSContextValue {
     [finalTotal, t],
   );
 
-  const holdCurrentSale = useCallback((): boolean => {
-    if (cart.length === 0) return false;
+  /** Park the sale in progress (if any) without touching the till state. */
+  const parkCurrentSale = useCallback((): HeldSale | null => {
+    if (cart.length === 0) return null;
     const sale = buildHeldSale(takeSaleSnapshot());
     setHeldSales((prev) => [sale, ...prev]);
+    return sale;
+  }, [cart.length, buildHeldSale, takeSaleSnapshot]);
+
+  const holdCurrentSale = useCallback((): boolean => {
+    if (!parkCurrentSale()) return false;
     clearSaleState();
     setSaleMode("products");
     toast.success(t("held.held_toast"));
     return true;
-  }, [cart.length, buildHeldSale, takeSaleSnapshot, clearSaleState, t]);
+  }, [parkCurrentSale, clearSaleState, t]);
 
   const resumeHeldSale = useCallback(
     (id: string): boolean => {
@@ -743,14 +677,8 @@ export function usePOSLogic(): POSContextValue {
       if (!target) return false;
 
       // Never silently drop the sale in progress: park it first.
-      const current =
-        cart.length > 0
-          ? buildHeldSale(takeSaleSnapshot())
-          : null;
-      setHeldSales((prev) => [
-        ...(current ? [current] : []),
-        ...prev.filter((sale) => sale.id !== id),
-      ]);
+      parkCurrentSale();
+      setHeldSales((prev) => prev.filter((sale) => sale.id !== id));
 
       const s = target.snapshot;
       setCart(s.cart);
@@ -772,7 +700,7 @@ export function usePOSLogic(): POSContextValue {
       toast.success(t("held.resumed_toast"));
       return true;
     },
-    [heldSales, cart.length, buildHeldSale, takeSaleSnapshot, t],
+    [heldSales, parkCurrentSale, t],
   );
 
   const discardHeldSale = useCallback(
@@ -781,6 +709,117 @@ export function usePOSLogic(): POSContextValue {
       toast.success(t("held.discarded_toast"));
     },
     [t],
+  );
+
+  /**
+   * Start a sale mode.
+   *
+   * A cart already in progress is parked first -- the same never-drop-a-sale
+   * policy as startQuickSale/resumeHeldSale. It used to be wiped silently
+   * when the cashier switched to the products tab or opened a session.
+   */
+  const startSaleMode = useCallback(
+    (mode: "products", options?: { silent?: boolean }) => {
+      const parked = parkCurrentSale();
+      clearSaleState();
+      setSaleMode(mode);
+      if (parked) toast.success(t("held.auto_held_toast"));
+      if (!options?.silent) toast.success(t("products_sale.started"));
+    },
+    [parkCurrentSale, clearSaleState, t],
+  );
+
+  /**
+   * Load a reception session into the till.
+   *
+   * The appointment owns the buyer: the name and phone are prefilled from it
+   * and shown read-only. The loyalty record is fetched separately because the
+   * appointment payload only carries the id and the snapshot name.
+   *
+   * A different sale in progress is parked first (never silently dropped);
+   * re-clicking the session already on the till is a no-op so its in-cart
+   * edits survive.
+   */
+  const loadSession = useCallback(
+    (appointment: ReadyAppointmentRecord, options?: { notify?: boolean }) => {
+      if (!appointment) return;
+      const appointmentId =
+        appointment.appointment_id ||
+        appointment.appointmentId ||
+        appointment.id;
+      if (
+        activeAppointmentId != null &&
+        String(activeAppointmentId) === String(appointmentId)
+      ) {
+        return;
+      }
+      const appointmentBarberId =
+        appointment.employee_id ||
+        appointment.employeeId ||
+        appointment.barber_id ||
+        appointment.barberId ||
+        "";
+      const customerId =
+        appointment.customer_id ?? appointment.customerId ?? null;
+      const snapshotName = String(
+        appointment.customer_name ?? appointment.customerName ?? "",
+      ).trim();
+      const unknownName = t("sessions.unknown_customer");
+      const phone = String(
+        appointment.customer_phone ?? appointment.customerPhone ?? "",
+      ).trim();
+
+      const parked = parkCurrentSale();
+      sessionCustomerRequest.current += 1;
+      const requestId = sessionCustomerRequest.current;
+
+      setCart(appointmentToCartItems(appointment, barbers, appointmentBarberId));
+      setActiveAppointmentId(appointmentId ?? null);
+      setSelectedBarberId(appointmentBarberId ? String(appointmentBarberId) : "");
+      setSelectedCustomerId(customerId ? String(customerId) : "walk_in");
+      setSelectedCustomer(null);
+      setCustomerMatch(null);
+      setCustomerName(
+        snapshotName && snapshotName !== unknownName ? snapshotName : "",
+      );
+      setCustomerPhone(phone);
+      setCustomerLookupError(null);
+      setDiscount(0);
+      paymentMethodTouchedRef.current = false;
+      setPaymentMethod(getOwnerDefaultPaymentMethod());
+      setIsSplitPayment(false);
+      setSplitLines([]);
+      setItemSearchQuery("");
+      setActiveCategory("all");
+      setSaleMode("session");
+
+      if (customerId) {
+        void hydrateSessionCustomer(customerId, requestId);
+      }
+      if (parked) toast.success(t("held.auto_held_toast"));
+      if (options?.notify !== false) {
+        toast.success(t("sessions.loaded"));
+      }
+    },
+    [activeAppointmentId, barbers, hydrateSessionCustomer, parkCurrentSale, t],
+  );
+
+  /**
+   * Wipe every sale-scoped field. Mode returns to the session queue.
+   *
+   * `park: true` keeps a cart in progress as a held sale first (used when a
+   * tab switch abandons the sale); the default is a hard reset after a
+   * committed (or queued) sale.
+   */
+  const resetPOS = useCallback(
+    (options?: { silent?: boolean; park?: boolean }) => {
+      const parked = options?.park ? parkCurrentSale() : null;
+      clearSaleState();
+      setSaleMode("idle");
+      if (parked) toast.success(t("held.auto_held_toast"));
+      if (!options?.silent) toast.success(t("logic.pos_reset"));
+    },
+    [parkCurrentSale, clearSaleState, t],
   );
 
   /**
@@ -874,6 +913,8 @@ export function usePOSLogic(): POSContextValue {
     setApproverUsername,
     approvalToken,
     setApprovalToken,
+    approvalBinding,
+    setApprovalBinding,
     loyaltyDiscount,
     pointsToRedeem,
     setPointsToRedeem,

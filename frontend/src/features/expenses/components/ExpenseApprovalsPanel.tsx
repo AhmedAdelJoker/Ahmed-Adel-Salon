@@ -12,6 +12,9 @@ import { parseDayKey, parseServerStamp, salonDayKey, toDayKey } from "@/lib/form
 interface ExpenseApprovalsPanelProps {
   requests: ExpenseEditRequest[];
   lockedMonths: LockedExpenseMonth[];
+  /** A failed load, shown instead of a misleading "nothing here". */
+  requestsError?: string | null;
+  lockedMonthsError?: string | null;
   reviewBusy: number | string | null;
   canReview: boolean;
   currentRole?: string;
@@ -62,6 +65,8 @@ function reopenDaysLeft(month: LockedExpenseMonth): number | null {
 export function ExpenseApprovalsPanel({
   requests,
   lockedMonths,
+  requestsError,
+  lockedMonthsError,
   reviewBusy,
   canReview,
   currentRole = "",
@@ -150,10 +155,16 @@ export function ExpenseApprovalsPanel({
         </div>
 
         {requests.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 px-6 py-10 text-center">
-            <CheckCircle2 size={26} className="text-success/60" />
-            <p className="text-xs font-black text-content-tertiary">{t("expenses.noEditRequests")}</p>
-          </div>
+          requestsError ? (
+            <p role="alert" className="mx-4 my-4 rounded-xl border border-danger-line bg-danger-bg px-3 py-2 text-[11px] font-bold text-danger-content">
+              {requestsError}
+            </p>
+          ) : (
+            <div className="flex flex-col items-center gap-2 px-6 py-10 text-center">
+              <CheckCircle2 size={26} className="text-success/60" />
+              <p className="text-xs font-black text-content-tertiary">{t("expenses.noEditRequests")}</p>
+            </div>
+          )
         ) : (
           <div className="grid grid-cols-1 gap-3 p-4 lg:grid-cols-2">
             {requests.map((req) => {
@@ -288,7 +299,13 @@ export function ExpenseApprovalsPanel({
           <div className="mt-4">
             <p className="mb-2 text-[12px] font-black text-content-tertiary">{t("expenses.lockedMonths")}</p>
             {lockedMonths.length === 0 ? (
-              <p className="text-xs font-bold text-content-tertiary">{t("expenses.noLockedMonths")}</p>
+              lockedMonthsError ? (
+                <p role="alert" className="rounded-xl border border-danger-line bg-danger-bg px-3 py-2 text-[11px] font-bold text-danger-content">
+                  {lockedMonthsError}
+                </p>
+              ) : (
+                <p className="text-xs font-bold text-content-tertiary">{t("expenses.noLockedMonths")}</p>
+              )
             ) : (
               <div className="flex flex-wrap gap-2">
                 {lockedMonths.map((m) => (

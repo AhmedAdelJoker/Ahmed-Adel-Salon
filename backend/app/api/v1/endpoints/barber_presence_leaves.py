@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session, joinedload
 
 from app.db.session import get_db
-from app.api.deps import require_any_staff, require_owner_or_manager
+from app.api.deps import require_any_staff, require_owner_manager_or_accountant
 from app.api.v1.endpoints.barber_presence_common import (
     LEAVE_MANAGE_ROLES,
     _employee_id_for_user,
@@ -63,7 +63,7 @@ def create_leave(
     if not payload.employee_id or not payload.start_date or not payload.end_date:
         raise HTTPException(
             status_code=400,
-            detail="employee_id and start_date and end_date are required",
+            detail="يجب إدخال الموظف وتاريخي البداية والنهاية",
         )
     _require_employee_scope(current_user, int(payload.employee_id))
     # NOTE: Date columns need real date objects — raw strings 500 on sqlite.
@@ -73,7 +73,7 @@ def create_leave(
     except (ValueError, TypeError):
         raise HTTPException(
             status_code=400,
-            detail="start_date and end_date must be YYYY-MM-DD dates",
+            detail="التاريخان يجب أن يكونا بصيغة YYYY-MM-DD",
         )
     # The guards the rest of the system assumes: a leave cannot end before it
     # starts, the type is one of the known kinds, the employee exists, and
@@ -131,7 +131,7 @@ def update_leave_status(
     leave_id: int,
     payload: LeaveStatusUpdateRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     leave = db.query(LeaveRequest).filter(LeaveRequest.id == leave_id).first()
     if not leave:

@@ -232,7 +232,7 @@ class _SettingsControlFields(BaseModel):
 
 
 class ShopSettingsUpdate(_SettingsControlFields):
-    """PATCH /business-settings/shop — identity, address, tax, receipt, print."""
+    """PATCH /business-settings/shop — identity, address, tax, receipt, print, HR privacy toggle."""
 
     salon_name: Optional[str] = Field(default=None, min_length=1, max_length=255)
     legal_name: Optional[str] = Field(default=None, max_length=255)
@@ -253,6 +253,10 @@ class ShopSettingsUpdate(_SettingsControlFields):
     currency: Optional[str] = Field(default=None, max_length=10)
     tax_rate: Optional[Decimal] = Field(default=None, ge=0, le=100)
     print_settings: Optional[dict[str, Any]] = None
+    # F-10 privacy toggle: when true the frontend masks salary columns in the
+    # HR tables for non-owner/admin viewers. The backend only stores the flag
+    # (owner/admin write gate); camelCase alias: hideSalariesInHr.
+    hide_salaries_in_hr: Optional[bool] = None
 
     @field_validator("print_settings")
     @classmethod
@@ -276,6 +280,7 @@ class WorkingHoursSettingsUpdate(_SettingsControlFields):
     """PATCH /business-settings/working-hours — schedule only (managers too)."""
 
     working_hours: Optional[dict[str, Any]] = None
+    chairs_count: Optional[int] = Field(None, ge=1, le=500)
 
     @field_validator("working_hours")
     @classmethod
@@ -395,6 +400,7 @@ class BusinessSettingsRead(BaseModel):
     currency: str = "EGP"
     public_slug: Optional[str] = None
     working_hours: Optional[dict[str, Any]] = None
+    chairs_count: Optional[int] = None
 
     # Landing page copy
     landing_hero_title: Optional[str] = None
@@ -471,6 +477,10 @@ class BusinessSettingsRead(BaseModel):
     # Owner default tender (financial_rules.defaultPaymentMethod mirror),
     # camelCase alias: defaultPaymentMethod. The till pre-selects it.
     default_payment_method: str = "cash"
+
+    # F-10 privacy toggle: when true the frontend masks salary columns in the
+    # HR tables for non-owner/admin viewers. camelCase alias: hideSalariesInHr.
+    hide_salaries_in_hr: bool = False
 
     # Snapshot
     public_site_snapshot: Optional[dict[str, Any]] = None

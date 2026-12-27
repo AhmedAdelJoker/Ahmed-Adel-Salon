@@ -3,6 +3,7 @@
  * Extracted from the monolithic hook so range maths is testable in isolation.
  */
 import type { PresetId } from "@/features/financial-reports/constants";
+import { buildPresetRange, rangeBuilders } from "@/lib/reporting/presets";
 
 export function toISODate(d: Date): string {
   const y = d.getFullYear();
@@ -11,29 +12,20 @@ export function toISODate(d: Date): string {
   return `${y}-${m}-${day}`;
 }
 
+// The window maths are shared through @/lib/reporting; this table keeps the
+// financial vocabulary. "today" stays the BROWSER's day here (unchanged
+// behaviour) - moving it to the salon calendar is a separate, tested stage.
+const FIN_RANGES = {
+  today: rangeBuilders.todayDay,
+  week: rangeBuilders.lastDays(7),
+  month: rangeBuilders.monthToDate,
+  lastMonth: rangeBuilders.lastMonth,
+  ytd: rangeBuilders.yearToDate,
+  quarter: rangeBuilders.lastDays(90),
+} as const;
+
 export function presetRange(id: PresetId): { from: string; to: string } {
-  const now = new Date();
-  const to = toISODate(now);
-  if (id === "today") return { from: to, to };
-  if (id === "week") {
-    const s = new Date(now);
-    s.setDate(s.getDate() - 6);
-    return { from: toISODate(s), to };
-  }
-  if (id === "quarter") {
-    const s = new Date(now);
-    s.setDate(s.getDate() - 89);
-    return { from: toISODate(s), to };
-  }
-  if (id === "lastMonth") {
-    const first = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-    const last = new Date(now.getFullYear(), now.getMonth(), 0);
-    return { from: toISODate(first), to: toISODate(last) };
-  }
-  if (id === "ytd") {
-    return { from: toISODate(new Date(now.getFullYear(), 0, 1)), to };
-  }
-  return { from: toISODate(new Date(now.getFullYear(), now.getMonth(), 1)), to };
+  return buildPresetRange(id, FIN_RANGES, toISODate(new Date()), rangeBuilders.monthToDate);
 }
 
 /** Month label for the forecast buckets: localized long month + year. */

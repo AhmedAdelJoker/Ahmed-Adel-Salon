@@ -13,16 +13,20 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.db.session import get_db
 from app.api.deps import (
+    ensure_page_access,
     require_archive_manager,
     require_cashier_manager_owner_read,
     require_cashier_manager_owner_write,
     require_owner_or_admin,
 )
+from app.core.config import settings
+from app.core.rate_limit import rate_limit
 from app.models.user import User
 from app.models.invoice import Invoice
 from app.models.invoice_counter import InvoiceCounter
 from app.models.invoice_item import InvoiceItem
 from app.models.month_closure import MonthClosure
+from app.models.cash_transaction import CashTransaction
 from app.models.customer import Customer
 from app.models.employee import Employee
 from app.models.service import Service
@@ -62,6 +66,7 @@ from app.services.websocket import manager
 from app.crud.core_business import create_cash_transaction
 from app.core.clock import parse_day_window, salon_day_bounds_utc, salon_month_start_utc, salon_now, utc_now_naive, utc_to_salon_naive
 from app.core.locking import supports_row_lock
+from app.core.money import money_str
 from app.services.manager_approval_service import (
     PURPOSE_DRAFT_FINALIZE,
     PURPOSE_INVOICE_CREATE,
@@ -87,6 +92,49 @@ logger = logging.getLogger("app.invoices")
 
 
 router = APIRouter(prefix="/invoices", tags=["Invoices"])
+
+# Rate limiters for invoice endpoints
+rate_limit_invoices_today = rate_limit(
+    "invoices_today",
+    max_requests=60,
+    window_seconds=settings.RATE_LIMIT_WINDOW_SECONDS,
+)
+
+rate_limit_adjustment_request = rate_limit(
+    "invoices_adjustment_request",
+    max_requests=30,
+    window_seconds=settings.RATE_LIMIT_WINDOW_SECONDS,
+)
+
+# The money routes are the expensive ones (catalogue pricing, stock, loyalty,
+# payment rows) and the ones worth flooding from a compromised till account.
+# A till makes a handful of sale+quote calls per minute, so these quotas are an
+# order of magnitude above real use while still bounding a scripted flood.
+rate_limit_pos_checkout = rate_limit(
+    "pos_checkout",
+    max_requests=60,
+    window_seconds=settings.RATE_LIMIT_WINDOW_SECONDS,
+)
+rate_limit_pos_quote = rate_limit(
+    "pos_quote",
+    max_requests=120,
+    window_seconds=settings.RATE_LIMIT_WINDOW_SECONDS,
+)
+
+# Documents are the expensive, abusable routes on this page: rendering a PDF
+# burns CPU and disk, and a WhatsApp send costs real provider money. A till
+# prints a handful per shift, so these quotas sit far above real use while
+# still bounding a scripted flood from one authenticated account.
+rate_limit_invoice_pdf = rate_limit(
+    "invoice_pdf",
+    max_requests=30,
+    window_seconds=settings.RATE_LIMIT_WINDOW_SECONDS,
+)
+rate_limit_invoice_whatsapp = rate_limit(
+    "invoice_whatsapp",
+    max_requests=10,
+    window_seconds=settings.RATE_LIMIT_WINDOW_SECONDS,
+)
 
 
 def _generate_invoice_no(db: Session) -> str:
@@ -190,7 +238,17 @@ def _stamp_open_shift(db: Session, invoice: Invoice, current_user: User) -> None
         invoice.shift_id = shift.id
 
 
-def _ensure_invoice_pdf_path(db: Session, invoice: Invoice) -> Path | None:
+def _ensure_invoice_pdf_path(
+    db: Session, invoice: Invoice, *, persist: bool = False
+) -> Path | None:
+    """Existing or freshly rendered PDF for an invoice.
+
+    ``persist`` is deliberately off by default: the document GET must not
+    write to the database (a GET with side effects made downloads race on
+    ``invoice.pdf_path`` and mutated state on mere reads). Routes that are
+    allowed to store the rendered file (a POST such as WhatsApp send) opt in
+    explicitly, and only they commit.
+    """
     if invoice.pdf_path:
         existing_path = Path(str(invoice.pdf_path))
         if existing_path.exists():
@@ -216,6 +274,7 @@ def _ensure_invoice_pdf_path(db: Session, invoice: Invoice) -> Path | None:
             shop_phone=settings_row.shop_phone if settings_row else None,
         )
     except Exception:
+        logger.exception("PDF generation failed for invoice %s", invoice.invoice_no)
         return None
 
     if not pdf_path_str:
@@ -225,13 +284,18 @@ def _ensure_invoice_pdf_path(db: Session, invoice: Invoice) -> Path | None:
     if not pdf_path.exists():
         return None
 
-    invoice.pdf_path = str(pdf_path)
-    db.add(invoice)
-    db.commit()
+    if persist:
+        invoice.pdf_path = str(pdf_path)
+        db.add(invoice)
+        db.commit()
     return pdf_path
 
 
-@router.post("/manual", response_model=InvoiceRead)
+@router.post(
+    "/manual",
+    response_model=InvoiceRead,
+    dependencies=[Depends(rate_limit_pos_checkout)],
+)
 def create_manual_invoice(
     payload: InvoiceManualCreate,
     request: Request = None,
@@ -244,6 +308,38 @@ def create_manual_invoice(
     # header exists to prevent.
     idempotency_key: str = Header(..., alias="Idempotency-Key"),
 ):
+    # Idempotency comes FIRST. A retry of a sale that already landed (offline
+    # queue replay, timeout, double submit) must return the original invoice
+    # even if the shift has since closed: running the shift gate before this
+    # read rejected the replay with 400 and left the queued sale stuck forever
+    # even though its money was already in the drawer.
+    idempotency_key = _validate_idempotency_key(idempotency_key)
+    if not idempotency_key:
+        raise HTTPException(
+            status_code=400,
+            detail="مفتاح Idempotency مطلوب لإنشاء الفاتورة — أعد إرسال الطلب بمفتاح فريد",
+        )
+    request_hash = _invoice_request_hash(payload) if idempotency_key else None
+    if idempotency_key:
+        existing_invoice = (
+            db.query(Invoice)
+            .filter(
+                Invoice.created_by_user_id == current_user.id,
+                Invoice.idempotency_key == idempotency_key,
+            )
+            .first()
+        )
+        if existing_invoice is not None:
+            if existing_invoice.request_hash != request_hash:
+                raise HTTPException(status_code=409, detail="مفتاح Idempotency مستخدم بطلب مختلف")
+            existing_customer = db.query(Customer).filter(
+                Customer.customer_id == existing_invoice.customer_id
+            ).first()
+            existing_barber = db.query(Employee).filter(
+                Employee.id == existing_invoice.barber_id
+            ).first()
+            return _serialize_invoice(existing_invoice, existing_customer, existing_barber)
+
     # End-of-day guard: when official hours are over, close the operator's
     # stale shift before accepting a sale. The scheduler only ticks every 15
     # minutes, so without this a sale landing right after closing time is
@@ -278,33 +374,14 @@ def create_manual_invoice(
     except HTTPException:
         raise
     except Exception:
-        pass
-    idempotency_key = _validate_idempotency_key(idempotency_key)
-    if not idempotency_key:
+        # A broken settings read must not silently disable the shift gate:
+        # that is exactly how a sale lands on no shift and the drawer stops
+        # reconciling. Fail loudly and let the cashier retry.
+        logger.exception("Shift gate could not be evaluated; refusing the sale")
         raise HTTPException(
-            status_code=400,
-            detail="مفتاح Idempotency مطلوب لإنشاء الفاتورة — أعد إرسال الطلب بمفتاح فريد",
+            status_code=503,
+            detail="تعذر التحقق من حالة الوردية — أعد المحاولة أو راجع المدير",
         )
-    request_hash = _invoice_request_hash(payload) if idempotency_key else None
-    if idempotency_key:
-        existing_invoice = (
-            db.query(Invoice)
-            .filter(
-                Invoice.created_by_user_id == current_user.id,
-                Invoice.idempotency_key == idempotency_key,
-            )
-            .first()
-        )
-        if existing_invoice is not None:
-            if existing_invoice.request_hash != request_hash:
-                raise HTTPException(status_code=409, detail="مفتاح Idempotency مستخدم بطلب مختلف")
-            existing_customer = db.query(Customer).filter(
-                Customer.customer_id == existing_invoice.customer_id
-            ).first()
-            existing_barber = db.query(Employee).filter(
-                Employee.id == existing_invoice.barber_id
-            ).first()
-            return _serialize_invoice(existing_invoice, existing_customer, existing_barber)
 
     # Month lock, evaluated on the salon month: a closed month must not
     # accept a new sale (after the idempotency replay above, so retrying
@@ -376,6 +453,7 @@ def create_manual_invoice(
             payload.approval_token,
             purpose=PURPOSE_INVOICE_CREATE,
             requester_id=int(current_user.id),
+            binding=idempotency_key,
         )
         approver_user_id = approver.id
 
@@ -537,23 +615,8 @@ def create_manual_invoice(
                 reason=f"invoice {getattr(invoice, 'id', '')}".strip() or None,
             )
 
-    # 9. Generate PDF
-    customer = db.query(Customer).filter(Customer.customer_id == invoice.customer_id).first()
-    barber = db.query(Employee).filter(Employee.id == invoice.barber_id).first()
-    settings_row = db.query(BusinessSettings).first()
-    
-    try:
-        pdf_path = generate_invoice_pdf(
-            invoice=invoice,
-            items=invoice_items_to_add,
-            customer=customer,
-            barber=barber,
-            shop_name=settings_row.salon_name if settings_row else "SalonPro",
-            shop_phone=settings_row.shop_phone if settings_row else None
-        )
-        invoice.pdf_path = pdf_path
-    except Exception as e:
-        logger.exception("Error generating PDF: %s", e)
+    # 9. PDF generation happens after the commit (below): the money record
+    # must not wait on file I/O, and a render failure must not undo a sale.
 
     try:
         db.commit()
@@ -584,7 +647,37 @@ def create_manual_invoice(
         ).first()
         return _serialize_invoice(replayed_invoice, replayed_customer, replayed_barber)
     db.refresh(invoice)
-    
+
+    # 9b. Render the PDF now that the sale is durable. The invoice row is the
+    # money record: holding its transaction open for a file render slowed
+    # every concurrent sale down and left an orphan file on rollback. The
+    # /pdf endpoint regenerates on demand (`_ensure_invoice_pdf_path`), so a
+    # failure here only delays the file, never loses it.
+    customer = db.query(Customer).filter(Customer.customer_id == invoice.customer_id).first()
+    barber = db.query(Employee).filter(Employee.id == invoice.barber_id).first()
+    settings_row = db.query(BusinessSettings).first()
+    try:
+        pdf_path = generate_invoice_pdf(
+            invoice=invoice,
+            items=db.query(InvoiceItem).filter(InvoiceItem.invoice_id == invoice.id).all(),
+            customer=customer,
+            barber=barber,
+            shop_name=settings_row.salon_name if settings_row else "SalonPro",
+            shop_phone=settings_row.shop_phone if settings_row else None,
+        )
+    except Exception:
+        pdf_path = None
+        logger.exception("Error generating PDF for invoice %s", invoice.invoice_no)
+    if pdf_path:
+        try:
+            invoice.pdf_path = pdf_path
+            db.commit()
+        except Exception:
+            db.rollback()
+            logger.exception(
+                "Could not store the PDF path for invoice %s", invoice.invoice_no
+            )
+
     # 10. Broadcast WebSocket event to update POS ready-for-payment list.
     #
     # This endpoint is `def`, so FastAPI runs it in a threadpool where no event
@@ -618,7 +711,11 @@ def create_manual_invoice(
     return _serialize_invoice(invoice, customer, barber)
 
 
-@router.post("/quote", response_model=InvoiceQuoteRead)
+@router.post(
+    "/quote",
+    response_model=InvoiceQuoteRead,
+    dependencies=[Depends(rate_limit_pos_quote)],
+)
 def quote_manual_invoice(
     payload: InvoiceManualCreate,
     db: Session = Depends(get_db),
@@ -674,10 +771,62 @@ def quote_manual_invoice(
     }
 
 
-def _serialize_invoice(invoice: Invoice, customer: Customer | None, barber: Employee | None):
+def _refunded_amounts(db: Session, invoice_ids: list[int]) -> dict[int, Decimal]:
+    """Live refund movements per invoice, batched.
+
+    An approved partial return pays money back without writing a negative
+    payment row (the original tender is history), so the returned amount lives
+    only in the cash ledger. Consumers derive the true balance as
+    ``total - paid + refunded``.
+    """
+    if not invoice_ids:
+        return {}
+    rows = (
+        db.query(
+            CashTransaction.reference_id,
+            func.coalesce(func.sum(CashTransaction.amount), 0),
+        )
+        .filter(
+            CashTransaction.reference_type == "invoice",
+            CashTransaction.reference_id.in_(invoice_ids),
+            CashTransaction.type == "invoice_return",
+            CashTransaction.is_voided.is_not(True),
+        )
+        .group_by(CashTransaction.reference_id)
+        .all()
+    )
+    return {int(invoice_id): Decimal(str(total or 0)) for invoice_id, total in rows}
+
+
+def _money(value: object) -> str:
+    """Money as an exact decimal string at the API boundary.
+
+    See ``app.core.money``: JSON numbers are doubles in the browser, so the
+    invoice API sends decimal strings and the client does its arithmetic in
+    integer minor units. Server-side values stay Decimal.
+    """
+    return money_str(value)
+
+
+def _serialize_invoice(
+    invoice: Invoice,
+    customer: Customer | None,
+    barber: Employee | None,
+    refunded_amount: Decimal = Decimal("0"),
+):
     barber_name = "N/A"
     if barber:
         barber_name = barber.display_name or barber.full_name
+
+    # Status: draft / open / voided / paid
+    if invoice.is_draft:
+        status = "draft"
+    elif invoice.is_voided:
+        status = "voided"
+    elif invoice.payments and any(p.amount > 0 for p in (invoice.payments or [])):
+        status = "paid"
+    else:
+        status = "open"
 
     return {
         "id": invoice.id,
@@ -692,23 +841,39 @@ def _serialize_invoice(invoice: Invoice, customer: Customer | None, barber: Empl
         "customer_name_snapshot": invoice.customer_name_snapshot,
         "barber_name": barber_name,
         "payment_method": _canonical_payment_method(invoice.payment_method),
-        "subtotal_amount": float(invoice.subtotal_amount or 0),
-        "discount_amount": float(invoice.discount_amount or 0),
-        "points_redeemed": float(getattr(invoice, "points_redeemed", 0) or 0),
-        "redemption_discount_amount": float(getattr(invoice, "redemption_discount_amount", 0) or 0),
-        "tax_rate": float(invoice.tax_rate or 0),
-        "tax_amount": float(invoice.tax_amount or 0),
-        "service_charge_amount": float(getattr(invoice, "service_charge_amount", 0) or 0),
-        "total_amount": float(invoice.total_amount or 0),
+        "subtotal_amount": _money(invoice.subtotal_amount),
+        "discount_amount": _money(invoice.discount_amount),
+        "points_redeemed": _money(getattr(invoice, "points_redeemed", 0)),
+        "redemption_discount_amount": _money(getattr(invoice, "redemption_discount_amount", 0)),
+        "tax_rate": _money(invoice.tax_rate),
+        "tax_amount": _money(invoice.tax_amount),
+        "service_charge_amount": _money(getattr(invoice, "service_charge_amount", 0)),
+        "total_amount": _money(invoice.total_amount),
+        # Returned money is not a payment row (the tender stays as history),
+        # so the payable balance is derived here instead of trusting
+        # total - sum(payments), which went negative after every return.
+        "refunded_amount": _money(refunded_amount),
+        "net_paid_amount": _money(
+            sum(
+                (Decimal(str(p.amount or 0)) for p in (invoice.payments or [])),
+                Decimal("0"),
+            )
+            - refunded_amount
+        ),
+        "balance_due": _money(
+            Decimal(str(invoice.total_amount or 0))
+            - sum(
+                (Decimal(str(p.amount or 0)) for p in (invoice.payments or [])),
+                Decimal("0"),
+            )
+            + refunded_amount
+        ),
         "shift_id": invoice.shift_id,
         "approver_user_id": getattr(invoice, "approver_user_id", None),
-        # Split breakdown (empty for single-method invoices). Each row is
-        # shift-stamped like the invoice, so the shift's cash count can
-        # reconcile against exactly these rows.
         "payments": [
             {
                 "payment_method": _canonical_payment_method(p.payment_method),
-                "amount": float(p.amount or 0),
+                "amount": _money(p.amount),
                 "shift_id": p.shift_id,
             }
             for p in (invoice.payments or [])
@@ -716,7 +881,7 @@ def _serialize_invoice(invoice: Invoice, customer: Customer | None, barber: Empl
         "pdf_path": invoice.pdf_path,
         "is_voided": bool(invoice.is_voided),
         "closed_at": invoice.closed_at,
-        "status": "closed" if invoice.is_voided else "open",
+        "status": status,
         "created_at": invoice.created_at,
         "items": [
             {
@@ -726,30 +891,47 @@ def _serialize_invoice(invoice: Invoice, customer: Customer | None, barber: Empl
                 "offer_id": item.offer_id,
                 "service_name": item.service_name,
                 "quantity": item.quantity,
-                "unit_price": float(item.unit_price or 0),
-                "total_price": float(item.total_price or 0),
+                "unit_price": _money(item.unit_price),
+                "total_price": _money(item.total_price),
                 "employee_id": item.employee_id,
-                "commission_amount": float(item.commission_amount or 0),
+                "commission_amount": _money(item.commission_amount),
             }
             for item in (invoice.items or [])
         ]
     }
 
 
-@router.get("/today")
+@router.get("/today", dependencies=[Depends(rate_limit_invoices_today)])
 def list_today_invoices(
     response: Response,
-    limit: int = Query(2000, ge=1, le=5000),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=200),
+    status: str | None = Query(None, description="Filter by status: draft, open, paid, voided"),
+    # Keyset pagination parameters
+    cursor: str | None = Query(default=None, description="Keyset pagination cursor (created_at|id)"),
+    use_keyset: bool = Query(default=False, description="Use keyset pagination instead of offset-based"),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_cashier_manager_owner_read)
 ):
+    ensure_page_access(current_user, "/cashier")
     from datetime import date, datetime, time
-    # Compared against `Invoice.created_at`, stored as UTC by SQLite's
-    # CURRENT_TIMESTAMP. See `salon_day_bounds_utc` for why a local midnight is
-    # the wrong window here.
     today_start, today_end = salon_day_bounds_utc()
 
-    # Eager-load customer + barber + payments (was N+1: 2 extra queries per invoice)
+    # Helper functions for cursor handling
+    def _parse_invoice_cursor(cursor: str | None):
+        if not cursor:
+            return None
+        try:
+            created_at_str, id_str = cursor.split("|")
+            created_at = datetime.fromisoformat(created_at_str)
+            id_val = int(id_str)
+            return (created_at, id_val)
+        except (ValueError, AttributeError):
+            return None
+
+    def _build_invoice_cursor(created_at: datetime, id_val: int) -> str:
+        return f"{created_at.isoformat()}|{id_val}"
+
     query = db.query(Invoice).options(
         joinedload(Invoice.items),
         joinedload(Invoice.customer),
@@ -760,12 +942,133 @@ def list_today_invoices(
         Invoice.created_at <= today_end
     )
 
-    response.headers["X-Total-Count"] = str(query.count())
-    rows = query.order_by(Invoice.id.desc()).limit(limit).all()
-    result = []
-    for invoice in rows:
-        result.append(_serialize_invoice(invoice, invoice.customer, invoice.barber))
-    return result
+    # Apply cursor-based filtering for keyset pagination
+    if use_keyset and cursor:
+        cursor_data = _parse_invoice_cursor(cursor)
+        if cursor_data:
+            cursor_created_at, cursor_id = cursor_data
+            query = query.filter(
+                or_(
+                    Invoice.created_at < cursor_created_at,
+                    (Invoice.created_at == cursor_created_at) & (Invoice.id < cursor_id)
+                )
+            )
+
+    # Order by created_at DESC, id DESC for consistent keyset pagination
+    query = query.order_by(Invoice.created_at.desc(), Invoice.id.desc())
+
+    def get_status(inv: Invoice) -> str:
+        if inv.is_draft:
+            return "draft"
+        elif inv.is_voided:
+            return "voided"
+        elif inv.payments and any(p.amount > 0 for p in (inv.payments or [])):
+            return "paid"
+        return "open"
+
+    if use_keyset:
+        # For keyset pagination, we fetch page_size + 1 to check if there's a next page
+        rows = query.options(
+            joinedload(Invoice.items),
+            joinedload(Invoice.customer),
+            joinedload(Invoice.barber),
+            selectinload(Invoice.payments),
+        ).limit(page_size + 1).all()
+        
+        has_next = len(rows) > page_size
+        if has_next:
+            rows = rows[:page_size]
+        
+        # Build next cursor from last item
+        next_cursor = None
+        if rows and has_next:
+            last_item = rows[-1]
+            next_cursor = f"{last_item.created_at.isoformat()}|{last_item.id}"
+        
+        # Apply status filter in Python (since it's derived)
+        def get_status(inv: Invoice) -> str:
+            if inv.is_draft:
+                return "draft"
+            elif inv.is_voided:
+                return "voided"
+            elif inv.payments and any(p.amount > 0 for p in (inv.payments or [])):
+                return "paid"
+            return "open"
+        
+        if status:
+            rows = [inv for inv in rows if get_status(inv) == status]
+            has_next = len(rows) > page_size
+            if has_next:
+                rows = rows[:page_size]
+                # Rebuild cursor if status filter changed the last item
+                if rows:
+                    last_item = rows[-1]
+                    next_cursor = f"{last_item.created_at.isoformat()}|{last_item.id}"
+        
+        total = -1  # Not available in keyset pagination without extra query
+        total_pages = -1
+        
+        refunds_by_invoice = _refunded_amounts(db, [invoice.id for invoice in rows])
+        result = []
+        for invoice in rows:
+            result.append(
+                _serialize_invoice(
+                    invoice,
+                    invoice.customer,
+                    invoice.barber,
+                    refunded_amount=refunds_by_invoice.get(invoice.id, Decimal("0")),
+                )
+            )
+        
+        response.headers["X-Total-Count"] = str(-1)
+        response.headers["X-Page"] = "1"  # Not used in keyset
+        response.headers["X-Page-Size"] = str(page_size)
+        response.headers["X-Total-Pages"] = str(-1)
+        if next_cursor:
+            response.headers["X-Next-Cursor"] = next_cursor
+        response.headers["X-Has-Next"] = str(has_next).lower()
+        
+        return result
+    else:
+        # Traditional offset-based pagination
+        query = query.options(
+            joinedload(Invoice.items),
+            joinedload(Invoice.customer),
+            joinedload(Invoice.barber),
+            selectinload(Invoice.payments),
+        )
+        
+        # Status filter (applied in Python after serialization since status is derived)
+        all_rows = query.order_by(Invoice.id.desc()).all()
+        
+        if status:
+            all_rows = [inv for inv in all_rows if get_status(inv) == status]
+
+        total = len(all_rows)
+        total_pages = max((total + page_size - 1) // page_size, 1)
+        page = max(min(page, total_pages), 1)
+        
+        start = (page - 1) * page_size
+        end = start + page_size
+        rows = all_rows[start:end]
+
+        response.headers["X-Total-Count"] = str(total)
+        response.headers["X-Page"] = str(page)
+        response.headers["X-Page-Size"] = str(page_size)
+        response.headers["X-Total-Pages"] = str(total_pages)
+
+        refunds_by_invoice = _refunded_amounts(db, [invoice.id for invoice in rows])
+        result = []
+        for invoice in rows:
+            result.append(
+                _serialize_invoice(
+                    invoice,
+                    invoice.customer,
+                    invoice.barber,
+                    refunded_amount=refunds_by_invoice.get(invoice.id, Decimal("0")),
+                )
+            )
+        return result
 
 def _month_closure(db: Session, year: int, month: int) -> MonthClosure | None:
     return (
@@ -803,6 +1106,10 @@ def get_monthly_archive(
     """
     finalized = Invoice.is_draft.is_(False)
     voided_finalized = finalized & Invoice.is_voided.is_(True)
+    # Net-sales set: finalized and NOT voided. A voided invoice is cancelled, so
+    # its amount must not inflate the month's "sales" total (IA-04). Voided rows
+    # stay visible through `voided_count`; only the money figure excludes them.
+    net_finalized = finalized & Invoice.is_voided.is_(False)
 
     # Salon-local month bucketing: `created_at` is stored in UTC, so the
     # old extract(year/month) UTC grouping counted invoices from the first
@@ -830,7 +1137,7 @@ def get_monthly_archive(
                         case((Invoice.is_draft.is_(True), 1), else_=0)
                     ).label("draft_count"),
                     func.coalesce(
-                        func.sum(case((finalized, Invoice.total_amount), else_=0)), 0
+                        func.sum(case((net_finalized, Invoice.total_amount), else_=0)), 0
                     ).label("total_amount"),
                     func.sum(case((voided_finalized, 1), else_=0)).label("voided_count"),
                 )
@@ -885,7 +1192,7 @@ def get_monthly_archive(
             status = "partial"
         else:
             status = "open"
-        total_amount = float(row.total_amount or 0)
+        total_amount = Decimal(str(row.total_amount or 0)).quantize(Decimal("0.01"))
         created = datetime(year, month, 1)
 
         months[key] = {
@@ -897,11 +1204,11 @@ def get_monthly_archive(
             "invoice_count": invoice_count,
             "draft_count": draft_count,
             "voided_count": voided_count,
-            "total_amount": total_amount,
+            "total_amount": str(total_amount),
             "paid_count": invoice_count,
             "cancelled_count": voided_count,
-            "paid_amount": total_amount,
-            "refunded_amount": 0.0,
+            "paid_amount": str(total_amount),
+            "refunded_amount": "0.00",
             "is_locked": closure is not None,
             "locked_at": closure_data["closed_at"] if closure_data else None,
             "reopen_deadline": closure_data["reopen_deadline"] if closure_data else None,
@@ -923,12 +1230,11 @@ def get_monthly_archive(
 
     for month_data in result:
         previous = months.get(previous_key(month_data["key"]))
-        if previous and previous["total_amount"] > 0:
-            change = (
-                (month_data["total_amount"] - previous["total_amount"])
-                / previous["total_amount"]
-            ) * 100
-            month_data["change_percent"] = round(change, 1)
+        previous_total = Decimal(str(previous["total_amount"])) if previous else Decimal("0")
+        current_total = Decimal(str(month_data["total_amount"]))
+        if previous_total > 0:
+            change = (current_total - previous_total) / previous_total * 100
+            month_data["change_percent"] = round(float(change), 1)
 
     return result
 
@@ -991,8 +1297,15 @@ def close_month(
             detail="لا توجد فواتير نهائية في هذا الشهر.",
         )
 
+    # Net sales for the closure snapshot: voided invoices are cancelled, so they
+    # do not count toward the closed month's total (IA-04). `invoice_count` stays
+    # the full finalized count; the archive surfaces voided separately.
     total_amount = sum(
-        (Decimal(str(invoice.total_amount or 0)) for invoice in invoices),
+        (
+            Decimal(str(invoice.total_amount or 0))
+            for invoice in invoices
+            if not invoice.is_voided
+        ),
         Decimal("0.00"),
     )
     closure = MonthClosure(
@@ -1020,7 +1333,7 @@ def close_month(
         "is_locked": True,
         "invoice_count": len(invoices),
         "draft_count": 0,
-        "total_amount": float(total_amount),
+        "total_amount": _money(total_amount),
     }
 
 
@@ -1167,15 +1480,37 @@ def list_invoices(
         # and the client narrows them down afterwards.
         query = query.filter(Invoice.barber_id == barber_id)
 
-    start_window = parse_day_window(from_date)
-    if start_window:
+    start_window = None
+    if from_date is not None and str(from_date).strip():
+        start_window = parse_day_window(from_date)
+        if start_window is None:
+            raise HTTPException(
+                status_code=422,
+                detail="صيغة تاريخ البداية غير صالحة — استخدم YYYY-MM-DD",
+            )
         query = query.filter(Invoice.created_at >= start_window[0])
-    end_window = parse_day_window(to_date)
-    if end_window:
+    end_window = None
+    if to_date is not None and str(to_date).strip():
+        end_window = parse_day_window(to_date)
+        if end_window is None:
+            raise HTTPException(
+                status_code=422,
+                detail="صيغة تاريخ النهاية غير صالحة — استخدم YYYY-MM-DD",
+            )
         query = query.filter(Invoice.created_at <= end_window[1])
+    if start_window and end_window and start_window[0] > end_window[1]:
+        raise HTTPException(
+            status_code=422,
+            detail="تاريخ البداية يجب أن يكون قبل تاريخ النهاية",
+        )
 
     if payment_method and payment_method != "all":
-        query = query.filter(Invoice.payment_method.ilike(payment_method))
+        # Same escaping as the text search: a method containing % or _ must
+        # match literally instead of acting as a LIKE wildcard.
+        raw_method = (
+            payment_method.replace("\\", "\\\\").replace("%", r"\%").replace("_", r"\_")
+        )
+        query = query.filter(Invoice.payment_method.ilike(raw_method, escape="\\"))
 
     status_key = (status or "").strip().lower()
     if status_key in {"closed", "cancelled", "canceled", "voided", "void"}:
@@ -1212,7 +1547,7 @@ def list_invoices(
         ),
     ).one()
     summary_count = int(summary_count or 0)
-    summary_total = float(summary_total or 0)
+    summary_total = Decimal(str(summary_total or 0)).quantize(Decimal("0.01"))
 
     sort_columns = {
         "created_at": Invoice.created_at,
@@ -1243,10 +1578,18 @@ def list_invoices(
         {b.id: b for b in db.query(Employee).filter(Employee.id.in_(barber_ids)).all()} if barber_ids else {}
     )
     result = []
+    refunds_by_invoice = _refunded_amounts(db, [invoice.id for invoice in rows])
     for invoice in rows:
         customer = customers.get(invoice.customer_id)
         barber = barbers.get(invoice.barber_id)
-        result.append(_serialize_invoice(invoice, customer, barber))
+        result.append(
+            _serialize_invoice(
+                invoice,
+                customer,
+                barber,
+                refunded_amount=refunds_by_invoice.get(invoice.id, Decimal("0")),
+            )
+        )
     return {
         "items": result,
         "total": total,
@@ -1254,8 +1597,12 @@ def list_invoices(
         "limit": limit,
         "summary": {
             "count": summary_count,
-            "total": summary_total,
-            "average": round(summary_total / summary_count, 2) if summary_count else 0,
+            "total": str(summary_total),
+            "average": (
+                str((summary_total / summary_count).quantize(Decimal("0.01")))
+                if summary_count
+                else "0.00"
+            ),
             "closed": int(summary_closed or 0),
         },
     }
@@ -1298,14 +1645,19 @@ def get_invoice(invoice_id: int, db: Session = Depends(get_db), current_user: Us
         raise HTTPException(status_code=404, detail="الفاتورة غير موجودة")
     customer = db.query(Customer).filter(Customer.customer_id == invoice.customer_id).first()
     barber = db.query(Employee).filter(Employee.id == invoice.barber_id).first()
-    return _serialize_invoice(invoice, customer, barber)
+    refunded = _refunded_amounts(db, [invoice.id]).get(invoice.id, Decimal("0"))
+    return _serialize_invoice(invoice, customer, barber, refunded_amount=refunded)
 
-@router.get("/{invoice_id}/pdf")
+@router.get(
+    "/{invoice_id}/pdf",
+    dependencies=[Depends(rate_limit_invoice_pdf)],
+)
 def get_invoice_pdf(invoice_id: int, inline: bool = False, db: Session = Depends(get_db), current_user: User = Depends(require_cashier_manager_owner_read)):
     invoice = db.query(Invoice).filter(Invoice.id == invoice_id).first()
     if not invoice:
         raise HTTPException(status_code=404, detail="الفاتورة غير موجودة")
-    pdf_path = _ensure_invoice_pdf_path(db, invoice)
+    # Read-only by contract: render if needed, but never store the path here.
+    pdf_path = _ensure_invoice_pdf_path(db, invoice, persist=False)
     if pdf_path is None:
         raise HTTPException(status_code=404, detail="لا يوجد PDF لهذه الفاتورة")
     file_path = pdf_path
@@ -1314,12 +1666,18 @@ def get_invoice_pdf(invoice_id: int, inline: bool = False, db: Session = Depends
         return FileResponse(path=str(file_path), media_type="application/pdf", filename=filename, headers={"Content-Disposition": f'inline; filename="{filename}"'})
     return FileResponse(path=str(file_path), media_type="application/pdf", filename=filename)
 
-@router.post("/{invoice_id}/send-whatsapp-pdf")
+@router.post(
+    "/{invoice_id}/send-whatsapp-pdf",
+    dependencies=[Depends(rate_limit_invoice_whatsapp)],
+)
 def send_invoice_pdf_to_whatsapp(invoice_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_cashier_manager_owner_write)):
     invoice = db.query(Invoice).filter(Invoice.id == invoice_id).first()
     if not invoice:
         raise HTTPException(status_code=404, detail="الفاتورة غير موجودة")
-    if not invoice.pdf_path:
+    # A POST may store the rendered document; do it here so the WhatsApp
+    # upload always sends the current PDF even after an adjustment cleared it.
+    pdf_path = _ensure_invoice_pdf_path(db, invoice, persist=True)
+    if pdf_path is None:
         raise HTTPException(status_code=404, detail="لا يوجد PDF لهذه الفاتورة")
     customer = db.query(Customer).filter(Customer.customer_id == invoice.customer_id).first()
     if not customer or not customer.phone:
@@ -1329,9 +1687,9 @@ def send_invoice_pdf_to_whatsapp(invoice_id: int, db: Session = Depends(get_db),
         or f"{customer.first_name or ''} {customer.last_name or ''}".strip()
         or "عميلنا"
     )
-    filename = Path(invoice.pdf_path).name
+    filename = pdf_path.name
     caption = f"مرحبًا {customer_name}، مرفق فاتورتك رقم {invoice.invoice_no}"
-    upload_and_send_pdf(db, to_phone=customer.phone, pdf_path=invoice.pdf_path, filename=filename, caption=caption, appointment_id=invoice.appointment_id, invoice_id=invoice.id, created_by_user_id=getattr(current_user, "id", None))
+    upload_and_send_pdf(db, to_phone=customer.phone, pdf_path=str(pdf_path), filename=filename, caption=caption, appointment_id=invoice.appointment_id, invoice_id=invoice.id, created_by_user_id=getattr(current_user, "id", None))
     log_activity(db, user_id=getattr(current_user, "id", None), action="invoice_pdf_sent_whatsapp_meta", entity_type="invoice", entity_id=invoice.id, description=f"تم إرسال PDF الفاتورة رقم {invoice.invoice_no} عبر Meta Cloud API")
     db.commit()
     return {"message": "تم إرسال ملف PDF عبر واتساب بنجاح"}
@@ -1343,7 +1701,15 @@ def create_draft_invoice(
     current_user: User = Depends(require_cashier_manager_owner_write),
 ):
     """إنشاء مسودة فاتورة جديدة"""
-    walk_in = db.query(Customer).filter(Customer.first_name == "Walk-in").first()
+    # The shared anonymous Walk-in row must be an ACTIVE record: an archived
+    # one still matches by name and would silently adopt every new invoice
+    # (CUST-32). Reuse the lowest-id active row, or create a fresh one.
+    walk_in = (
+        db.query(Customer)
+        .filter(Customer.first_name == "Walk-in", Customer.is_deleted.is_(False))
+        .order_by(Customer.customer_id.asc())
+        .first()
+    )
     if not walk_in:
         walk_in = Customer(
             first_name="Walk-in",
@@ -1701,10 +2067,12 @@ def delete_draft(
     _ensure_invoice_shift_unlocked(db, draft)
 
     # Snapshot before delete — after `db.delete()` the ORM state is expunged.
+    # Field names must match the model: `invoice_no` and `total_amount` exist
+    # on Invoice, while the old `invoice_number`/`total` always logged null/0.
     snapshot = {
-        "invoice_number": getattr(draft, "invoice_number", None),
-        "customer_id": getattr(draft, "customer_id", None),
-        "total": float(getattr(draft, "total", 0) or 0),
+        "invoice_no": draft.invoice_no,
+        "customer_id": draft.customer_id,
+        "total_amount": _money(draft.total_amount),
         "item_count": len(draft.items or []),
     }
     for item in draft.items:

@@ -24,6 +24,7 @@ from app.models.offer_product import OfferProduct  # noqa
 from app.models.appointment import Appointment  # noqa
 from app.models.appointment_service import AppointmentService  # noqa
 from app.models.appointment_status_history import AppointmentStatusHistory  # noqa
+from app.models.appointment_tip import AppointmentTip  # noqa
 from app.models.invoice import Invoice  # noqa
 from app.models.invoice_item import InvoiceItem  # noqa
 from app.models.month_closure import MonthClosure  # noqa
@@ -90,7 +91,8 @@ from app.models.waitlist_entry import WaitlistEntry  # noqa
 # Phase 2: the legacy `Barber` model and its `app.models.barber` shim are gone.
 # Employee is the single source of truth; `Employee.id` is what `barber_id` means.
 from app.models.employee_working_hour import EmployeeWorkingHour  # noqa
-from app.models.employee_time_off import EmployeeTimeOff  # noqa
+# employee_time_off dropped (droptimeoff20261): legacy days were drained
+# into leave_requests by that migration; the model is gone with the table.
 from app.models.employee_presence_log import EmployeePresenceLog  # noqa
 from app.models.leave_request import LeaveRequest  # noqa
 from app.models.notification import Notification  # noqa

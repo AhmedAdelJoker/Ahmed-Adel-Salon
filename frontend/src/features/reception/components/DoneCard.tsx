@@ -1,8 +1,11 @@
 /** Reception DoneCard (moved from ReceptionBoard page). */
 import { CheckCheck } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { formatCurrency, formatTime12h } from "@/lib/core/utils";
+import type { ReceptionAppointment } from "@/features/reception/types";
 
-export default function DoneCard({ appt, t }: { appt: any; t: any }) {
+export default function DoneCard({ appt }: { appt: ReceptionAppointment }) {
+  const { t } = useTranslation("reception");
   return (
     <div className="p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border border-success-line bg-success-bg flex items-center gap-2 sm:gap-3">
       <div className="w-7 h-7 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl bg-success-bg flex items-center justify-center text-success shrink-0">

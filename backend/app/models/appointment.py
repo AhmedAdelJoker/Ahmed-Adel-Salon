@@ -108,6 +108,30 @@ class Appointment(Base):
     # work started even if the appointment later moves on.
     started_at = Column(DateTime(timezone=True), nullable=True)
 
+    # Barber workstation service timer -- pause state (BWS-05).
+    #
+    # `started_at` alone can only say when work began; it cannot say whether the
+    # clock is counting right now. The pause button used to flip a React state
+    # variable, so a reload (or the 30s queue refetch) rebuilt the elapsed time
+    # from `started_at` and the pause vanished: the barber was shown a timer that
+    # had silently swallowed the minutes they had stepped away.
+    #
+    # Invariant: `timer_paused_at` is set **iff** the timer is not running.
+    #   * `timer_paused_at IS NULL` and `started_at IS NOT NULL` -> counting.
+    #   * `timer_paused_at IS NOT NULL` -> frozen at the pause instant.
+    #   * both NULL -> the service never started.
+    # Paused wall time is not lost, it is *accumulated* into
+    # `timer_paused_ms`, because a barber may pause several times in one
+    # service and every one of those stretches must come off the total.
+    timer_paused_at = Column(DateTime(timezone=True), nullable=True)
+
+    # Milliseconds spent paused, summed over every pause of this appointment.
+    # Floor-rounded on resume: it is a duration, not a money amount, so a
+    # truncated millisecond is noise rather than an error, and keeping it an
+    # integer means the frontend never has to reconcile float drift across
+    # several pause/resume cycles.
+    timer_paused_ms = Column(Integer, nullable=False, default=0, server_default="0")
+
     # When the customer actually arrived / was checked in at reception.
     # The board's waiting-time badge must measure from arrival, not from the
     # scheduled slot: a 10:00 booking who arrives at 10:25 has waited 0

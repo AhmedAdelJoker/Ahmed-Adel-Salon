@@ -60,6 +60,11 @@ class BusinessSettings(Base):
     service_charge_rate = Column(Numeric(5, 2), nullable=False, default=0, server_default="0")
     service_charge_taxable = Column(Boolean, nullable=False, default=False, server_default="0")
     working_hours = Column(JSON, nullable=True)
+    # How many services can run at once physically (chairs/stations). Null
+    # keeps the old assumption: one station per active service provider.
+    chairs_count = Column(Integer, nullable=True)
+    # Saved service bundles for the booking dialog (validated by the API).
+    appointment_templates = Column(JSON, nullable=True)
     # Attendance policy. These two used to be hardcoded in barber_presence.py
     # (15 minutes / 0.5 EGP) while the UI's settings dialog exposed an editable
     # "late threshold" field that was silently dropped — the dialog promised a
@@ -72,6 +77,11 @@ class BusinessSettings(Base):
     # track lateness without deducting; with this false the punch engine still
     # records is_late/late_minutes, it just skips the AttendancePenalty row.
     auto_penalty_enabled = Column(Boolean, nullable=False, default=True, server_default="1")
+    # When true, HR tables mask salary columns for non-owner/admin roles
+    # (F-10 privacy toggle). Storage-only: the backend never masks values
+    # here — GET /employees already gates salaries by role, and the frontend
+    # decides which viewer sees the masked cells.
+    hide_salaries_in_hr = Column(Boolean, nullable=False, default=False, server_default="0")
     # 4-digit PIN authorising a penalty waiver. Stored as a hash; never echoed
     # back in any response. An unset PIN disables waivers entirely.
     penalty_cancel_pin_hash = Column(String(255), nullable=True)

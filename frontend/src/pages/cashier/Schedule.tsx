@@ -3,7 +3,9 @@ import {
   DragOverlay,
   closestCorners,
 } from "@dnd-kit/core";
-import { AnimatePresence, motion } from "framer-motion";
+import { Fragment } from "react";
+import type { ElementType } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
@@ -43,6 +45,15 @@ const VIEW_MOTION = {
 function SchedulePage({ embedded = false }: { embedded?: boolean }) {
   const navigate = useNavigate();
   const { t } = useTranslation("schedule");
+  const reduceMotion = useReducedMotion();
+  const viewMotion = reduceMotion
+    ? {
+        initial: false as const,
+        animate: { opacity: 1 },
+        exit: { opacity: 0 },
+        transition: { duration: 0 },
+      }
+    : VIEW_MOTION;
   const {
     selectedDate,
     setSelectedDate,
@@ -96,8 +107,15 @@ function SchedulePage({ embedded = false }: { embedded?: boolean }) {
     });
   };
 
+  // Embedded in /appointments, the host already renders PageShell: rendering
+  // a second one doubled the padding and container. Use a plain fragment.
+  const Shell = (embedded ? Fragment : PageShell) as ElementType;
+  const shellProps: Record<string, unknown> = embedded
+    ? {}
+    : { className: "relative" };
+
   return (
-    <PageShell className={cn("relative", embedded && "gap-4")}>
+    <Shell {...shellProps}>
       {!embedded && (
         <PageHeader
           title={t("page.title")}
@@ -218,13 +236,13 @@ function SchedulePage({ embedded = false }: { embedded?: boolean }) {
             <div className="p-3 sm:p-4">
               <AnimatePresence mode="wait">
                 {loading ? (
-                  <motion.div key="loading" {...VIEW_MOTION}>
+                  <motion.div key="loading" {...viewMotion}>
                     <ScheduleLoadingSkeleton />
                   </motion.div>
                 ) : (
                   <motion.div
                     key={`${viewMode}-${selectedDate}-${range}`}
-                    {...VIEW_MOTION}
+                    {...viewMotion}
                   >
                     {viewMode === "day" && (
                       <DayBoard
@@ -306,7 +324,7 @@ function SchedulePage({ embedded = false }: { embedded?: boolean }) {
           loadData();
         }}
       />
-    </PageShell>
+    </Shell>
   );
 }
 

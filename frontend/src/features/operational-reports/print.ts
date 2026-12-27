@@ -18,7 +18,8 @@ import { toast } from "react-hot-toast";
 import type { TFunction } from "i18next";
 
 import { formatCurrency, formatNumber } from "@/lib/core/utils";
-import { buildA4Sheet, escapeHtml, printA4Document } from "@/lib/print/a4";
+import { escapeHtml } from "@/lib/print/a4";
+import { buildAndPrintSheet, reportMeta } from "@/lib/reporting/printSheet";
 
 import type {
   AppointmentSummary,
@@ -57,7 +58,7 @@ th,td{border-bottom:1px solid #e4e4e7;padding:5px 8px;text-align:start}
 th{background:#f4f4f5;font-size:9px;font-weight:900;color:#52525b}
 tr:nth-child(even){background:#fafafa}
 tr{break-inside:avoid}
-.num{text-align:left;font-variant-numeric:tabular-nums}
+.num{text-align:end;font-variant-numeric:tabular-nums}
 .cols{display:flex;gap:14px;align-items:flex-start}
 .cols>div{flex:1;min-width:0}
 .defs{margin-top:14px;padding:8px 10px;border:1px solid #e4e4e7;border-radius:8px;font-size:9px;color:#52525b;background:#fafafa}
@@ -212,20 +213,15 @@ export function printOperationalReport(t: TFunction, input: OperationalPrintInpu
   <b>${escapeHtml(t("opRep.definitions.title"))}</b> — ${escapeHtml(t("opRep.print.definitions"))}
 </div>`;
 
-  const html = buildA4Sheet({
+  const result = buildAndPrintSheet({
     header: t("opRep.print.header"),
     title: t("opRep.print.title"),
-    meta: `${input.rangeLabel} · ${t("opRep.print.compare", { range: input.compareLabel })} · ${input.generatedAt}`,
+    meta: reportMeta([input.rangeLabel, t("opRep.print.compare", { range: input.compareLabel }), input.generatedAt]),
     body,
     locale,
     direction,
     extraCss: SHEET_CSS,
     footer: t("opRep.print.footer"),
   });
-
-  try {
-    printA4Document(html);
-  } catch {
-    toast.error(t("opRep.print.failed"));
-  }
+  if (!result.ok) toast.error(t("opRep.print.failed"));
 }

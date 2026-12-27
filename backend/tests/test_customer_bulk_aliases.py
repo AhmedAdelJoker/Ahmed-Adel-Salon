@@ -38,7 +38,7 @@ def test_canonical_bulk_archive_restore_permanent_flow(client, db_session):
 
     archived = client.post(
         "/api/v1/customers/bulk/archive",
-        json={"ids": [customer_id]},
+        json={"ids": [customer_id], "reason": "اختبار التوحيد"},
         headers=headers,
     )
     assert archived.status_code == 200, archived.text
@@ -54,7 +54,7 @@ def test_canonical_bulk_archive_restore_permanent_flow(client, db_session):
 
     archived_again = client.post(
         "/api/v1/customers/bulk/archive",
-        json={"customer_ids": [customer_id]},
+        json={"customer_ids": [customer_id], "reason": "اختبار التوحيد 2"},
         headers=headers,
     )
     assert archived_again.status_code == 200

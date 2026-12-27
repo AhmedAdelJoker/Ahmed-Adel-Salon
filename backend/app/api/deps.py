@@ -34,7 +34,7 @@ def require_roles(*allowed_roles):
 
 
 require_owner = require_roles("admin", "owner")
-require_owner_or_manager = require_roles("admin", "owner", "manager", "accountant")
+require_owner_manager_or_accountant = require_roles("admin", "owner", "manager", "accountant")
 require_owner_or_admin = require_roles("owner", "admin")
 require_manage_employees = require_roles("admin", "owner", "manager")
 # Read-only roster access: the accountant runs payroll/attendance reports that
@@ -61,6 +61,12 @@ require_shift_operator = require_roles("cashier", "manager", "admin", "owner")
 require_any_staff = require_roles("cashier", "barber", "manager", "admin", "owner", "accountant")
 require_barber_only = require_roles("barber")
 require_barber_or_manager = require_roles("barber", "admin", "owner", "manager")
+
+# Financial decision gates (separation of duties): the accountant is
+# read/audit only, and payroll decisions (audit/cancel) stay with the owners.
+# Discounts and invoice adjustments are day-to-day management decisions.
+require_payroll_decider = require_roles("admin", "owner")
+require_discount_approver = require_roles("admin", "owner", "manager")
 
 WORKING_HOURS_EDITOR_ROLES = ("admin", "owner", "manager")
 require_working_hours_editor = require_roles(*WORKING_HOURS_EDITOR_ROLES)
@@ -96,7 +102,7 @@ def ensure_page_access(current_user: User, *page_paths: str) -> None:
 def ensure_working_hours_editor(current_user: User) -> None:
     """Guard for endpoints whose role gate is wider than the hours policy.
 
-    ``require_owner_or_manager`` also admits accountants, who must not reshape
+    ``require_owner_manager_or_accountant`` also admits accountants, who must not reshape
     the salon-wide schedule, so any handler that accepts a ``working_hours``
     payload has to call this explicitly.
     """

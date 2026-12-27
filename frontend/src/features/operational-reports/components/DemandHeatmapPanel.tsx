@@ -17,14 +17,15 @@ type HeatmapMetric = "invoices" | "appointments";
  * Two matrices come back: real invoices and booked appointments. The
  * staffing question ("which hours actually carry demand?") needs both, so a
  * small segmented control switches them instead of quietly rendering only
- * the invoice matrix. Fails silently inside its own panel chrome: a
- * diagnostics widget must never blank the operations tab.
+ * the invoice matrix. An error renders inside its own panel chrome (never
+ * blanks the operations tab), and a failed background refetch keeps the
+ * last good matrix.
  */
 export function DemandHeatmapPanel({ from, to, locale }: { from: string; to: string; locale: string }) {
   const { t } = useTranslation("owner");
   const [metric, setMetric] = useState<HeatmapMetric>("invoices");
 
-  const { data } = useQuery({
+  const { data, isError } = useQuery({
     queryKey: ["reports-demand-heatmap", from, to],
     queryFn: async () =>
       (await api.get("/reports/demand-heatmap", { params: { from_date: from, to_date: to } }))
@@ -48,6 +49,19 @@ export function DemandHeatmapPanel({ from, to, locale }: { from: string; to: str
       formatter.format(new Date(2024, 0, 1 + i)),
     );
   }, [locale]);
+
+  // An error says so instead of blanking the whole panel (a diagnostics
+  // widget must never look like "no demand") - but only when nothing is
+  // cached: a failed background refetch keeps the last good matrix.
+  if (isError && !data) {
+    return (
+      <OpPanel title={t("opRep.heatmap.title")} subtitle={t("opRep.heatmap.hint")} icon={Clock}>
+        <p role="alert" className="rounded-xl border border-line bg-sunken/40 p-4 text-xs font-bold text-content-secondary">
+          {t("opRep.heatmap.unavailable")}
+        </p>
+      </OpPanel>
+    );
+  }
 
   if (!matrix) return null;
 

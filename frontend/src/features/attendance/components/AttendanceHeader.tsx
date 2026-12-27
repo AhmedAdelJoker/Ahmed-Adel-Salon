@@ -7,6 +7,7 @@ import {
   CalendarDays,
   ClipboardList,
   Clock,
+  Compass,
   Download,
   FileSpreadsheet,
   History,
@@ -63,12 +64,34 @@ const AREA_ICONS: Record<AttendanceArea, typeof BarChart3> = {
 };
 
 /** Title block only — actions (search, dates, export, refresh, settings)
- *  live in the command bar below the KPI strip. */
-export function AttendancePageHeader({ t }: { t: TranslateFn }) {
+ *  live in the command bar below the KPI strip. `onShowTour` adds the subtle
+ *  re-run button for the guided tour (optional: other consumers unaffected). */
+export function AttendancePageHeader({
+  t,
+  onShowTour,
+}: {
+  t: TranslateFn;
+  onShowTour?: () => void;
+}) {
   return (
     <PageHeader
       title={t("attendance.title")}
       subtitle={t("attendance.subtitle")}
+      actions={
+        onShowTour ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-9 gap-1.5 rounded-xl text-content-secondary"
+            onClick={onShowTour}
+            aria-label={t("attendance.tour.reopen")}
+          >
+            <Compass size={15} aria-hidden="true" />
+            <span className="hidden sm:inline">{t("attendance.tour.reopen")}</span>
+          </Button>
+        ) : undefined
+      }
     />
   );
 }

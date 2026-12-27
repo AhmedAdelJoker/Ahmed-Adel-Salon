@@ -6,11 +6,12 @@ from decimal import Decimal
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from pydantic import BaseModel, Field
 from sqlalchemy import func, and_, or_, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.api.deps import require_any_staff, require_owner_or_manager, require_owner_or_admin, require_roles
+from app.api.deps import require_any_staff, require_owner_manager_or_accountant, require_owner_or_admin, require_payroll_decider, require_roles
 from app.core.audit import audit_log, audit_log_atomic
 from app.core.clock import salon_now, utc_now_naive
 from app.core.locking import lock_many, lock_one, supports_row_lock
@@ -51,6 +52,17 @@ from app.services.approval_events import record_approval_event
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/payroll", tags=["Payroll"])
+
+
+class PayrollDecisionNote(BaseModel):
+    """Optional note attached to an audit/cancel decision.
+
+    The approvals center sends `manager_note` for every queue. Without a body
+    parameter the note was silently dropped, so a cancelled payslip carried no
+    recorded reason at all. Bounded like the other queues' notes.
+    """
+
+    manager_note: str | None = Field(default=None, max_length=2000)
 
 # Only real columns are sortable. `getattr` used to accept any attribute name,
 # so a typo silently fell back to an unordered query instead of failing.
@@ -303,7 +315,7 @@ def list_payrolls(
     page_size: Optional[int] = Query(None, ge=1, le=500),
     size: Optional[int] = Query(None, ge=1, le=500, description="Alias for page_size"),
     sort: Optional[str] = Query(None, description="Sort field. '-' prefix for DESC"),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     query = db.query(PayrollRecord)
     if month:
@@ -350,7 +362,7 @@ def list_all_payrolls(
     size: Optional[int] = Query(None, ge=1, le=500),
     sort: Optional[str] = Query(None),
     statuses: Optional[str] = Query(None, description="Comma-separated statuses"),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     query = db.query(PayrollRecord)
     if statuses:
@@ -417,12 +429,21 @@ def get_expected_net(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_any_staff),
 ):
-    # If not owner/manager, can only see their own
+    # If not owner/manager, can only see their own.
     target_id = employee_id
     if current_user.role not in ["owner", "manager", "admin"]:
         emp = db.query(Employee).filter(Employee.user_id == current_user.id).first()
         if not emp:
             raise HTTPException(status_code=404, detail="Employee record not found for this user")
+        # A non-management caller asking for SOMEONE ELSE's expected net used to
+        # be silently redirected to their own row — the screen would then render
+        # the caller's salary under another employee's name. Fail explicitly
+        # instead. Self-service (own id, or no id) still works.
+        if employee_id is not None and int(employee_id) != int(emp.id):
+            raise HTTPException(
+                status_code=403,
+                detail="يمكنك عرض الراتب المتوقع لنفسك فقط",
+            )
         target_id = emp.id
 
     if not target_id:
@@ -439,7 +460,7 @@ def get_expected_net(
 def calculate_payroll(
     req: PayrollCalculateRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     # A locked period is a closed book: recalculating it would rewrite
     # figures that were sealed (and may already have left the cashbox).
@@ -538,7 +559,7 @@ def get_payroll_summary(
     year: int = Query(..., ge=2000, le=2100),
     employee_id: Optional[int] = None,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     query = db.query(PayrollRecord).filter(
         PayrollRecord.period_month == month,
@@ -583,7 +604,7 @@ def get_payroll_insights(
     year: int = Query(..., ge=2000, le=2100),
     employee_id: Optional[int] = None,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     """Everything the payroll page needs beyond the aggregate summary.
 
@@ -737,7 +758,7 @@ def get_payroll_archive(
         None,
         description="Sort field (period, net_salary, base_salary, employee_name_snapshot, status, created_at); '-' prefix for DESC. Default -period",
     ),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     if status is not None and status not in PAYROLL_STATUSES:
         raise HTTPException(status_code=400, detail=f"Unknown payroll status: {status}")
@@ -850,7 +871,7 @@ def get_payroll_archive(
 def get_payroll_monthly_analytics(
     year: Optional[int] = Query(None, ge=2000, le=2100),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     """Per-period payroll roll-up from `mv_monthly_payroll_summary`.
 
@@ -914,7 +935,7 @@ def get_payroll_period_lock(
     year: int,
     month: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     if not 1 <= month <= 12:
         raise HTTPException(status_code=400, detail="month must be between 1 and 12")
@@ -928,7 +949,7 @@ def lock_payroll_period_endpoint(
     payload: PayrollPeriodLockRequest | None = None,
     request: Request = None,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     if not 1 <= month <= 12:
         raise HTTPException(status_code=400, detail="month must be between 1 and 12")
@@ -982,7 +1003,7 @@ def unlock_payroll_period_endpoint(
 @router.get("/period-locks")
 def list_payroll_period_locks(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     """Every sealed payroll period (the archive badges rows by period)."""
     from app.models.payroll_period_lock import PayrollPeriodLock
@@ -1082,7 +1103,7 @@ def get_payroll_exchange_rates(
 @router.get("/tax-plugins")
 def list_payroll_tax_plugins(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     """Registered statutory-deduction plugins + the owner's active selection."""
     from app.services.financial_policy import get_financial_policy
@@ -1097,7 +1118,7 @@ def get_payroll_anomalies(
     month: int = Query(..., ge=1, le=12),
     year: int = Query(..., ge=2000, le=2100),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     """Smart-alert bulletin for one period (advisory, never blocks payroll)."""
     return payroll_service.payroll_anomalies(db, year=year, month=month)
@@ -1107,7 +1128,7 @@ def get_payroll_anomalies(
 def get_payslip_signature(
     payroll_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     record = db.query(PayrollRecord).filter(PayrollRecord.id == payroll_id).first()
     if not record:
@@ -1124,7 +1145,7 @@ def get_payslip_signature(
 def verify_payslip_signature_endpoint(
     payload: PayrollSignatureVerifyRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     record = db.query(PayrollRecord).filter(PayrollRecord.id == payload.payroll_id).first()
     if not record:
@@ -1139,7 +1160,7 @@ def verify_payslip_signature_endpoint(
 def create_payroll(
     payload: PayrollCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     payload_data = payload.model_dump()
     # Manual creation must never bypass the pay/cancel side-effect flows.
@@ -1172,7 +1193,7 @@ def create_payroll(
 def get_payroll(
     payroll_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     record = db.query(PayrollRecord).filter(PayrollRecord.id == payroll_id).first()
     if not record:
@@ -1186,7 +1207,7 @@ def update_payroll(
     payload: PayrollUpdate,
     request: Request = None,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     record = db.query(PayrollRecord).filter(PayrollRecord.id == payroll_id).first()
     if not record:
@@ -1314,13 +1335,16 @@ def update_payroll(
 @router.post("/{payroll_id}/audit", response_model=PayrollRead)
 def audit_payroll(
     payroll_id: int,
+    payload: PayrollDecisionNote | None = None,
     request: Request = None,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_payroll_decider),
 ):
     record = lock_one(db, PayrollRecord, payroll_id)
     if not record:
         raise HTTPException(status_code=404, detail="Payroll record not found")
+
+    note = payload.manager_note.strip() if payload and payload.manager_note else None
 
     _ensure_period_open_or_400(db, record.period_year, record.period_month)
 
@@ -1337,6 +1361,14 @@ def audit_payroll(
         raise HTTPException(status_code=400, detail="Cannot audit paid payroll")
     if record.status == "cancelled":
         raise HTTPException(status_code=400, detail="Cannot audit a cancelled payroll")
+    # Only a computed payslip can be audited. Auditing a draft sealed figures
+    # that were never calculated (and `calculate` refuses to touch anything
+    # that is no longer draft/cancelled), so the mistake was irreversible.
+    if record.status != "calculated":
+        raise HTTPException(
+            status_code=409,
+            detail="يمكن تدقيق كشف راتب محسوب فقط — أعد حسابه أولًا (calculated)",
+        )
 
     previous_status = record.status
     record.status = "audited"
@@ -1347,7 +1379,7 @@ def audit_payroll(
         action="audit_payroll",
         entity_type="payroll_record",
         entity_id=payroll_id,
-        description={"from": previous_status, "to": "audited"},
+        description={"from": previous_status, "to": "audited", **({"note": note} if note else {})},
     )
     record_approval_event(
         db,
@@ -1357,6 +1389,7 @@ def audit_payroll(
         from_status=previous_status,
         to_status="audited",
         actor_id=current_user.id,
+        note=note,
     )
     db.commit()
     db.refresh(record)
@@ -1614,7 +1647,7 @@ def send_payslip_whatsapp(
     payroll_id: int,
     request: Request = None,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     """Send the payslip PDF to the employee's WhatsApp (Meta Cloud API)."""
     import tempfile
@@ -1772,13 +1805,16 @@ def pay_payroll_bulk(
 @router.post("/{payroll_id}/cancel", response_model=PayrollRead)
 def cancel_payroll(
     payroll_id: int,
+    payload: PayrollDecisionNote | None = None,
     request: Request = None,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_payroll_decider),
 ):
     record = lock_one(db, PayrollRecord, payroll_id)
     if not record:
         raise HTTPException(status_code=404, detail="Payroll record not found")
+
+    note = payload.manager_note.strip() if payload and payload.manager_note else None
 
     _ensure_period_open_or_400(db, record.period_year, record.period_month)
 
@@ -1799,7 +1835,7 @@ def cancel_payroll(
         action="cancel_payroll",
         entity_type="payroll_record",
         entity_id=payroll_id,
-        description={"amount": str(record.net_salary), "employee_id": record.employee_id},
+        description={"amount": str(record.net_salary), "employee_id": record.employee_id, **({"note": note} if note else {})},
     )
     record_approval_event(
         db,
@@ -1809,6 +1845,7 @@ def cancel_payroll(
         from_status=previous_status,
         to_status="cancelled",
         actor_id=current_user.id,
+        note=note,
     )
     db.commit()
     db.refresh(record)

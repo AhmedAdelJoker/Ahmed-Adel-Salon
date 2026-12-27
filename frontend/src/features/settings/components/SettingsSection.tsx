@@ -53,6 +53,9 @@ export function SettingsSection({
           <div className="min-w-0">
             <h3
               id={headingId}
+              // Focusable so search deep-links can move focus here; a plain
+              // <h3> silently ignores .focus().
+              tabIndex={headingId ? -1 : undefined}
               className="font-display text-[15px] font-bold leading-snug text-content"
             >
               {title}

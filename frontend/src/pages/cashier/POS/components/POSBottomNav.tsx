@@ -28,13 +28,16 @@ const POSBottomNav = ({
 
   return (
     <AnimatePresence>
+      {/* Navigation, not tabs: the three views are separate panels rendered
+          elsewhere, so `tablist/tab` without `tabpanel`/`aria-controls`
+          announced an incomplete pattern to screen readers. `aria-current`
+          is the complete pattern for "which destination is showing". */}
       <motion.nav
         initial={{ y: "100%", opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         exit={{ y: "100%", opacity: 0 }}
         transition={{ type: "spring", damping: 25, stiffness: 300 }}
         className="fixed inset-x-0 bottom-0 z-50 lg:hidden mobile-bottom-safe"
-        role="tablist"
         aria-label={t("nav.label")}
       >
         <div className="mx-auto max-w-xl">
@@ -63,8 +66,7 @@ const POSBottomNav = ({
                   <button
                     key={tab.id}
                     type="button"
-                    role="tab"
-                    aria-selected={isActive}
+                    aria-current={isActive ? "page" : undefined}
                     aria-label={label}
                     onClick={() => setActiveView(tab.id)}
                     className={cn(

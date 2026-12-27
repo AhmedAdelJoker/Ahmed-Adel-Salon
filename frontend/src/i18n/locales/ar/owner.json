@@ -2744,6 +2744,7 @@
     "voidTitle": "إلغاء حركة الخزنة",
     "voidReasonLabel": "سبب الإلغاء",
     "voidReasonPh": "سبب واضح للإلغاء (3 أحرف على الأقل) — يُسجّل باسمك",
+    "voidReasonCount": "{{count}} / 3 أحرف كحد أدنى",
     "voidConfirm": "تأكيد إلغاء الحركة",
     "voidSuccess": "تم إلغاء الحركة وتوثيقها",
     "voidError": "تعذر إلغاء الحركة",

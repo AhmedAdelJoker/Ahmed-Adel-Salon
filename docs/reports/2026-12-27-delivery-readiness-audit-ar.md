@@ -1,0 +1,554 @@
+# تدقيق جاهزية التسليم — Salon Management Pro
+
+> **التاريخ:** 2026-12-27
+> **الحالة المرجعية:** `security/postgres-hardening` @ `d823b85` + شجرة العمل غير المودَعة (439 معدَّل / 120 محذوف / 514 غير متتبَّع بـ `-uall`).
+> **قاعدة العمل:** تدقيق → تقرير → موافقة → تنفيذ → اختبار → تقرير → توقّف.
+> **في هذه المرحلة لا يوجد أي تعديل على كود المشروع.** الملف الوحيد المُنشأ هو هذا التقرير.
+> **المنهجية:** مسح مباشر للمنسق + **4 وكلاء تدقيق read-only متوازين** (جرد الملفات / جاهزية التسليم / قابلية التوسع / تICTriage التدقيق السابق) + تفعيل مهارات المشروع في `.opencode/skills`.
+> **أسلوب الأدلة:** كل بند إمّا مُتحقَّق منه بقراءة الكود مباشرة (مع `file:line`)، أو مُعلَّم بوضوح بـ «لم يُتحقَّق». أرقام الوكلاء مُعلَّمة بمصدرها.
+
+---
+
+## 0. الخلاصة التنفيذية
+
+### الحكم: **المشروع غير جاهز للتسليم الآن** — لكنه ليس مشروعًا متعفّنًا
+
+المشروع ناضج تقنيًا بشكل لافت: CI عميق (pytest + Postgres حقيقي + فحص drift + Bandit/Gitleaks + تدقيق صلاحيات + اختبار فهرسة على مليون صف)، 217 ملف اختبار باك (40,842 سطرًا)، 164 هجرة Alembic بسلسلة **رأس واحد بلا تصادم**، `job_lock` موزَّع، حدّ معدل sliding-window على Redis، تصميم طباعي حيّ، وتوثيق يشرح **لماذا** لا «ماذا» فقط. المشكلة ليست في جوهر الكود.
+
+**المشكلة الحقيقية ثلاث طبقات:**
+
+1. **حالة المستودع غير صالحة للإصدار (حاجز).** 439 ملف معدَّل و120 محذوف و514 غير متتبَّع، على فرع متأخر 8 commits، و`main` متأخرة **170 commit** عن `origin/main`، مع **3 أشجار عمل** نشطة. لا يوجد commit صالح لإطلاق release منه اليوم. ⇒ **أول دفعة = تجميد الحالة، لا تنظيف.**
+2. **مسار الإصدار المكتوب مكسور (حاجز).** `electron-release.yml` لا يبني الفرونت إند ولا الـ backend ⇒ حزمة بلا واجهة على runner نظيف، أو تسقط إلى `python` غير موجود على جهاز الصالون.
+3. **تضخّم غير مستخدم (حاجز ثانوي).** ≈55MB من artifacts تدقيق، منها ≈31.2MB **متعقَّبة في Git** رغم أن `.gitignore` يتجاهلها، و132.9MB `node_modules` جذر لثلاث حزم غير مستوردة، و49 ملف قاعدة اختبار (36.9MB) في جذر `backend`، وحزم npm ميتة من عصر Prisma، وأداة **تُصدر توكنات دخول** متتبَّعة.
+
+### الصورة الصحيحة للخطورة اليوم (بعد إعادة التحقق من سجل التدقيق)
+
+| الدرجة | لقطة 2026-12-15 | **اليوم (متحقَّق)** | مفتوح | جزئي | مُغلق |
+|---|---|---|---|---|---|
+| P0 | 0 | **0** | 0 | 0 | 0 |
+| P1 | 8 | **8** | 5 | 1 | 2 |
+| P2 | 75 | 30 مُتحقَّق | 21 | 6 | 3 | 
+| P3 | 43 | 3 مُتحقَّق | 2 | 0 | 0 |
+
+> أرقام P2/P3 **تقديرية** (مُستخرَجة من نسبة المجموعة المُتحقَّق منها 10% مُغلق / 20% جزئي / 70% مفتوح). عمود P1 **دقيق**.
+
+**P1 — الحالة الحقيقية (كلها مُتحقَّقة على الشجرة الحالية):**
+
+| SYS | الادعاء | الحالة | الدليل |
+|---|---|---|---|
+| SYS-113 | سير الإصدار لا يبني الفرونت إند | **مفتوح** | `.github/workflows/electron-release.yml:27-32` — لا `npm run build` في الملف كله |
+| SYS-025 | SQLite بلا تسلسل كتابة | **مفتوح** | `backend/app/core/locking.py:15-18` + `crud/core_business.py:204-211` (قراءة-تعديل-كتابة بلا CAS). `BEGIN IMMEDIATE` = **0 نتيجة في المستودع كله** |
+| SYS-039 | XSS في طباعة الحجوزات | **مفتوح** | `frontend/src/features/bookings/components/BulkActionBar.tsx:68-96` — أسماء خام في `document.write` بلا `escapeHtml` (المساعد موجود: `lib/print/a4.ts:35`) |
+| SYS-085 | تباين زر الإجراء الأساسي في الثيم الداكن | **مفتوح** | `frontend/src/styles/tokens.css:377-380` — `#000` على `#4f52e3` = **3.65:1** < 4.5:1. الإصلاح: token واحد → `#ffffff` (= 5.75:1) |
+| SYS-054 | `async def` + SQLAlchemy متزامن | **جزئي** | 22 handler متزامن، **10 منها** تنفّذ DB متزامنًا على حلقة الأحداث (35 موضع استدعاء) |
+| SYS-001 | مسار ترسيل المسودة يتجاوز مسار البيع | **جزئي** | 3 من 5 ادعاءات أُصلحت؛ ما زال ناقصًا: **VAT**، **عمولة الحلاق**، **حد خصم الكاشير** (`invoices.py:1939-1949`) |
+| SYS-014 | النقد المتوقع لا يخصم المرتجعات | **مُغلق ✅** | `pos_shift_service.py:300-302` يطرح `cash_refunds` من دفتر `CashTransaction` |
+| SYS-018 | مسار `issue-invoice` معرّف مرتين | **مغلق ✅** | بقي مسار واحد: `appointments_invoicing.py:89` (commit `3600dd5`) |
+
+**مُغلق أيضًا (تحقّق منها الوكلاء):** SYS-040 (JWT → httpOnly cookies: `frontend/src/services/api.ts:53-60`)، SYS-090 (تبويبات شرائح العميل)، SYS-116 (استبعاد specs البصريّة من Vitest)، SYS-024، SYS-107.
+
+### أعلى 12 بندًا مرتبة (الترتيب = أولوية التنفيذ)
+
+| # | البند | النوع | الدليل | الحجم |
+|---|---|---|---|---|
+| 1 | `electron-release.yml` لا يبني `frontend/dist` ولا `backend.exe` | حاجز إصدار | `electron-release.yml:27-32` | S |
+| 2 | لا يوجد أمر بناء واحد للنسخة؛ README يشير إلى `build-windows.bat` غير الموجود | توصيق/عملية | `README_RUN_PROJECT.md:216-223` | S |
+| 3 | شجرة العمل: 439/120/514 + فرع متأخر + 3 worktrees | حاجز إصدار | `git status -uall` | S |
+| 4 | `.review/` — 211 ملف لقطات (31.2MB) **متعقَّبة** رغم `.gitignore:59` | حجم/نظافة | `git ls-files .review` | S |
+| 5 | `backend/mktoken.py` يُصدر توكن دخول صالح لأي مستخدم | أمن | `backend/mktoken.py:1-5` (متتبَّع) | S |
+| 6 | SYS-039 XSS في `document.write` | أمن | `BulkActionBar.tsx:84` | S |
+| 7 | SYS-085 تباين 3.65:1 في الثيم الداكن | a11y/امتثال | `tokens.css:377-380` | S |
+| 8 | `root package.json` (3 حزم غير مستوردة) + `node_modules` 132.9MB | تنظيف | `package.json:21-25` — لا `import` لأي منها | S |
+| 9 | `backend/package.json` + lock من era Prisma | تنظيف | `backend/app/core/db.py:3-4` | S |
+| 10 | 100 تقرير عربي (`docs/reports/*.md`) محذوف بلا بديل متتبَّع | توثيق | `git status -- docs` | M |
+| 11 | `backend/test_*.db*` — 49 ملف (36.9MB) في جذر الباك | تنظيف | `backend/*.db` listing | S |
+| 12 | 6 تبعيات بايثون بنطاقات مفتوحة + `REDIS_URL`/`SCHEDULER_ENABLED` ناقصة في `.env.example` | تكرارية/أمان تشغيلي | `backend/requirements.txt:34,35,38,58,59,84` |
+| 13 | **التطبيق المُحزَّم لا يقلع الـ backend: لا `SECRET_KEY`** (B1) | **حاجز إصدار** | `config.py:36,96,202` + `electron-main.cjs:312-333` |
+| 14 | **`npm run lint` يفشل ⇒ بوابة `frontend-lint` تحجب كل PR** (B4) | **حاجز CI** | `useHideSalaries.ts:54,73,74` + `InvoicesDialogs.tsx:47` |
+| 15 | JWT إداري حقيقي في تاريخ Git + `.env.example` يسلّم أسرارًا تجريبية **تمرّ** من الفحص (B6/B7) | أمن | `.gitleaks.toml` ملاحظة 7 + `backend/.env.example:3,5,14` | S |
+
+### البنود الجيدة — لا تُصلحها
+
+- **سلسلة Alembic**: 164 هجرة، **رأس واحد** (`custtrgmn20261`)، 8 merge revisions، **صفر تصادم** في المعرّفات، صفر `down_revision` معلّق.
+- **`target_metadata`**: `db/base.py` يسجّل 71 من 74 موديلًا مباشرة + 3 عبورًا؛ لا جدول ناقص ⇒ لا فخّ `drop_table`.
+- **قفل الجدولة**: 12 مهمة كلها داخل `job_lock` Redis، والتحرير compare-and-delete Lua (لا يمكن لمهمة متأخرة أن تحذف قفل خلفها).
+- **حدّ المعدل**: sliding-window log داخل Lua واحد، والبديل في الذاكرة **محدود** (20,000 مفتاح + LRU) — لا DoS.
+- **قفل الحساب**: محوران (`user:` و`ip:`)، والفحص للقراءة فقط فلا يُقفل النموذج أثناء الاستطلاع.
+- **Fan-out اللحظي**: `publish()` متزامن عمدًا؛ كان `ensure_future` يسقط كل أحداث الدفع بصمت.
+- **تقسيم حقيقي للحزمة**: 43 `lazy()` + تقسيم يدوي إلى 7 حزم + تحميل `jspdf` عند التصدير فقط.
+- **منع N+1**: `backend/tests/test_n_plus_one_queries.py` يربط بالمحرك لا بالجلسة.
+- **Idempotency-Key** على كتابة المال مع إعادة تشغيل آمنة.
+
+---
+
+## 1. ما الذي نسلّمه فعلًا (مقاس)
+
+| الوحدة | التقنية | الحجم | ملاحظات |
+|---|---|---|---|
+| ERP الواجهة | React 18.2 + TS + Vite 8 + Tailwind 4 + TanStack Query + Router 7 + i18next | `frontend/src`: **1068 ملف / 188,039 سطر** | `route-registry.tsx` (1206 سطر) ≈ **65 مسارًا** |
+| واجهة Electron | Electron 44 + electron-builder + PyInstaller | `electron-main.cjs` (~25KB) + preload + CSP | CSP مطبَّق في الإنتاج، تحديث موقَّع |
+| الـ API | FastAPI 0.141 + SQLAlchemy 2 + Pydantic 2 + Alembic + APScheduler | `backend/app`: **340 ملف / 67,294 سطر** | SQLite افتراضيًا (WAL + busy_timeout) |
+| اختبارات الباك | pytest | `backend/tests`: **217 ملف / 40,842 سطر** | + Postgres حقيقي وتزامن وفهرسة في CI |
+| الموقع العام | Vite + React + Tailwind + prerender + Vercel | `public-site/src`: **41 ملف / 8,927 سطر** | منفصل عن الـ ERP |
+| i18n | 12 نطاقًا × (ar/en) | **24 ملف** — ar 517KB + en 408KB (903KB إجمالًا) | `owner.json` وحده 646KB (70%) |
+| موديلات/هجرات | 74 موديل / ~76 جدول / 164 هجرة | `backend/alembic/versions` | رأس واحد |
+
+**تكلفة القرص:** `backend` 763MB • `frontend` 505MB • `.git` 206MB (pack 16.8MB + 184MB loose) • `public-site` 167MB • `.venv` جذر 451MB • **`node_modules` جذر 132.9MB (13,654 ملفًا)**.
+
+**التطبيق المثبَّت الحالي** (مرجع): `C:\Users\Ahmed\Downloads\SalonPro_External\` — `app/SalonPro.exe` (244MB)، `app/resources/app/backend/backend.exe` (74MB, PyInstaller)، `Data/salon_pro.db` (2.67MB، آخر تعديل 2026-12-27) + 11 نسخة `.bak`. ⚠️ النسخة القديمة تحوي `.env` داخل الحزمة (`app/resources/app/backend/.env`, 587 بايت) — الإعداد الحالي يستبعده، لكن لا توجد بوابة CI تمنع عودته.
+
+---
+
+## 2. حالة المستودع (الحاجز الأول)
+
+| البند | القيمة | الأثر |
+|---|---|---|
+| الفرع الحالي | `security/postgres-hardening` @ `d823b85` — **متأخر 8** | لا إصدار من هنا |
+| `main` | `e3519c8` — **متأخر 170** عن `origin/main` | الفجوة الكبرى مخفية |
+| شجرة العمل | 439 `M` • 120 `D` • 514 `??` | لا نقطة انطلاق نظيفة |
+| التوزيع | `frontend` 281M + 143?? • `backend` 154M + 81?? • `docs` **100 D** • أدلة التدقيق 91+67+76+18+16+14 `??` | WIP عبر وحدتين |
+| الـ worktrees | ① `…/worktree/282cb6/financial-rules-r4` (`fix/financial-rules-ceremony-regressions` @ 1a94ffa) ② `Downloads/Salon-Merge3` (`fix/pr3-ci-gates` @ 7c50505) | عمل متشعّب في مكانين |
+| **تتبّع أدلة التدقيق** | `git ls-files` = **0** لكل `AUDIT_V3.1*/` و`PAGE_AUDITS/` و`.audit-shots/` | ⚠️ **الحذف سيُقابله استبدال صفري** |
+| **`.review/`** | **211 ملف متتبَّع (31.2MB)** رغم `.gitignore:59` | أكبر بند حجم في المستودع |
+| `.git` | كائن تالف `.git/objects/68/tmp_obj_w004kp` | `git gc` عند التجميد |
+
+**الخلاصة:** أول عمل ليس حذفًا — **تجميد**. ثلاثة مواقع فيها عمل غير محفوظ؛ أي `git clean -fd` أو `reset --hard` دمار.
+
+---
+
+## 3. جاهزية التسليم — CI والتغليف
+
+### 3.1 ما يفعله CI فعلًا (جيد)
+
+`.github/workflows/ci.yml` — 6 وظائف على `push` (main/develop) و`pull_request` (main):
+
+| الوظيفة | البوابات |
+|---|---|
+| `root-dependency-audit` | `npm ci` + `npm audit --omit=dev --audit-level=high` |
+| `backend-tests` | `pytest -v` • `verify_postgres_schema.py` (بناء المخطط على Postgres 18 حقيقي) • `audit_postgres_readiness.py` • `audit_sync_broadcasts.py` + `verify_sync_broadcast_guard.py` • `check_mojibake.py` • clean-room `alembic upgrade head` + `verify_migration_head.py` • **`alembic check`** (بوابة drift) |
+| `frontend-lint` | `npm audit` • `lint` • `typecheck` • `check:tokens` + `prune:css:check` • `test:run` • `build` |
+| `public-site` | `npm audit` • lint • typecheck • build • `test:contracts` |
+| `e2e-smoke` | بناء بـ `VITE_API_URL` → `:18001` + Playwright smoke + رفع artifacts |
+| `security-sast` | Bandit (HIGH+MEDIUM) • `scan_secrets.py` • `audit_authorization.py` (كل endpoint: مصادقة + دور) • إعادة تشغيل سلسلة الهجرات على Postgres • اختبار التزامن • **اختبار فهرسة على مليون صف** • Gitleaks (CLI gate + action بـ `continue-on-error` عن قصد) |
+
+`.github/workflows/accessibility.yml` (جذري): `npm run lint:a11y` + `npm run test:a11y -- --run`.
+
+**فجوات CI (غير حاجزة لكن مهمة):**
+- **بوابة a11y-E2E ميتة**: `frontend/vitest.config.ts:24` يستثني `src/test/a11y/e2e/**`، فالـ 8 specs من Playwright+axe **لا تعمل إطلاقًا**؛/workflow الكامل موجود في `frontend/.github/workflows/accessibility.yml` — مسار **لا يقرؤه GitHub Actions أبدًا**.
+- `audit:rtl` و`codemod:rtl:check` و`check:tokens` غير مربوطة بأي workflow.
+- لا `concurrency`/`cancel-in-progress`؛ كل actions مثبّتة بـ tag لا بـ SHA.
+- `audit_postgres_readiness.py || true` معلوماتي لا حاجب (موثّق في الملف).
+- `e2e-smoke` يعتمد على `frontend-lint` فقط لا `backend-tests`.
+- **لا بوابة coverage**: `backend/pytest.ini:6` بلا `--cov/--fail-under`، و`frontend/vitest.config.ts` بلا `thresholds`.
+- **لا job للـ visual regression**: `playwright.visual.config.ts` لا يُستدعى من أي workflow.
+
+### 3.2 مسار الإصدار المكتوب — مكسور (الحاجز الثاني)
+
+**A. الحزمة على CI لا تبني شيئًا:**
+
+```yaml
+# .github/workflows/electron-release.yml:27-32
+- run: npm ci                       # working-directory: frontend
+- run: npx electron-builder --win --dir   # ← لا npm run build ولا PyInstaller
+```
+
+- `electron-builder` يحدّد `files: ["dist/**/*", …]` بلا `beforeBuild` hook ⇒ على runner نظيف `frontend/dist` غير موجود ⇒ `resolveIndexHtml()` (`electron-main.cjs:563-574`) لا يجد `index.html` ⇒ **نافذة فارغة**.
+- `extraResources` ينسخ **مصدر** `backend/` (لا `backend.exe`) ⇒ `backendExeCandidates()` (`electron-main.cjs:247-255`) لا يجد exe ⇒ يسقط إلى `cmd = 'python'` (`electron-main.cjs:322-327`) ⇒ على جهاز الصالون بلا Python: **لا خادم + انتظار 45 ثانية صامت** (العطل موثّق في تعليق الكود نفسه).
+- السكربت الصحيح موجود **ويُترك بلا استخدام**: `npm run electron:pack` = `npm run build && electron-builder --dir`.
+
+**B. لا يوجد أمر بناء واحد، وREADME يشير إلى ملف غير موجود:**
+- `README_RUN_PROJECT.md:216-223` يقول «نفّذ `build-windows.bat`» — **غير موجود** (0 نتائج بحث).
+- الموجود: `frontend/build-portable.ps1` (يبني يدويًا: ينسخ `dist/` + **مصدر** الباك، ثم يقول في السطر 82-84 «The backend needs to be built separately with PyInstaller … ثم انسخ يدويًا») — أي **مساران مختلفان للتغليف** (`resources/backend` مقابل `resources/app/backend`).
+- `backend/backend.spec` موجود (PyInstaller) — لكن **لا سكربت** ينفّذه ضمن CI أو ضمن أمر موحّد.
+
+**C. الحزمة القديمة شُحنت بملف `.env`** — `SalonPro_External/app/resources/app/backend/.env` (587 بايت). الإعداد الحالي يستبعده؛ يلزم بوابة فحص حزمة تمنع عودته.
+
+**D. مفتاح التحقق للتحديث** يُقرأ من مجلد قابل للكتابة قبل المضمّن (`electron-main.cjs:422-434`) ⇒SYS-041 مفتوح.
+
+### 3.3 البيئة والأسرار
+
+- `backend/.env.example` (21 سطرًا) ناقص: `REDIS_URL` (`config.py:138`)، `TOTP_ENFORCEMENT_ENABLED` (`config.py:78`)، `SALON_DATA_DIR` + `SALON_EXTERNAL_DIR` + `EXTERNAL_DATA_DIR` + `UPLOADS_DIR` + `PDF_DIR` + `RECEIPT_DIR` (تقرأها `core/paths.py` مباشرة عبر `os.getenv`).
+- `scripts/scan_secrets.py` + `.gitleaks.toml` موجودان، والماسح **مربوط في CI** ✔. ولا `.env` متتبَّع في Git ✔.
+- `backend/requirements.txt` مثبّتة بدقة (مع تعليل لكل تثبيت) **عدا 6 نطاقات مفتوحة**: `requests`, `reportlab`, `slowapi`, `pandas`, `openpyxl`, `rapidocr-onnxruntime` ⇒ builds غير قابلة للتكرار.
+
+---
+
+### 3.4 البناء الفعلي (تم تشغيله في هذه الجلسة)
+
+`npx vite build` داخل `frontend/` — **نجح (exit 0)**، مع تحذيرين حقيقيين:
+
+| القياس | القيمة |
+|---|---|
+| حزمة `frontend/dist` | 128 ملف / **5.98MB** |
+| `index.html` | 9.5KB ✔ |
+| أكبر chunk | `locales-owner-*.js` = **533KB** (تجاوز حد 500KB ⇒ تحذير البناء) |
+| تاليها | `reports-vendor` 412KB (recharts) · `index` 400KB · `jspdf.es.min` 389KB · `radix-vendor` 269KB · `settings` 241KB · `html2canvas` 194KB |
+
+**تحذير 1 — حمولة الترجمة تُحمَّل مع كل مستخدم:** chunk `locales-owner` وحده 533KB، لأن namespace `owner` = 646KB من أصل 903KB، وكل ملفاتي لـ i18next تُستورد **ثابتًا** في `frontend/src/i18n/index.ts:5-28` ⇒ **كل مستخدم — حتى على شاشة الدخول — ينزّل 903KB ترجمة**. (SYS-072 مفتوح؛ القياس الآن رقمي من الحزمة الفعلية لا تقديري.)
+
+**تحذير 2 — تقسيم كسول غير فعّال في feature الصندوق (INEFFECTIVE_DYNAMIC_IMPORT):**
+```
+src/features/cashbox/components/CashboxLedgerTab.tsx
+src/features/cashbox/components/CashboxMonthlyReport.tsx
+src/features/cashbox/components/CashboxOverviewTab.tsx
+```
+كلٌّ منها يُستورد **ديناميكيًا** في `features/cashbox/components/lazyTabs.tsx` **وأيضًا ثابتًا** في `features/cashbox/index.ts` ⇒ Dynamic import لا ينقل الوحدة إلى chunk منفصل،fetcher صفحة الصندوق تحمل التبويبات الثلاثة معًا. ⇒ **تصحيح**: حذف الاستيراد الثابت من `index.ts` (سطر واحد لكل تبويب) — ربح حقيقي في زمن التحميل، بلا تغيير سلوكي.
+
+> ⇒ الخلاصة: **بناء الواجهة سليم**؛ المشكلة ليست في البناء بل في (أ) مسار الإصدار الذي لا يستدعيه، (ب) حمولة الترجمة، (ج) تقسيم feature الصندوق.
+
+### 3.5 ما كشفه وكيل «جاهزية التسليم» (مقايَس فعليًا — Cross-check)
+
+> الوكيل نفّذ البوابات فعليًا. **النتائج المُقاسة:** `tsc --noEmit` = **PASS** (0 أخطاء، 193s) · `npm run lint` = **FAIL** (4 أخطاء، 19 تحذير، 99s) · `pytest --collect-only` = **1743 اختبارًا، 0 أخطاء** (217 ملفًا) · `vitest list` = **180 ملف اختبار** (نُفِّذ منها 4 ملفات = 117 اختبارًا كلها خضراء؛ **176 ملفًا لم تُنفَّذ** ⇒ لا يمكن إعلان المجموعة خضراء).
+> ⚠️ آلة مشغولة 100% بـ 15 عملية node لعملك المتزامن (خادم `next dev` لمشروع Leon-Upvc ووكيل آخر) — لم يُقتل أي عمليتك.
+
+**حاجزان جديدان لم يكونا في أي تدقيق سابق:**
+
+| # | البند | الأثر | الدليل |
+|---|---|---|---|
+| **B1** | **التطبيق المُحزَّم لا يستطيع إقلاع الـ backend**: `SECRET_KEY` و`FIRST_SUPERUSER_PASSWORD` مطلوبان بلا افتراضي، و`env_file=".env"` نسبي لمسار التشغيل، وElectron يمرّر `DATABASE_URL` فقط، وelectron-builder **يستبعد `**/.env`**، و`build-portable.ps1:68` يحذف `.env`، ولا شيء في `backend/app/**` يكتب `.env` وقت التشغيل | `ValidationError` عند الاستيراد ⇒ **لا خادم** ⇒ التطبيق لا يعمل على جهاز الصالون | `backend/app/core/config.py:36,96,202` + `frontend/electron-main.cjs:312-333` + `frontend/package.json:67` |
+| **B4** | **`npm run lint` يفشل**: 4 أخطاء — 3 منها `react-hooks/rules-of-hooks` في `useHideSalaries.ts:54,73,74` (استدعاء `useAuth`/`useQuery` بعد return شرطي) وواحد `unused-imports` في `InvoicesDialogs.tsx:47` | **بوابة `frontend-lint` تحجب كل PR من هذا الفرع** — والسبب هو commit الطرف `d823b85` | مخرجات `npm run lint` الفعلية |
+
+**حاجزان أمنيّان جديدان:**
+
+| # | البند | الدليل |
+|---|---|---|
+| **B6** | **JWT إداري حقيقي في تاريخ Git** (`backend/tok.txt`، commit `97e9b20`، subject=admin) — الملف حُذف من الشجرة لكن القيمة باقية في التاريخ ⇒ **تدوير `SECRET_KEY` إلزامي قبل التسليم** (`scripts/rotate_secret_key.py` موجود لهذا الغرض) | `.gitleaks.toml` (ملاحظة 7) |
+| **B7** | `.env.example` يسلّم `SECRET_KEY` تجريبيًا **طوله 50 حرفًا ⇒ يمرّ فحص `weak_defaults`**، مع `SEED_DEMO_DATA=true` وكلمة superuser قوية المظهر ⇒ **كلها مقبولة في الإنتاج** | `backend/.env.example:3,5,14` + `config.py:230-248` |
+
+**حاجزان في التحديث والإصدار:**
+
+| # | البند | الدليل |
+|---|---|---|
+| **B8** | حزمة التحديث لا تحتوي الـ backend إطلاقًا (تُضغط `resources/app` فقط) ⇒ **لا يمكن تحديث الـ backend على أجهزة الصالون أبدًا** | `electron-release.yml:43-45` + `electron-main.cjs:488` |
+| **B9** | المقارنة بين الإصدارات **نصية** ⇒ `1.10.0 < 1.9.0` ⇒ التحديث لا يُعرض أبدًا بعد 1.10 | `electron-main.cjs:460` |
+| **B10** | CI يشغّل Python **3.12** بينما بناء سطح المكتب على **3.14** ⇒ حزم مختلفة (`rapidocr-onnxruntime`)، وخطأ `Africa/Cairo` الموثّق في `requirements.txt` لا يُختبر إلا على Linux | كل الـ workflows + `backend/requirements.txt:78-84` |
+| **B11** | `fix/financial-rules-ceremony-regressions` متأخر **87,131 سطرًا** (327 ملفًا) ⇒ **الدمج الساذج سيُرجع عملًا حاليًا**؛ تحتاج rebase | `git diff --stat HEAD fix/financial-rules-ceremony-regressions` |
+| **B5** | `.gitleaks.toml` **موجود** (تعليق CI الذي ينفي وجوده **خاطئ**)، واستثناؤه `^backend/tests/` يُعفي **شجرة اختبارات الباك كاملة** من فحص الأسرار | `.gitleaks.toml` + `ci.yml:446-448` |
+
+**قياسات إضافية:** `Settings` يقرأ **44** متغيرًا و`.env.example` يوثّق **18** ⇒ **26 متغيرًا غير موثّق** (أهمها `REDIS_URL` و`TRUSTED_PROXY_IPS` و`TOTP_*` و`ARGON2_*`) · لا `concurrency` ولا `timeout-minutes` في أي workflow · لا action مثبّت بـ SHA · `accessibility.yml` خارج سلسلة `needs:` ⇒ انحدار a11y لا يحجب إصدارًا · لا `permissions:` على مستوى الـ workflow · `scan_secrets.py` **ينتهي بعد 120s** (while توثيقه يقول 6 ثوانٍ) لأن `SKIP_DIRS` لا يتخطى `backend/logs` و`backend/backups` · انحراف إصدارات: frontend 1.1.0 / public-site 1.0.0 / root 1.0.0 / **backend بلا إصدار**، و`VITE_APP_VERSION` غير معرّف ⇒ بيانات الإصدار `undefined` في الحزم · `backend.spec:229` `console=True` ⇒ نافذة كونسول عند كل تشغيل على Windows · `electron-csp.cjs:44` يسمح بـ `'unsafe-inline'` بينما CSP الباك لا يسمح.
+
+---
+
+
+> قاعدة: لا حذف بلا دليل مرجعي واحد على الأقل (grep/import/CI/تتبّع Git). كل «حذف» مُصنّف بدرجة الثقة.
+
+### 4.1 حذف فوري — أدلة قاطعة
+
+| المسار | العدد/الحجم | الدليل |
+|---|---|---|
+| `backend/test_*.db`, `-shm`, `-wal` | **49 ملف / 36.9MB** | مخلّفات pytest داخل جذر الباك؛ غير متتبَّعة |
+| `frontend/tsconfig.tsbuildinfo`, `frontend/tsconfig.node.tsbuildinfo` | 2 ملف | كاش بناء **متتبَّع في Git** |
+| `frontend/_oprep_keys.txt` | 1 ملف | كاش تدقيق i18n **متتبَّع** |
+| `backend/package.json` + `package-lock.json` | 2 ملف (143KB) | `backend/app/core/db.py:3-4`: «Prisma logic has been removed»؛ ولا `import` لأي من chart.js/puppeteer/stimulsoft/qrcode.react/prisma |
+| `backend/probe.py` | 411 بايت | استعلام SQLite مباشر بطباعة نتائج |
+| `backend/mktoken.py` | 237 بايت | **يُصدر توكن وصول صالح لأي `subject`** من `.env` — أداة متتبَّعة |
+| `backend/app.db`, `db.sqlite3`, `salon_pro.db`, `salon.db`, `salon_pro.db.pre-*.bak` | 5 ملف 0 بايت | قواعد فارغة/نسخ احتياطية فارغة |
+| `git rm -r --cached .review/` | **211 ملف / 31.2MB** | متتبَّعة رغم `.gitignore:59` — نقطة حجم كبيرة في المستودع |
+| `.git/objects/68/tmp_obj_w004kp` | كائن تالف | `git gc --prune` |
+| `DESIGN_AUDIT.md` (جذر) | 15.9KB | **قالب غير مملوء** («الحالة: Template / Not yet audited») — أسوأ بند قيمة/حجم في المجموعة |
+| 7 نسخ مكرّرة من `PAGE_AUDITS/*.md` (appointments, approvals, customers, invoices, owner-dashboard, pos, reception-board) | ~120KB | النسخة الغنية في `AUDIT_V3.1/PAGE_AUDITS/` (4–7× أكبر، مبنية على أدلة، وتنتقد النسخة الجذرية) |
+| `audit-report.html` (جذر) | 21.2KB | تصيير HTML ثابت لتقرير شُحنت مصدَره — لا يمكن إعادة توليده |
+
+### 4.2 أرشفة — تُنقل ولا تُحذف
+
+| المسار | الحجم | الوجهة | السبب |
+|---|---|---|---|
+| `.review/` (بقية الملفات) | 30.4MB | `docs/audit/2026-12/review/` | مخرجات مراجعة نقدية |
+| `.audit-shots/` | 10.0MB / 76 ملف | `docs/audit/2026-12/shots/` | 24 PNG من 2026-12-14/15 (قبل 24 commit) + JSON يلتقط `cash_balance: 18936.36` لقطة زمنية |
+| `.impeccable/` | 6.3MB / 78 ملف | `docs/audit/2026-12/impeccable/` | 6 `.md` critiques تُحفظ؛ **~90% من البايتات PNG قابلة لإعادة التوليد** |
+| `AUDIT_V3.1/` + `AUDIT_V3.1_HR_INVENTORY/` + `AUDIT_V3.1_BARBER/` + `AUDIT_V3.1_MANAGER_SETTINGS/` + `PAGE_AUDITS/` | ≈7.6MB / 207 ملف | `docs/audit/2026-12/<area>/` | **سجل الإصلاح** (35 دفعة تنفيذ + 44 تقرير وكيل) — لا بد من إبقائه، لكن **يجب تتبّعه في Git** |
+| `PROJECT_DISCOVERY.md` (4 نسخ) | ≈60KB | `docs/audit/2026-12/` | النسخ الجذرية **قديمة**: تدّعي «Vite 5+» بينما المشروع Vite 8 |
+| `FINANCE_PAGES_AUDIT_SUMMARY.md` | 10.5KB | `docs/audit/2026-12/` | **قِيم سطرية قديمة**: Cashbox 1,017→748، PayrollArchive 1,112→503 |
+| `mockups/*.html` (3 ملفات) | ≈62KB | `docs/audit/2026-12/mockups/` | mockups ثابتة من 2026-12-16 لواجهات أُعيد بناؤها |
+| `frontend/scripts/live-*-check.mjs` (8) + `shot-*.mjs` (5) | — | `tools/dev/` | أدوات أحادية الاستخدام |
+| `frontend/build-portable.ps1` + `build-external.ps1` + `rebuild.ps1` | — | `tools/release/` | procedures قديمة تتعارض مع electron-builder |
+
+### 4.3 قرار مطلوب منك — مصير التوثيق
+
+| المسار | الحجم | الخيارات |
+|---|---|---|
+| `docs/reports/*.md` (**100 ملف محذوف في الشجرة، 11.1MB في HEAD**) | 40 تقرير عربي + 8 سكربتات أدلة + 52 لقطة | (أ) استرجاع كما كانت، (ب) أرشفة + `docs/audit-index.md`، (ج) حذف بعد تلخيص |
+| أدلة التدقيق `AUDIT_V3.1*/` + `PAGE_AUDITS/` (**غير متتبَّعة**) | ≈7.6MB | **يجب `git add`** — وإلا فالـ commit يحذف 100 ملف متتبَّع ويستبدلها بـ 0 |
+| `MASTER_PROJECT_AUDIT.md` | 65.5KB | **احتفظ** — السجل الوحيد الكامل بـ 126 مُعرّفًا؛ أضف عمود حالة بتاريخ |
+| `root package.json` + lock (132.9MB `node_modules`) | 3 حزم غير مستوردة | حذف كامل، **أو** تحويله إلى `tools/audit/package.json` لإبقاء Lighthouse |
+
+### 4.4 جرد تفصيلي على مستوى الملف (نتائج وكيل الاستيراد)
+
+> الطريقة: بناء **رسم استيراد حقيقي** (AST/Regex) من نقاط الدخول `frontend/src/main.tsx` و`backend/app/main.py` و`public-site/src/main.tsx`، مع تتبّع الحواف الساكنة والديناميكية و`export … from` و`import()`، ثم بحث مرجعي شامل في كل المستودع (بما فيه `backend/scripts` و`alembic` و`tests`).
+> **تصحيحان بارزان أجراهما الوكيل أثناء العمل:** (أ) CSS ليست ميتة — `styles/index.css:24-27` يستورد `tokens/base/legacy/data-table`، وبوابة المستودع نفسها `prune-dead-css.mjs --check` ⇒ «would remove 0 rule(s)» ⇒ **لا تنظيف CSS متاح**؛ (ب) `app/models/__init__.py` **حمول** — أي استيراد `app.models.X` ينفّذه، وهو يسجّل `ActivityLogArchive` الذي **لا** يستورده `app/db/base.py` ⇒ حذفه يسمح لـ Alembic أن يقترح `drop_table activity_log_archive`.
+
+**الفرونت — 30 ملفًا ميتًا فعليًا (0 مستورد، 0 مرجع شامل):**
+
+| المجموعة | الملفات | الملاحظة |
+|---|---|---|
+| براميل (barrels) ميتة | `lib/{access,core,domain,export,format,media,money,print,site,theme}/index.ts` + `types/index.ts` (11) | لا أحد يستورد الـ barrel؛ أعضاؤه يُستوردون بمسار مباشر |
+| أعضاء يموتون بسبب barrel ميت | `lib/core/query.ts`, `lib/core/toast.ts`, `lib/domain/bookings.ts` (10KB), `lib/export/{activityLogCsv,activityLogExcel,reportCsv,utils}.ts`, `lib/format/formatters.ts`, `lib/money/finance.ts`, `lib/theme/{tokens,typography}.ts` (11) | المستورد الوحيد هو barrel ميت |
+| نسخ مكرّرة من مكوّن حيّ | `components/shared/SkeletonCard.tsx` (الحيّ: `components/shared/PremiumUI.tsx:242` — 20 ملفًا يستورده)، `components/shared/SkeletonBlock.tsx` (الحيّ: `pages/owner/EmployeeReports.tsx:177`)، `hooks/useDebounce.ts` (الحيّ: `pages/cashier/schedule/Toolbar.tsx:40`) | حذف النسخة الميتة لا يمس السلوك |
+| أخرى | `features/invoices/constants.ts`, `features/reports-dashboard/components/index.ts` (المتتبَّع الوحيد)، `services/notificationService.ts`, `services/searchService.ts`, `lib/money/expenseCategories.ts` | 4 منها **غير متتبَّعة ⇒ الحذف غير قابل للاسترجاع** |
+
+**الباك — 16 وحدة ميتة (20.1KB):** `api/v1/endpoints/admin.py` (راوتر لا يُضمَّن أصلًا في `api/v1/api.py`) · `core/db.py` (نفسه يقول «deprecated») · **`utils/pdf_generator.py` (مكسور: `@router.get` على `router` غير معرَّف ⇒ `NameError` عند الاستيراد)** · `db/identifiers.py` (`assert_valid_identifier` لا تُستدعى) · `models/user_preference.py` (alias) · `schemas/{user_preference,preference,notification,user,token,barber_presence,service_product,invoice_adjustment,invoice_payment,inventory_service}.py` (10 — منها `schemas/inventory_service.py` **يعيد تعريف** `add_stock/remove_stock/adjust_stock` من الخدمة الحقيقية، و`schemas/notification.py`/`schemas/user.py` تحجبان `notification_simple`/`user_role` الحيّتين ⇒ **أعلى نسبة تضليل لكل بايت في الباك**) · `services/appointments/persistence.py` (6.1KB — **يحتاج قرارك**: قد يكون استخراجًا متروكًا).
+
+**سكربتات الباك — 7 سكربتات أحادية التطبيق مؤرشَّفة:** `backfill_expense_business_date.py`, `backfill_expense_cash_transactions.py`, `backfill_invoice_cash_transactions.py`, `repoint_legacy_barber_fks.py`, `verify_index_migration.py`, `verify_inventory_migration.py`, `audit_ws_broadcasts.py` (مستبدل بـ `audit_sync_broadcasts.py` المربوط في CI) — لكلٍّ منها هجرة Alembic موجودة.
+⚠️ **شرط الحذف:** الـ 3 backfills تصلح صفوفًا قديمة؛ تُحذف فقط بعد تشغيلها بدون `--apply` على نسخة الإنتاج ⇒ **0 صفوف**. + `seed_ops_data.py`/`seed_reports_data.py` (49KB، يشيران someهما فقط).
+
+**قيود مهمة — لا تحذف رغم «البدون مراجع»:**
+`app/models/__init__.py` (حمول) · `app/db/base.py` · `app/models/activity_log_archive.py` · `app/services/upload_cleanup_service.py` (يستورده سكربت + اختبار) · كل `__init__.py` · `frontend/src/styles/*.css` (مستوردة) · `frontend/src/features/pos/README.md` (**دقيق — كل الـ 22 مسارًا موثّق موجودة**) · `frontend/src/test/a11y/e2e/global-setup.ts` (يستدعيه ملفا Playwright config — رسم الاستيراد لا يراه) · `public-site/src/lib/mockCatalog.ts` (مربوط بـ `isDemoRequested` ومُختبَر في `contracts.test.mjs`).
+
+**الموقع العام — أنظف منطقة:** 0 ملفات يتيمة، كل الأصول الـ 14 مُستخدمة. حذف اختياري: `public/llms.txt` و`public/.well-known/ai-catalog.json` (0 مرجع، 944 بايت).
+
+**تكرار حيّ = أهداف إعادة هيكلة (لا حذف!):** `invoice_totals.recompute_invoice_totals` المعتمد في **2 من 3** مسارات كتابة فقط (و`invoices.py` يحسب inline بحساب مختلف — **انحراف دلالي بسبب VAT**، قرارك) · `_generate_invoice_no` معرَّف مرتين · `_money` معرَّفة في **10 ملفات** بينما `app/core/money.py` مستخدَم في ملفين فقط · `log_activity` في خدمتين حيّتين · `validate_denominations` · `normalize_phone` · `get_upload_path` · `reopen_month` · `get_payroll_period_lock` · `delete_customer` … (15 اسمًا مكررًا، كلها حيّة ⇒ **حذفها يكسر مسارًا**).
+
+**مهمّتان — ليستا ميتة بل عمل حيّ:**
+- `scripts/find_bool_defaults.py` (الجذر) ما زال يرصد **13 مخالفة حيّة** في 6 هجرات (`a3d6e8f0b1c2`, `hidesal20261`, `p5c6d7e8f9a0`, `pgsplit20261`, `setsec20261`) ⇒ **حاجز Postgres حقيقي، لا كود ميت** (خادمه `backend/scripts/fix_bool_defaults.py`).
+- `scripts/investigate_fk_violations.py` يبلّغ عن **58 مخالفة FK** في قاعدة production-shaped ⇒ قد يكون عمل FK غير مكتمل — يحتاج تشغيلًا read-only على نسخة حالية.
+
+### 4.5 ملفات يجب **عدم** حذفها
+
+- `design-system/salon-management-pro/MASTER.md` → **مرجع حي** (مصدر الحقيقة للـ UI).
+- `DESIGN.md`, `PRODUCT.md`, `PRODUCTION_DESIGN_SYSTEM.md` → متتبَّعة وحديثة.
+- `.opencode/skills/` (31 مهارة، 487 ملف) → **مكتبة مهارات المشروع** — تُفعَّل (§6) لا تُحذف.
+- `backend/scripts/*` (30 سكربت) → **بوابات CI حقيقية** (`audit_authorization.py`, `verify_postgres_schema.py`, `verify_migration_head.py`, `seed_million_rows.py`, `audit_sync_broadcasts.py`…).
+- `scripts/scan_secrets.py`, `scripts/rotate_secret_key.py`, `.gitleaks.toml`, `.github/workflows/*`.
+
+**المحصّلة:** ≈**147MB** بصمة حذف/أرشفة بحسب وكيل الاستيراد (132.9MB `node_modules` جذر + ≈13.8MB artifacts تدقيق/لقطات) **+ 36.9MB** قواعد اختبار في جذر الباك ⇒ **≈184MB** قابلة للاسترداد، مقابل أرشفة ≈55MB من artifacts تدقيق إلى مكان واضح. **الكود المصدري الميت نفسه ≈0.2MB عبر ≈90 ملفًا فقط** — أي أن المشكلة الحجمية فيArtifacts لا في الشيفرة.
+
+---
+
+## 5. قابلية التوسع
+
+### 5.1 الحكم
+
+المشروع آمن اليوم كـ **عملية واحدة، فرع واحد، ملف SQLite واحد، صالون واحد ≤10 مستخدمين متزامنين** — وليس أكبر. لكن **المشاكل ليست معمارية**: البنية التي تنهار عادة (pooling، WAL، حدّ معدل، fan-out، قفل الجدولة، N+1، تقسيم الحزمة) **منجزة بشكل ممتاز**. السقف الأول ليس طلب/ثانية — بل **العامل الثاني**.
+
+### 5.2 جدول السقوف
+
+| البُعد | السقف الحالي | الدليل | ما ينكسر أولًا | الإصلاح |
+|---|---|---|---|---|
+| **العاملون** | README ينصح `--workers 4` بلا Redis | `README_RUN_PROJECT.md:184-189`؛ `main.py:79-82` (المجدول ON افتراضيًا) | 4 مجدولات × 12 مهمة؛ حصة حدّ المعدل ×4؛ realtime مكسور؛ سباق ترحيل رباعي | إما تثبيت `--workers 1`، أو `REDIS_URL` + `SCHEDULER_ENABLED=0` على N−1 — **وتوثيقه في `.env.example`** |
+| **حجب حلقة الأحداث** | 10 من 22 handler متزامن تنفّذ DB على الحلقة | `appointments.py:1614,1800,1945`، `barber_queue.py:194`، `employee_documents.py:116`، `imports.py:20,112`، `profile.py:54`، `business_settings.py:1032`، `barbers.py:247` | استعلام بطيء يُجمّد كل الطلبات ونبض WebSocket | تحويلها إلى `def` (threadpool) — لا `run_in_threadpool` في المشروع اليوم |
+| **قائمة الفواتير** | فرع offset يحمّل **الكل** ثم يقسّم في Python | `invoices.py:1034-1053` (joinedload ×3 + selectinload) | OOM/بطء عند ~50 ألف فاتورة | توسيع فرع keyset الموجود أصلًا (`:1023-1031`) |
+| **حدّ المعدل/قفل الحساب** | Redis؛ وبديل per-process | `limiter.py:61-85,345-357`؛ `account_lockout.py:54-59` | عند N=4: 20 محاولة/60ث بدل 5، والتاريخ يُمحى كل إعادة تشغيل | Redis أو `workers=1` |
+| **المجدول** | 12 مهمة، قفل Redis compare-and-delete | `main.py:449-572`؛ `scheduler_lock.py:78-122` | بلا Redis: 4 نسخ من كل مهمة (واتساب مكرر، إغلاق وردية ×4) | `REDIS_URL` أو `SCHEDULER_ENABLED=0` |
+| **Fan-out WebSocket** | Redis pub/sub، بديل محلي | `websocket.py:206-229` | كاشير على عامل 2 لا يرى تحديث لوحة POS من عامل 1 | `REDIS_URL` (المنفَّذ أصلًا — يكفي تفعيله) |
+| **ذرّية الطلب** | 14 دالة تعمل commit ≥2×؛ `create_public_booking` يعمل **3×** | `booking_public.py:633,661,674` | فشل بين 1 و2 ⇒ حجز مؤكد **وبلا إشعار** للواجهة (أعلى نقطة تعرّض للإنترنت) | معاملة واحدة + الإشعارات داخل نفس الـ commit |
+| **نمو الجداول** | `notification_logs`/`user_sessions`/`notifications` بلا تنقية | `models/notification_log.py:11`؛ `models/user_session.py:16-19` | نمو بلا سقف (صف لكل رسالة/دخول) | مهمة تنقية في المجدول (البنية موجودة) |
+| **الترحيل** | 164 هجرة، رأس واحد، بلا تصادم | تحليل AST لـ `backend/alembic/versions` | لا شيء اليوم | **نسخة احتياطية قبل `alembic upgrade`** (`migrate_on_startup.py:191-244` لا ينسخ؛ `backend/backups/` فيه 13 نسخة يدوية فقط) |
+| **حجم الملفات** | 21 ملف باك >600 سطر، 37 ملف فرونت | `exports.py` **4086** · `pos_shifts.py` 2035 · `invoices.py` 1911 · `appointments.py` 1853 · `payroll.py` 1691 | تعارض دمج + imports من service إلى api | تقسيم `exports.py`؛ قلب الاعتماد `pdf_service` |
+| **حدود الطبقات** | 3 استيراد service→api و1 crud→service | `services/payroll_discharge_service.py:329`؛ `services/scheduled_reports.py:125,228`؛ `crud/core_business.py:17` | دورات استيراد | عكس الاعتماد |
+| **وصول بيانات الواجهة** | 133 ملف × 500 موضع `api.*` + 189 `queryKey` | لا يوجد Query Key Factory | إبطال يدوي ⇒ لوحات قديمة | مصنع query keys + `invalidateQueries` |
+| **الحزمة** | `framer-motion` **استيراد ثابت** في الراوتر المحمّل | `app/router.tsx:18` | حزمة `motion` تصل لشاشة الدخول | تحميل كسول |
+| **تبعيات ميتة** | `@fullcalendar/*` معلنة و**صفر استيرادات** | `frontend/package.json` | وزن install/lock فقط | إزالة |
+
+### 5.3 أكبر 8 بنود توسّع (بترتيب الأثر/الجهد)
+
+1. **اجعل النشر متعدد العوامل آمنًا أو امنعه** (M) — `README` ينصح 4 عوامل بلا Redis. **اختبار قبول:** اختبار يفتح التطبيق بـ `REDIS_URL` غير مضبوط و`SCHEDULER_ENABLED=0` ويتأكد أن المجدول معطّل؛ + اختبار توثيق يقرأ `.env.example` ويؤكد وجود المتغيرين.
+2. **أصلح فرع offset في `GET /invoices`** (S) — **اختبار قبول:** عدّاد SELECT ثابت (≤5) عند 50 و5000 فاتورة.
+3. **وظيفة تنقية لـ `notification_logs` + `user_sessions` + `notifications`** (M) — **اختبار قبول:** زرع 100 صف منتهٍ وتشغيل المهمة ⇒ 0 متبقٍ مع بقاء غير المنتهي.
+4. **اقتلع نمط `async def` + SQL متزامن** (M) — قاعدة lint: لا `async def` يحتوي `db.` — **اختبار قبول:** lint + اختبارات السلوك دون تغيير.
+5. **اجعل `create_public_booking` معاملة واحدة** (S) — **اختبار قبول:** حقن فشل في إنشاء الإشعار ⇒ لا موعد محفوظ.
+6. **سدّ فجوة تسلسل SQLite (CAS + `BEGIN IMMEDIATE`)** (M) — 4 مواقع `.with_for_update()` صامتة بلا أثر على SQLite (`invoice_number_service.py:82`, `appointments/templates.py:73`, `booking_public.py:531,587`, `pos_shifts.py:1878`) — **اختبار قبول:** سحبتان متزامنتان لا تمرّان معًا في فحص السحب.
+7. **قسّم `exports.py` (4086 سطر)** (L) — `scheduled_reports.py` يستورد منه ⇒ صار على المسار الحرج. **اختبار قبول:** اختبارات التصدير تمرّ دون تغيير + فحص ساكن «لا service يستورد من api».
+8. **مصنع query keys + ترحيل 500 موضع** (L) — **اختبار قبول:** `queryKey: [` خارج المصنع = 0 + اختبار أن mutation يُبطل لوحة.
+
+---
+
+## 6. ديون i18n / RTL / a11n (مقاسة)
+
+### 6.1 i18n — لا مفاتيح ناقصة إطلاقًا
+
+| المقياس | القيمة |
+|---|---|
+| ملفات اللغة | 24 (12 نطاقًا × ar/en) |
+| مفاتيح ar / en | **6,638 / 6,638** |
+| مفاتيح ناقصة في en | **0** |
+| مفاتيح ناقصة في ar | **0** |
+| نطاقات غير متطابقة | **0 من 12** |
+| حمولة الترجمة الخام | ar 517KB + en 408KB = **903KB** (`owner.json` وحده 646KB = 70%) |
+| استدعاءات `t(` | 7,793 |
+
+> ⇒ **تصحيح مهم:** ادعاء «الإنجليزية جزئية» في التدقيق القديم كان مبنيًا على استنتاج غير محقّق. التوازن ar↔en **كامل**؛ الدين المتبقي = **نصوص مثبَّتة داخل الكود**.
+
+**نصوص عربية مثبَّتة تتجاوز i18next:** **1,159 سطرًا في 108 ملفات** (تنخفض من 1,711؛ تحسّنت من 1:3.7 إلى 1:6.7 مقابل 7,793 استدعاء `t(`).
+الأعلى: `app/route-registry.tsx` **151** (عناوين القوائم وفئات الصلاحيات — SYS-099) · `features/hr/utils/constants.ts` 89 · `features/settings/addressSuggestions.ts` 54 · `features/expenses/constants.ts` 52 · `lib/site/content.ts` 52 · `lib/domain/workingHours.ts` 40 · `lib/money/expenseCategories.ts` 38 · `pages/barber/BarberEarnings.tsx` **36** (أسماء وسائل الدفع — SYS-091) · `features/cashbox/utils/cashboxHelpers.ts` 31.
+**نصوص المكوّنات المشتركة (SYS-092):** `components/shared/AsyncState.tsx:34,79,82` و`components/shared/EmptyState.tsx:95` — قيم افتراضية عربية داخل مكوّن مشترك.
+
+### 6.2 RTL — الأداة نفسها مضلِّلة
+
+| المقياس | القيمة |
+|---|---|
+| ما يعلنه `frontend/scripts/audit-rtl.mjs` | 599 صنف في 375 ملفًا |
+| **إيجابيات كاذبة** (`border-line` و`border-raised`… تُطابَق مع `border-l`/`border-r`) | **524** |
+| **الصنفات الفيزيائية الحقيقية** | **75** (62 منها في كود الإنتاج عبر 42 ملفًا) |
+| حارس RTL: قائمة المراقَب | `ml- mr- pl- pr border-l border-r scroll-*` — **`left-`/`right-` غائبة** رغم أن تعليق `:88` يقول إنها مراقَبة |
+| خط الأساس المعلن | 145 | 
+| العدد الفعلي المراقَب | **16** ⇒ **هامش 129 ⇒ الحارس لا يستطيع أن يفشل** |
+| `left-*`/`right-*` غير مراقَب | **61 في 31 ملفًا** (`PermissionsModal` 6، `Login.tsx` 6، `BarberColumn` 5، `cashier/schedule/DayBoard` 5) |
+| `dir="ltr"` | 429 موضعًا — **أغلبها صحيح ومقصود** (أرقام/مبالغ/كود). المشكلة الوحيدة: درج الموبايل `router.tsx:331` مثبّت على الحافة اليمنى (SYS-093) |
+
+**الأعلى في القائمة:** `components/ui/sheet.tsx` · `features/schedule/components/DayBoard/SlotDropZone.tsx` · `pages/common/Login.tsx` (SYS-095) · `components/ui/dialog.tsx` (SYS-094) · `components/ui/time-picker.tsx` · `features/bookings/components/BookingCardFull.tsx` · `components/ui/select.tsx` + `dropdown-menu.tsx` (SYS-088).
+
+### 6.3 a11y — الأدوات موجودة، والباب نصف ميت
+
+- **9 ملفات a11y**: 8 specs Playwright+axe في `frontend/src/test/a11y/e2e/` (login, pos, appointments, owner-dashboard, payroll, financial, narrow-viewport, extra-pages) + وحدة Vitest `src/test/a11y/pos.test.tsx` + `jest-axe` في `features/customers/__tests__/`.
+- **الباب E2E لا يعمل**: `vitest.config.ts:24` يستثني `src/test/a11y/e2e/**`،/workflow الكامل في `frontend/.github/workflows/accessibility.yml` — **مسار لا يقرؤه GitHub**. النتيجة: **8 مواصفات axe موثوقة لم تُنفَّذ ولا مرة**.
+- **التغطية**: 8 صفحات من ≈74؛ غير مغطاة: العملاء، الفواتير، الصندوق، التسوية، المصروفات، الحضور، المخزون، HR، الحلاق، كل الأرشيف، الإعدادات، وكل صفحات الموقع العام.
+- **snapshot بصري واحد** فقط: `financial-a11y.spec.ts-snapshots/…win32.png` (win32 فقط).
+- أدوات موجودة غير مربوطة: `audit:rtl`, `codemod:rtl:check`, `check:tokens`, `playwright:visual`.
+
+---
+
+## 7. ديون التوثيق (تسليم‑وجهة)
+
+### 7.1 `README_RUN_PROJECT.md` — 20 من 22 عبارة صحيحة
+
+| العبارة | الحكم | الصحيح | الدليل |
+|---|---|---|---|
+| §7 «نفّذ `build-windows.bat`» | **خطأ** | `frontend/build-portable.ps1` / `rebuild.ps1` + `backend/backend.spec` | 0 نتائج بحث |
+| §2 `cd Backend` | **خطأ** | `cd backend` | يكسر على Linux/macOS بينما §6 يستهدف `/opt/salon/backend` |
+| §2 متغيرات `REDIS_URL` / `TOTP_ENFORCEMENT_ENABLED` / `SALON_DATA_DIR` | **ناقصة من `.env.example`** | أضِفها | `config.py:138,78`؛ `paths.py:20,84,140,152` |
+| §5 ترتيب مسار البيانات (6 خطوات) | **مطابق** مع تحفّظين | الخطوة 4 فرع داخل 3؛ الخطوة 6 عمليًا غير قابلة للوصول (`parents[4]` لا يرمي) | `paths.py:20-72` |
+| باقي العبارات (المنافذ، متغيرات البيئة، `/health`، 5173/3000، gunicorn، troubleshooting) | **صحيحة** | — | مطابقة للكود |
+
+### 7.2 مفقود تمامًا
+
+| الملف | الأثر |
+|---|---|
+| **`README.md` (جذر)** | **لا يوجد مدخل للمشروع إطلاقًا** — `README_RUN_PROJECT.md` دليل تشغيل لا README. أعلى ملف ناقص أثرًا. |
+| **`LICENSE`** | لا يوجد ترخيص — شروط نشر غير معرّفة، ويمنع أي استلام مؤسسي. |
+| **`CHANGELOG.md`** | لا سرد إصدارات؛ سجل التدقيق (35 دفعة) هو البديل لكنه غير متتبَّع وبمعرّفات داخلية. **دفعة 15 مفقودة من تسلسل 1..35.** |
+| `CONTRIBUTING.md` | منخفض الأثر (عمل فردي) لكن 24 commit و3 workflows و35 دفعة غير قابلة للاكتشاف. |
+| **توثيق API** | `backend/app/main.py:126-128`: في الإنتاج `docs_url=None`, `redoc_url=None`, **`openapi_url=None`** ⇒ الـ API **غير موثّق إطلاقًا** في الإنتاج رغم 491 مسارًا، ولا يوجد أي مكان يذكر أن `/docs` موجود. |
+| **وثائق مخطط القاعدة** | 74 موديل / ~76 جدول / 164 هجرة بلا ER أو مرجع. |
+| **Runbook النشر** | `docs/deployment/production.md` = **50 سطرًا / 1,983 بايت**. دقيق، لكنه ينقصه: نسخ احتياطي قبل الترحيل (SYS-034 مفتوح!), الاسترجاع، قائمة provisioning لـ `.env`، إعداد Nginx (موجود في README §6 ⇒ تعارض ملكية بين الوثيقتين)، systemd، وسم الإصدار، وإصدار Electron. |
+
+---
+
+## 8. خريطة مجموعة التدقيق
+
+| العنصر | الغلاف | متتبَّع؟ | دقيق؟ | الإجراء |
+|---|---|---|---|---|
+| `MASTER_PROJECT_AUDIT.md` (65.5KB) | 126 مُعرّفًا، المشروع كله، 2026-12-15 | **لا** | لقطة قديمة (5 من 8 P1 ما زالت مفتوحة) | **احتفظ** + عمود حالة بتاريخ |
+| `AUDIT_V3.1/` (91 ملف, 1.23MB) | 35 دفعة تنفيذ + 44 تقرير وكيل + 7 تدقيقات صفحة + مراجعة معمارية | **لا** | سجل الإصلاح بعد التدقيق الرئيسي | **احتفظ + `git add`** |
+| `AUDIT_V3.1_HR_INVENTORY/` (68 ملف, 4.97MB) | HR + مخزون + 6 تدقيقاتDomains | **لا** | مختلط | **احتفظ (أرشفة)**؛ نُقّي الـ binaries |
+| `AUDIT_V3.1_BARBER/` + `AUDIT_V3.1_MANAGER_SETTINGS/` (30 ملف) | أسطح الحلاق والإعدادات | **لا** | مختلط | **احتفظ (أرشفة)** |
+| `PAGE_AUDITS/` (18 ملف) | 18 تدقيق صفحة | **لا** | 7 منها **نسخ مختصرة** من نسخ `AUDIT_V3.1` | **احذف الـ 7 المكرّرة** واترك مؤشرًا سطرًا واحدًا |
+| `.audit-shots/` (76 ملف, 10.0MB) | 24 PNG + 5 سكربتات + JSON أدلة | **لا** | **قديم** (2026-12-14/15) | أرشفة ثم احذف PNGs |
+| `.impeccable/` (78 ملف, 6.3MB) | critiques تصميم | **6 من 78** | مختلط | احفظ الـ 6 `.md`؛ احذف PNGs (~6MB) |
+| `.review/` (223 ملف, 31.2MB) | لقطات تدقيق الصندوق | **211 متتبَّع رغم التجاهل** | قديم | **`git rm -r --cached`** + أرشفة |
+| `docs/reports/` (100 ملف, 11.1MB في HEAD) | 40 تقرير عربي + أدلة + لقطات | **متتبَّع → محذوف في الشجرة** | مُستبدَل بـ `AUDIT_V3.1*` | **احسم بقرار صريح + `docs/audit-index.md`** |
+| `PROJECT_DISCOVERY.md` ×4 | نظرة عامة | لا | **قديم** (Vite 5 ≠ Vite 8) | أرشفة |
+| `FINANCE_PAGES_AUDIT_SUMMARY.md` | 9 صفحات مالية | لا | **قديم** (أرقام أسطر لا تزال) | أرشفة/تحديث |
+| `AUDIT_REPORT_2026-12-15.md`, `CONSOLIDATED_AUDIT_SUMMARY.md` | نطاقات أضيق | لا | مُستبدَل بالتدقيق الرئيسي | أرشفة |
+| `DESIGN_AUDIT.md` | **قالب فارغ 15.9KB** | لا | — | **احذف** |
+| `audit-report.html` | تصيير HTML ثابت | لا | قديم | **احذف** |
+| `DESIGN.md`, `PRODUCT.md`, `PRODUCTION_DESIGN_SYSTEM.md`, `design-system/MASTER.md` | وثائق المنتج والتصميم | **نعم** | حديثة | **احتفظ** |
+
+---
+
+## 9. تفعيل مهارات المشروع (`.opencode/skills` → MCode)
+
+### الوضع الحالي (متحقَّق)
+
+- **31 مهارة** في `.opencode/skills/` (487 ملف متتبَّع)، بصيغة `SKILL.md` **متوافقة حرفيًا** مع صيغة MCode (`name` + `description` في الـ front-matter).
+- **لا يوجد** `AGENTS.md` ولا `CLAUDE.md` ولا `opencode.json` في أي مكان بالمستودع ⇒ لا شيء يوجّه الـ agent إلى هذه المهارات.
+- في MCode: المهارات المشتركة في `C:\Users\Ahmed\.minimax\skills\` (**المجلد غير موجود**)، ومجلدات لكل Agent في `C:\Users\Ahmed\.minimax\agents\<agent>\skills\` (**موجودة وفارغة**)، والمدمجة في `.builtin-skills`.
+- ⇒ **المهارات غير فعّالة اليوم**: لا تُحمَّل تلقائيًا ولا تظهر في `available_skills`.
+
+### خطة التفعيل (طبقتان)
+
+**الطبقة 1 — في المستودع (تبقى مع الكود، تخدم أي Agent):**
+1. `AGENTS.md` في الجذر: تعريف المنتج والبنية؛ أوامر البوابات؛ **قاعدة البيانات الخارجية** (`backend/app/core/paths.py` هو المرجع لا README)؛ **قاعدة المسار المالي الواحد**؛ قواعد RTL/i18n؛ و**قائمة المهارات الإلزامية**.
+2. ربط `design-system/salon-management-pro/MASTER.md` كمرجع إلزامي (هو أصلًا مرجع `ui-ux-pro-max`).
+3. `AGENTS.md` متتبَّع في Git (ليس في `.gitignore`).
+
+**الطبقة 2 — في بيئة MCode (تفعيل فعلي):**
+- `New-Item -ItemType Junction -Path "C:\Users\Ahmed\.minimax\skills" -Target "…\Salon-Management-Pro\.opencode\skills"` ⇒ مصدر واحد للحقيقة، وأي تعديل في المستودع يسري فورًا على كل الـ Agents.
+- بديل احتياطي: نسخ 31 مهارة (~10MB) — لكن عندها يصبح التحديث اليدوي مسؤوليتك.
+- تحقّق بعد التفعيل: ظهور المهارات في `<available_skills>` + نجاح `skill` في التحميل.
+
+### المهارات المستخدمة في هذه العملية (إثبات التفعيل)
+
+| المهارة | الاستخدام |
+|---|---|
+| `dispatching-parallel-agents` | تفويض 4 وكلاء تدقيق بنطاقات مستقلة في استدعاء واحد متوازٍ |
+| `writing-plans` | بنية التقرير + الدفعات بصيغة «مهمة/ملفات/خطوات/معيار قبول» |
+| `verification-before-completion` | كل بند يحمل دليله؛ ما لم يُتحقَّق منه مُعلَّم صراحةً |
+| `systematic-debugging` | عند تأكيد SYS-039/025/085: البحث في السبب لا في العرض |
+| `using-git-worktrees` | (مقترح) عزل كل دفعة في worktree منفصل بدل العمل على الشجرة المتسخة |
+
+---
+
+## 10. دفعات التنفيذ المقترحة (بانتظار موافقتك)
+
+| الدفعة | المحتوى | معيار القبول | الجهد |
+|---|---|---|---|
+| **D0 — تجميد الحالة** | commit/stash في الأشجار الثلاث؛ فرع `release/1.0.0` من `origin/main`؛ دمج `financial-rules-r4` و`pr3-ci-gates`؛ `git gc` | `git status` نظيف + خريطة فروع موثّقة | S |
+| **D1 — إصلاح مسار الإصدار** | `npm run build` + خطوة PyInstaller داخل `electron-release.yml` (أو استدعاء `npm run electron:pack`)؛ سكربت بناء واحد `tools/release/build-release.ps1` يبني: frontend → backend.exe → electron-builder → **فحص الحزمة** (وجود `index.html`, `backend.exe`, غياب `.env`)؛ تصحيح README §7 و`cd Backend` | حزمة تُبنى من runner نظيف وتشغّل الـ backend داخل Electron | M |
+| **D2 — التنظيف** | حذف §4.1 (§4.4 للتفصيل: 30 ملف فرونت + 16 وحدة باك + 7 سكربتات مؤرشَّفة)؛ `git rm -r --cached .review`؛ أرشفة §4.2 إلى `docs/audit/2026-12/`؛ `git add` لأدلة التدقيق؛ `.gitignore` لـ `*.tsbuildinfo` و`test_*.db*`؛ **تنفيذ root `npm install` بعد حذف `chrome-launcher`/`lighthouse` لإعادة القفل** | لا ملفات متتبَّعة غير مستخدمة؛ `git ls-files` نظيف؛ `npm ci` في الجذر ينجح | S |
+| **D3 — التوثيق والرؤية** | `README.md` جذر؛ `LICENSE`؛ `CHANGELOG.md` (من دفعات التنفيذ)؛ `docs/audit-index.md`؛ توسيع `docs/deployment/production.md` (نسخ/استرجاع/rollback/provisioning/Nginx/Electron)؛ تصحيح README_RUN_PROJECT | كل أمر في README يعمل كما هو مكتوب | M |
+| **D4 — بوابات ما قبل الإنتاج** | تثبيت الـ 6 تبعيات ranged؛ إضافة `REDIS_URL`/`SCHEDULER_ENABLED`/`TOTP_ENFORCEMENT_ENABLED`/`SALON_DATA_DIR` إلى `.env.example`؛ نسخ احتياطي قبل `alembic upgrade`؛ حدّ أدنى للتغطية؛ نقل a11y-E2E إلى workflow الجذري؛ إصلاح `audit-rtl.mjs` وخفض خط الأساس إلى 16 | كل البوابات خضراء على runner نظيف | M |
+| **D5 — P1 المتبقية** | SYS-113 (داخل D1) · SYS-039 (escape) · SYS-085 (token واحد) · SYS-025 (CAS + `BEGIN IMMEDIATE`) · SYS-001 (مسار ترسيل واحد: VAT + عمولة + حد خصم) · SYS-054 (10 handlers) · SYS-041 (المفتاح المضمّن فقط) | اختبار جديد لكل إصلاح + بوابات CI خضراء | L |
+| **D6 — قابلية التوسع** | Query Key Factory · `create_public_booking` معاملة واحدة · فرع offset في الفواتير · تنظيف الجداول · تقسيم `exports.py` · توثيق النشر متعدد العوامل | قياس: زمن استجابة التقارير + تغطية + عدّاد SELECT | L |
+
+**قاعدة التنفيذ:** كل دفعة = commit واحد (أو اثنان) + `verification-before-completion` قبل إعلان النجاح + مراجعة مستقلة (`requesting-code-review`) قبل الدمج. **لا دفعة تُغلق بتقرير فقط.**
+
+---
+
+## 11. القرارات المطلوبة منك
+
+> ✅ **القرارات المتخذة (2026-12-27):**
+> 1. **نطاق التسليم: نسخة Windows (Electron) — الإصلاح الكامل** ⇒ دفعة D1 تُبني على هذا الأساس: بناء الواجهة + `backend.exe` + فحص الحزمة + provisioning الأسرار عند أول تشغيل.
+> 2. **التوثيق: أرشفة + فهرس + تتبّع في Git** ⇒ `docs/audit/2026-12/<area>/` + `docs/audit-index.md` يربط كل تقرير قديم بخلفه، مع `git add` لمجموعة التدقيق.
+> 3. **طريقة التنفيذ: وكلاء مستقلون لكل دفعة (subagent-driven)** ⇒ كل دفعة تُنفَّذ بعامل جديد، ثم مراجعة مستقلة قبل الدفعة التالية.
+> **بقي معلّقًا (يُحسم أثناء التنفيذ):** نوع الترخيص، تدوير `SECRET_KEY` (مرتبط بـ B6)، توثيق API في الإنتاج، مصير `mktoken.py`/`probe.py`، وقرار VAT في المسودات (الأساس).
+
+| # | القرار | لماذا يغيّر التنفيذ |
+|---|---|---|
+| 1 | **هل التسليم يشمل نسخة Windows (Electron) أم Web فقط** على Nginx؟ | D1 تختلف جذريًا: لو Web فقط، تُلغى Electron من النطاق فورًا وتُختصر الخطط. |
+| 2 | **مصير الـ 100 تقرير العربي المحذوف** (استرجاع / أرشفة / تلخيص) **وهل نُتتبّع أدلة التدقيق البديلة في Git؟** | يحدد D2/D3؛ بدون التتبّع يصبح الـ commit حذفًا بلا بديل. |
+| 3 | **ترخيص المشروع** (MIT / proprietary / none) | لا يوجد `LICENSE` — يمنع التسليم لأي جهة. |
+| 4 | **هل تدوير `SECRET_KEY` مطلوب قبل التسليم؟** (`scripts/rotate_secret_key.py` موجود) | يفرض إعادة إعداد أجهزة الصالون. |
+| 5 | **طريقة التنفيذ**: وكلاء مستقلون لكل مهمة (subagent-driven) أم تنفيذ مباشر في هذه الجلسة؟ | يحدد من يكتب ومن يراجع. |
+| 6 | **`mktoken.py` / `probe.py` / `stub_env.py`**: حذف نهائي أم نقل إلى `tools/dev/`؟ | أداة إصدار توكنات لا مكان لها في مستودع مُسلَّم. |
+| 7 | **`root package.json` (Lighthouse)**: حذف أم تحويله إلى أداة قياس أداء داخل `tools/audit/`؟ | 132.9MB + أداة مفيدة. |
+| 8 | **هل توثيق API متاح في الإنتاج؟** (`/docs` معطّل الآن) | قرار: واجهة عامة أم توثيق داخلي فقط. |
+| 9 | **هل `main` يجب أن تتقدّم 170 commit** أم نطلق من الفرع الحالي بعد الدمج؟ | يحدد D0 بالكامل. |
+| 10 | **هل مسودة الفاتورة يجب أن تُحتسب بـ VAT وعمولة الحلاق مثل البيع المباشر؟** (`invoices.py:1939-1940` يقول صراحةً «drafts carry no VAT layer») | **قرار قاعدة عمل لا تقني**: توحيد المسار (SYS-001/SYS-002) يضيف VAT إلى كل مسودة إن كان القرار «نعم». لا يجوز توحيد الكود قبل حسم القاعدة. |
+
+---
+
+## 12. بروتوكول التحقق (ما يثبت أن كل دفعة نجحت)
+
+| الطبقة | الأمر | معيار النجاح |
+|---|---|---|
+| الباك | `backend\.venv\Scripts\python.exe -m pytest -q` | 0 فشل |
+| الباك/Postgres | `pytest tests/test_postgres_migration_chain.py tests/test_postgres_concurrency.py tests/test_index_usage_at_scale.py -q` | 0 فشل على Postgres حقيقي |
+| الـ drift | `alembic check` | `No new upgrade operations detected` |
+| الفرونت | `npm run lint` • `npm run typecheck` • `npm run test:run` | 0 خطأ / 0 فشل |
+| التوكنز | `npm run check:tokens` • `npm run prune:css:check` | نظيف |
+| البناء | `npm run build` (frontend + public-site) | ينجح |
+| E2E | `npx playwright test --config=playwright.smoke.config.ts` | أخضر |
+| a11y | `npm run test:a11y -- --run` + `npx playwright test --config=playwright.a11y.config.ts` (بعد نقله للجذري) | أخضر |
+| RTL | `npm run audit:rtl` + `npm run codemod:rtl:check` | خط الأساس 16 ومربوط في CI |
+| التقارير | `python backend/scripts/reports_sandbox.py up` ثم Playwright على `:5174` (باك `:18001`) | الأرقام تطابق seed الحتمي |
+| الأسرار | `python backend/scripts/scan_secrets.py` + Bandit + Gitleaks | نظيف |
+| الحزمة | بناء الإصدار + فحص الحزمة (وجود `index.html`، `backend.exe`، غياب `.env`) | ينجح |
+| الصلاحيات | `python backend/scripts/audit_authorization.py` | نظيف |
+
+> قاعدة: **لا يُكتب «تم» إلا بمخرجات فحص حقيقية.** الاختبارات الخضراء وحدها لا تُثبت أن المسارات تعمل — في هذا المستودع تحديدًا، 342 اختبارًا أخضر كانت تخفي عيوبًا في navigation-include وCSV-column وdisposed-stream.
+
+---
+
+## 13. ما لم يتم التحقق منه
+
+- **زمن التشغيل**: لم يُشغَّل السيرفر، ولم تُفتح قواعد بيانات الإنتاج، ولم تُنفَّذ هجرات، ولم يُقَس أي حمل (لا LCP/INP/CLS ولا requests/sec).
+- **سلوك Postgres الحقيقي**: كل ما ورد عن Postgres مصدره الكود وCI، لم يُشغَّل هنا.
+- **البناء**: `npm run build` بدأ في هذه الجلسة (خلفية) — نتيجته ستُضاف للملحق؛ ولم يُبنَ `backend.exe` بـ PyInstaller ولم تُحزَّم نسخة Electron.
+- **الاختبارات**: لم تُشغَّل أي مجموعة اختبارات (403+219 ملف اختبار)؛ أرقام الاختبارات في هذا التقرير من المصادر المُدرجة لا من تشغيل محلي.
+- **تدقيق التدقيق السابق**: أُعيد التحقق من **8/8 P1** و**30/75 P2** و**3/43 P3** فقط؛ الـ 45 P2 والـ 40 P3 الباقية **غير مفحوصة**.
+- **الصفحات**: لم تُفحص الـ 74 صفحة كلها؛ الفحص على العيّنات المذكورة.
+- **الصفحات التي تتطلب دخول owner**: لم تُتحقَّق آليًا (المسار البرمجي محجوب) — يلزم تأكيدك من داخل التطبيق.
+- **أرقام التقارير**: لم تُقارن بأي seed (يلزم `reports_sandbox.py`).
+- **`public-site/`**: فحص خفيف (41 ملف) بلا تدقيق عميق للـ SEO/الأداء/a11y.
+- **وكيل `advisor`**: لم يعمل (خطأ مزوّد BYOK: 403) — الاعتماد على المنسق والوكلاء وحدهم.
+- **وكيل «جاهزية التسليم» (2 من 4)**: كان لا يزال يعمل لحظة تسليم هذه النسخة. نطاقه (CI/التغليف/الأسرار/التبعيات) غُطّي في هذا التقرير **بأدلة أولية مباشرة** من المنسق: قراءة `ci.yml` + `electron-release.yml` + `accessibility.yml` + `electron-main.cjs` + `build-portable.ps1` + `requirements.txt` + `.env.example`، وتشغيل البناء الفعلي (§3.4). ستُضاف نتيجته كملحق cross-check عند انتهائه، وقد تُصحّح أرقامًا ثانوية.

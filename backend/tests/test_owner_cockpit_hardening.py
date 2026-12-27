@@ -207,3 +207,33 @@ def test_alert_destinations_are_real_routes(client, db_session):
     assert by_source["employee_documents"]["destination"] == "/manager/hr"
     assert by_source["notifications"]["destination"] == "/owner/alerts"
     assert by_source["pos_shifts"]["destination"] == "/owner/cashbox"
+
+
+def test_revoked_owner_page_is_forbidden_on_both_cockpit_endpoints(client, db_session):
+    """OWNER-05: a per-user `/owner` revocation is enforced by the API too.
+
+    The React router already hides the page, but the financial figures behind
+    it stayed readable with a valid token. Both cockpit endpoints must answer
+    403 once the page is revoked for that user.
+    """
+    headers = _owner(client, db_session, username="cockpit_revoked")
+    user = db_session.query(User).filter(User.username == "cockpit_revoked").first()
+    user.permissions = {"/owner": False}
+    db_session.add(user)
+    db_session.commit()
+
+    assert client.get(STATS, headers=headers).status_code == 403
+    assert client.get(SUMMARY, headers=headers).status_code == 403
+
+
+def test_explicit_owner_permission_true_still_reads(client, db_session):
+    """An explicit `True` never grants beyond the role gate, but it must not
+    break a legitimate owner either."""
+    headers = _owner(client, db_session, username="cockpit_allowed")
+    user = db_session.query(User).filter(User.username == "cockpit_allowed").first()
+    user.permissions = {"/owner": True}
+    db_session.add(user)
+    db_session.commit()
+
+    assert client.get(STATS, headers=headers).status_code == 200
+    assert client.get(SUMMARY, headers=headers).status_code == 200

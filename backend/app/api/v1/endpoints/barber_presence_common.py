@@ -59,7 +59,7 @@ def _working_hours_diff(before: dict, after: dict) -> str:
 # Staff allowed to view/manage leave requests on behalf of any employee.
 # Cashier (front desk) is included because the router exposes /attendance
 # (which hosts the Leaves UI) to CASHIER; barbers are scoped to themselves
-# only, and approve/reject stays restricted to require_owner_or_manager.
+# only, and approve/reject stays restricted to require_owner_manager_or_accountant.
 
 
 LEAVE_MANAGE_ROLES = {"admin", "owner", "manager", "accountant", "cashier"}

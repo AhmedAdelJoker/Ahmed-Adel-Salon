@@ -103,6 +103,70 @@ describe("useCashbox (TanStack)", () => {
     expect(payload.idempotency_key.length).toBeGreaterThan(0);
     await waitFor(() => expect(svc.getOverview.mock.calls.length).toBeGreaterThan(overviewCallsBefore));
   });
+
+  it("voids with the trimmed reason, invalidates the cashbox cache and returns false on failure", async () => {
+    const { result } = renderHook(() => useCashbox({ ledgerMonth: { year: 2026, month: 12 } }), {
+      wrapper: makeWrapper(),
+    });
+    await waitFor(() => expect(result.current.transactions).toHaveLength(1));
+    const overviewCallsBefore = svc.getOverview.mock.calls.length;
+    const ledgerCallsBefore = svc.listTransactions.mock.calls.length;
+    svc.voidTransaction.mockResolvedValueOnce({ ...tx, is_voided: 1 });
+
+    let ok = false;
+    await act(async () => {
+      ok = await result.current.voidTransaction(tx.id, "  خطأ إدخال  ".trim());
+    });
+    expect(ok).toBe(true);
+    expect(svc.voidTransaction).toHaveBeenCalledWith(tx.id, "خطأ إدخال");
+    await waitFor(() => expect(svc.getOverview.mock.calls.length).toBeGreaterThan(overviewCallsBefore));
+    await waitFor(() => expect(svc.listTransactions.mock.calls.length).toBeGreaterThan(ledgerCallsBefore));
+
+    svc.voidTransaction.mockRejectedValueOnce(new Error("void failed"));
+    await act(async () => {
+      ok = await result.current.voidTransaction(tx.id, "خطأ إدخال");
+    });
+    expect(ok).toBe(false);
+    expect(svc.voidTransaction).toHaveBeenCalledTimes(2);
+  });
+
+  it("retains the idempotency key on failed creates and rotates it on success", async () => {
+    const { result } = renderHook(() => useCashbox({ ledgerMonth: { year: 2026, month: 12 } }), {
+      wrapper: makeWrapper(),
+    });
+    await waitFor(() => expect(result.current.transactions).toHaveLength(1));
+    svc.createTransaction.mockRejectedValueOnce(new Error("create failed"));
+    svc.createTransaction.mockRejectedValueOnce(new Error("create failed"));
+
+    let ok = false;
+    await act(async () => {
+      ok = await result.current.createTransaction({ direction: "in", amount: 100, notes: "جديدة" });
+    });
+    expect(ok).toBe(false);
+    await act(async () => {
+      ok = await result.current.createTransaction({ direction: "in", amount: 100, notes: "جديدة" });
+    });
+    expect(ok).toBe(false);
+    const firstKey = svc.createTransaction.mock.calls[0][0].idempotency_key;
+    const retryKey = svc.createTransaction.mock.calls[1][0].idempotency_key;
+    expect(typeof firstKey).toBe("string");
+    expect(firstKey.length).toBeGreaterThan(0);
+    expect(retryKey).toEqual(firstKey);
+
+    await act(async () => {
+      ok = await result.current.createTransaction({ direction: "in", amount: 100, notes: "جديدة" });
+    });
+    expect(ok).toBe(true);
+    const successKey = svc.createTransaction.mock.calls[2][0].idempotency_key;
+    expect(successKey).toEqual(firstKey);
+
+    await act(async () => {
+      ok = await result.current.createTransaction({ direction: "in", amount: 100, notes: "جديدة" });
+    });
+    expect(ok).toBe(true);
+    const nextKey = svc.createTransaction.mock.calls[3][0].idempotency_key;
+    expect(nextKey).not.toEqual(successKey);
+  });
 });
 
 describe("useCashboxMonthly (TanStack)", () => {

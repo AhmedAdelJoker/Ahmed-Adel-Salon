@@ -38,7 +38,10 @@ def calculate_attendance_metrics(
     # pre-hire days that would double-count against the absence generator
     # (which already skips pre-hire days).
     if isinstance(employee.hire_date, datetime):
-        start_date = max(start_date, datetime.combine(employee.hire_date.date(), datetime.min.time()))
+        # Bounds here are salon wall times; the stored hire stamp is naive UTC,
+        # so clamp on the SALON day of the hire (early-morning hires otherwise
+        # pull the loop start back to the previous UTC day).
+        start_date = max(start_date, datetime.combine(utc_to_salon_naive(employee.hire_date).date(), datetime.min.time()))
     elif isinstance(employee.hire_date, date):
         start_date = max(start_date, datetime.combine(employee.hire_date, datetime.min.time()))
 

@@ -13,6 +13,7 @@ import {
   BookingsBoardContent,
   BookingFormDialog,
   CancelBookingDialog,
+  BulkActionBar,
 } from "@/features/bookings/components";
 import { BookingsProvider, useBookings } from "@/features/bookings/state/BookingsContext";
 import { SavedViewsMenu } from "@/features/operational-reports";
@@ -59,17 +60,10 @@ function BookingsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const surfaceView = searchParams.get("view") === "timeline" ? "timeline" : "list";
   const setSurfaceView = (v: string) => {
-    // Functional update: the filter model also writes these params, and a
-    // stale copy of the current params would drop its latest changes.
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        if (v === "timeline") next.set("view", "timeline");
-        else next.delete("view");
-        return next;
-      },
-      { replace: true },
-    );
+    const next = new URLSearchParams(searchParams);
+    if (v === "timeline") next.set("view", "timeline");
+    else next.delete("view");
+    setSearchParams(next, { replace: true });
   };
 
   return (
@@ -83,8 +77,7 @@ function BookingsPage() {
         icon={Calendar}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            {surfaceView === "list" && (
-              <SavedViewsMenu
+            <SavedViewsMenu
               kind="bookings"
               current={{
                 dateFilter,
@@ -110,7 +103,6 @@ function BookingsPage() {
                 setSurfaceView("list");
               }}
             />
-            )}
             <BookingsHeaderActions
               surfaceView={surfaceView}
               onSurfaceViewChange={setSurfaceView}
@@ -137,6 +129,10 @@ function BookingsPage() {
         {/* View Grid / Board Content */}
         <BookingsBoardContent />
       </PremiumCard>
+
+        {/* Multi-select action bar: selection lives on the cards, this is
+            the action surface it was missing (APPT-09). */}
+        <BulkActionBar />
         </>
       )}
 

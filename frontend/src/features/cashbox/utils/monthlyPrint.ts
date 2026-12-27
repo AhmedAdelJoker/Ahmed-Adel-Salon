@@ -4,9 +4,12 @@
  * A pure function over the report - no React, no state - so it lives outside
  * the component: `CashboxMonthlyReport` builds the sheet and hands it to the
  * print engine. The HTML is identical to the version that lived in the
- * component.
+ * component. Money renders through `formatMoneyExact` (2 decimals) so the
+ * printed statement matches the on-screen monthly figures cent-for-cent
+ * (CBX-013) — `printQty`/`escapeHtml` stay with the print engine.
  */
-import { buildA4Sheet, escapeHtml, printMoney, printQty } from "@/lib/print/a4";
+import { buildA4Sheet, escapeHtml, printQty } from "@/lib/print/a4";
+import { formatMoneyExact } from "@/lib/core/utils";
 import {
   formatSalonDateTime,
   getPaymentLabel,
@@ -35,18 +38,18 @@ export function buildMonthlySheet({
   const approved = Boolean(official);
   const printedAt = new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-US", { dateStyle: "medium", timeStyle: "short" }).format(new Date());
   const stat = (label: string, value: string) => `<div class="stat"><div class="stat-label">${escapeHtml(label)}</div><div class="stat-value">${escapeHtml(value)}</div></div>`;
-  const rows = (list: Array<{ label: string; value: number; count: number }>) => list.map((row) => `<tr><td>${escapeHtml(row.label)}</td><td>${escapeHtml(printQty(row.count))}</td><td>${escapeHtml(printMoney(row.value))}</td></tr>`).join("");
+  const rows = (list: Array<{ label: string; value: number; count: number }>) => list.map((row) => `<tr><td>${escapeHtml(row.label)}</td><td>${escapeHtml(printQty(row.count))}</td><td>${escapeHtml(formatMoneyExact(row.value))}</td></tr>`).join("");
   const body = `
 <div class="stats">
-  ${stat(t("cashbox.monthlyOpening"), printMoney(opening))}
-  ${stat(t("cashbox.monthlyIn"), printMoney(inValue))}
-  ${stat(t("cashbox.monthlyOut"), printMoney(outValue))}
-  ${stat(t("cashbox.monthlyRemaining"), printMoney(remaining))}
+  ${stat(t("cashbox.monthlyOpening"), formatMoneyExact(opening))}
+  ${stat(t("cashbox.monthlyIn"), formatMoneyExact(inValue))}
+  ${stat(t("cashbox.monthlyOut"), formatMoneyExact(outValue))}
+  ${stat(t("cashbox.monthlyRemaining"), formatMoneyExact(remaining))}
 </div>
 <p><b>${escapeHtml(t("cashbox.monthlyMovements", { count }))}</b> · ${approved ? escapeHtml(t("cashbox.monthlyApproved")) : escapeHtml(t("cashbox.monthlyNotApproved"))}</p>
 <h2>${escapeHtml(t("cashbox.distribution"))}</h2>
-<table><thead><tr><th>${escapeHtml(t("cashbox.typeLabel"))}</th><th>${escapeHtml(t("cashbox.monthlyCount"))}</th><th>${escapeHtml(t("cashbox.amount"))}</th></tr></thead><tbody>${rows(breakdownIn.map((row) => ({ label: getTypeLabel(row.type, t), value: row.value, count: row.count })))}</tbody><tfoot><tr><td>${escapeHtml(t("cashbox.tabIn"))}</td><td></td><td>${escapeHtml(printMoney(inValue))}</td></tr></tfoot></table>
-<table><thead><tr><th>${escapeHtml(t("cashbox.typeLabel"))}</th><th>${escapeHtml(t("cashbox.monthlyCount"))}</th><th>${escapeHtml(t("cashbox.amount"))}</th></tr></thead><tbody>${rows(breakdownOut.map((row) => ({ label: getTypeLabel(row.type, t), value: row.value, count: row.count })))}</tbody><tfoot><tr><td>${escapeHtml(t("cashbox.tabOut"))}</td><td></td><td>${escapeHtml(printMoney(outValue))}</td></tr></tfoot></table>
+<table><thead><tr><th>${escapeHtml(t("cashbox.typeLabel"))}</th><th>${escapeHtml(t("cashbox.monthlyCount"))}</th><th>${escapeHtml(t("cashbox.amount"))}</th></tr></thead><tbody>${rows(breakdownIn.map((row) => ({ label: getTypeLabel(row.type, t), value: row.value, count: row.count })))}</tbody><tfoot><tr><td>${escapeHtml(t("cashbox.tabIn"))}</td><td></td><td>${escapeHtml(formatMoneyExact(inValue))}</td></tr></tfoot></table>
+<table><thead><tr><th>${escapeHtml(t("cashbox.typeLabel"))}</th><th>${escapeHtml(t("cashbox.monthlyCount"))}</th><th>${escapeHtml(t("cashbox.amount"))}</th></tr></thead><tbody>${rows(breakdownOut.map((row) => ({ label: getTypeLabel(row.type, t), value: row.value, count: row.count })))}</tbody><tfoot><tr><td>${escapeHtml(t("cashbox.tabOut"))}</td><td></td><td>${escapeHtml(formatMoneyExact(outValue))}</td></tr></tfoot></table>
 <h2>${escapeHtml(t("cashbox.distributionMethods"))}</h2>
 <table><thead><tr><th>${escapeHtml(t("cashbox.tabIn"))}</th><th>${escapeHtml(t("cashbox.monthlyCount"))}</th><th>${escapeHtml(t("cashbox.amount"))}</th></tr></thead><tbody>${rows(methodIn.map((row) => ({ label: getPaymentLabel(row.method, t), value: row.value, count: row.count })))}</tbody></table>
 <table><thead><tr><th>${escapeHtml(t("cashbox.tabOut"))}</th><th>${escapeHtml(t("cashbox.monthlyCount"))}</th><th>${escapeHtml(t("cashbox.amount"))}</th></tr></thead><tbody>${rows(methodOut.map((row) => ({ label: getPaymentLabel(row.method, t), value: row.value, count: row.count })))}</tbody></table>

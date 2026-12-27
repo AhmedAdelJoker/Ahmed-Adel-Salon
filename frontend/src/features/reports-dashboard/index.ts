@@ -10,12 +10,10 @@ export type {
   ServiceSlice,
   WeeklyRow,
 } from "@/features/reports-dashboard/constants";
-export { formatStatValue, getTrendVariant, hasDashboardActivity } from "@/features/reports-dashboard/utils";
+export { getTrendVariant, hasDashboardActivity, weeklyDayLabel } from "@/features/reports-dashboard/utils";
 export type { TrendVariant, DashboardActivityInput } from "@/features/reports-dashboard/utils";
 export { InsightCard } from "@/features/reports-dashboard/components/InsightCard";
 export type { InsightCardProps, InsightIconColor } from "@/features/reports-dashboard/components/InsightCard";
-export { QuickActions } from "@/features/reports-dashboard/components/QuickActions";
-export type { QuickActionsProps } from "@/features/reports-dashboard/components/QuickActions";
 export { RevenueChart } from "@/features/reports-dashboard/components/RevenueChart";
 export type { RevenueChartProps } from "@/features/reports-dashboard/components/RevenueChart";
 export { SmartInsights } from "@/features/reports-dashboard/components/SmartInsights";

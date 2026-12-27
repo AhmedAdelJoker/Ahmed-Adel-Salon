@@ -7,19 +7,23 @@ import {
   CreditCard,
   Clock,
   Eye,
+  FileSpreadsheet,
   FileText,
   Loader2,
   Lock,
   PieChart,
   Scissors,
+  Search,
   Trash2,
   TrendingDown,
   TrendingUp,
   Unlock,
   User,
 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { cn, formatCurrency } from "@/lib/core/utils";
 import { Button } from "@/components/ui/button";
+import { exportService } from "@/services/exportService";
 import {
   formatDateParts,
   invoiceBarber,
@@ -31,8 +35,11 @@ import {
 import type {
   ArchiveMonth,
   MonthInvoice,
+  MonthInvoiceFilterState,
   MonthInvoicePage,
 } from "@/features/invoice-archive/types";
+import { monthLabel } from "@/features/invoice-archive/monthLabel";
+import { MonthInvoiceFilters } from "@/features/invoice-archive/components/MonthInvoiceFilters";
 
 export interface MonthArchiveRowProps {
   month: ArchiveMonth;
@@ -58,6 +65,12 @@ export interface MonthArchiveRowProps {
   /** Opens the invoices ledger on this month. When omitted, the button is hidden. */
   onOpenLedger?: (monthKey: string) => void;
   daysInMonth: (key: string) => number;
+  /** F-09: this month's invoice filters (persisted in the hook, keyed by month). */
+  monthFilters: MonthInvoiceFilterState;
+  onFiltersChange: (patch: Partial<MonthInvoiceFilterState>) => void;
+  onClearFilters: () => void;
+  /** F-02: show the per-month Excel export button (role-gated by the page). */
+  canExportExcel?: boolean;
 }
 
 export interface MonthInvoiceRowProps {
@@ -78,16 +91,25 @@ export function MonthInvoiceRow({
   invoice,
   onSelect,
 }: MonthInvoiceRowProps) {
+  const { t } = useTranslation("owner");
   const date = formatDateParts(invoice.created_at);
   const barber = invoiceBarber(invoice);
   const payment = invoicePaymentLabel(invoice);
+  // F-05: a voided invoice is never revenue (IA-04 excludes it from month
+  // close totals), so the row gets a subtle danger tint and the total is
+  // struck through. The voided badge stays — color is never the only signal.
+  const isVoided = invoice.is_voided === true;
 
   return (
     <button
       type="button"
       onClick={onSelect}
-      title="عرض تفاصيل الفاتورة"
-      className="group grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 rounded-xl border border-line/50 bg-raised px-3 py-2.5 text-right transition-all hover:border-accent/35 hover:bg-accent/[0.03] hover:shadow-sm md:grid-cols-12"
+      title={t("invoiceArchive.viewInvoiceDetails")}
+      className={cn(
+        "group grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 rounded-xl border border-line/50 bg-raised px-3 py-2.5 text-right transition-all hover:border-accent/35 hover:bg-accent/[0.03] hover:shadow-sm md:grid-cols-12",
+        isVoided &&
+          "border-danger/25 bg-danger-soft/40 hover:border-danger/40 hover:bg-danger-soft/60",
+      )}
     >
       <span className="col-span-1 flex min-w-0 items-center gap-1.5 text-[11px] font-black tabular-nums text-content md:col-span-2">
         <FileText size={10} className="shrink-0 text-accent" />
@@ -97,7 +119,14 @@ export function MonthInvoiceRow({
       </span>
 
       <span className="col-span-1 flex min-w-0 items-center justify-end gap-1.5 text-[11px] font-black tabular-nums text-success md:col-span-2 md:justify-start">
-        <span className="truncate">{formatCurrency(invoiceTotal(invoice))}</span>
+        <span
+          className={cn(
+            "truncate",
+            isVoided && "line-through decoration-danger/60",
+          )}
+        >
+          {formatCurrency(invoiceTotal(invoice))}
+        </span>
         <ChevronLeft
           size={11}
           className="shrink-0 text-content-secondary opacity-0 transition-opacity group-hover:opacity-100"
@@ -131,7 +160,7 @@ export function MonthInvoiceRow({
         </span>
         {invoice.is_voided && (
           <span className="inline-flex items-center gap-1 rounded-md bg-red-50 px-1.5 py-0.5 text-[9px] font-black text-red-600 dark:bg-red-900/20 dark:text-red-300">
-            ملغاة
+            {t("invoiceArchive.voided")}
           </span>
         )}
       </span>
@@ -162,7 +191,12 @@ export function MonthArchiveRow({
   onDeleteDraft,
   onOpenLedger,
   daysInMonth,
+  monthFilters,
+  onFiltersChange,
+  onClearFilters,
+  canExportExcel,
 }: MonthArchiveRowProps) {
+  const { t } = useTranslation("owner");
   const perDay = monthData
     ? monthData.total / Math.max(1, daysInMonth(month.key))
     : 0;
@@ -170,6 +204,23 @@ export function MonthArchiveRow({
     perDay === 0 ? "0" : perDay < 1 ? "<1" : perDay.toFixed(1);
   const hasDrafts = month.draft_count > 0;
   const voidedCount = month.voided_count || 0;
+  // F-09: an empty list under active filters means "no matches", which is a
+  // different message from "this month has no final invoices".
+  const hasActiveFilters =
+    monthFilters.status !== "all" ||
+    monthFilters.q.trim() !== "" ||
+    monthFilters.fromDate !== "" ||
+    monthFilters.toDate !== "";
+  // F-02: per-month Excel export. The backend endpoint mirrors the
+  // /invoices/excel gate (management roles); the page hides the button for
+  // roles that would get a 403. exportService toasts success/error itself.
+  const handleExportMonthExcel = () => {
+    void exportService.downloadExcel(
+      "/exports/invoices/archive/excel",
+      `invoices_archive_${month.key}`,
+      { month_key: month.key },
+    );
+  };
   const reopenDeadline = parseReopenDeadline(month.reopen_deadline);
   const reopenWindowOpen =
     month.reopen_allowed === true &&
@@ -216,20 +267,25 @@ export function MonthArchiveRow({
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
               <h3 className="truncate text-sm font-black text-content sm:text-base">
-                {month.label_ar}
+                {monthLabel(month)}
               </h3>
               <MonthStatusPill status={month.status} />
               {hasDrafts && (
                 <span className="inline-flex items-center gap-1 rounded-md bg-warning px-1.5 py-0.5 text-[9px] font-black text-warning">
                   <FileText size={9} />
-                  {month.draft_count} مسودة
+                  {t("invoiceArchive.draftsCount", { count: month.draft_count })}
                 </span>
               )}
             </div>
             <div className="mt-0.5 flex items-center gap-2">
               <p className="min-w-0 flex-1 truncate text-[9px] font-bold tabular-nums text-content-secondary">
-                {month.key} · {month.invoice_count} فاتورة نهائية
-                {voidedCount > 0 ? ` · ${voidedCount} ملغاة` : ""}
+                {t("invoiceArchive.monthInvoiceSummary", {
+                  key: month.key,
+                  count: month.invoice_count,
+                })}
+                {voidedCount > 0
+                  ? t("invoiceArchive.monthVoidedSuffix", { count: voidedCount })
+                  : ""}
               </p>
               <p className="shrink-0 text-[10px] font-black tabular-nums text-success sm:hidden">
                 {formatCurrency(month.total_amount)}
@@ -238,7 +294,7 @@ export function MonthArchiveRow({
           </div>
 
           <div className="hidden shrink-0 text-left sm:block">
-            <p className="text-[9px] font-bold text-content-secondary">المبيعات</p>
+            <p className="text-[9px] font-bold text-content-secondary">{t("invoiceArchive.sales")}</p>
             <p className="mt-0.5 text-sm font-black tabular-nums text-success sm:text-base">
               {formatCurrency(month.total_amount)}
             </p>
@@ -280,43 +336,73 @@ export function MonthArchiveRow({
               )}
               <div className="min-w-0">
                 <h4 className="truncate text-[11px] font-black text-content">
-                  فواتير {month.label_ar}
+                  {t("invoiceArchive.invoicesOfMonth", { month: monthLabel(month) })}
                 </h4>
                 <p className="text-[9px] font-bold text-content-secondary">
                   {monthData
-                    ? `${monthData.items.length} من ${monthData.total} فاتورة`
-                    : "جارٍ تحميل الفواتير..."}
+                    ? t("invoiceArchive.invoicesShownOfTotal", {
+                        shown: monthData.items.length,
+                        total: monthData.total,
+                      })
+                    : t("invoiceArchive.loadingInvoices")}
                 </p>
               </div>
             </div>
             {month.is_locked && (
               <span className="flex items-center gap-1 rounded-lg bg-warning px-2 py-1 text-[9px] font-black text-warning">
                 <Lock size={9} />
-                الشهر مقفل
+                {t("invoiceArchive.monthLocked")}
               </span>
             )}
-            {onOpenLedger && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-8 shrink-0 rounded-lg text-[10px] font-black text-accent"
-                onClick={() => onOpenLedger(month.key)}
-                title={`عرض فواتير ${month.label_ar ?? month.key} في السجل`}
-              >
-                <ChevronLeft size={12} className="ms-1 rtl:rotate-180" />
-                فتح في السجل
-              </Button>
-            )}
+            <div className="flex shrink-0 items-center gap-1.5">
+              {canExportExcel && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-8 rounded-lg px-2.5 text-[10px] font-black text-success"
+                  onClick={handleExportMonthExcel}
+                  title={t("invoiceArchive.exportExcelMonth", {
+                    month: monthLabel(month) || month.key,
+                  })}
+                >
+                  <FileSpreadsheet size={12} />
+                  {t("invoiceArchive.exportExcel")}
+                </Button>
+              )}
+              {onOpenLedger && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-8 rounded-lg text-[10px] font-black text-accent"
+                  onClick={() => onOpenLedger(month.key)}
+                  title={t("invoiceArchive.openInLedgerTitle", {
+                    month: monthLabel(month) || month.key,
+                  })}
+                >
+                  <ChevronLeft size={12} className="ms-1 rtl:rotate-180" />
+                  {t("invoiceArchive.openInLedger")}
+                </Button>
+              )}
+            </div>
           </div>
+
+          <MonthInvoiceFilters
+            filters={monthFilters}
+            onFiltersChange={onFiltersChange}
+            onClear={onClearFilters}
+            total={monthData?.total}
+          />
 
           {hasDrafts && (
             <div className="border-b border-line/50 bg-warning/50 px-4 py-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-[11px] font-black text-content">
-                  مسودات غير مكتملة ({month.draft_count})
+                  {t("invoiceArchive.incompleteDrafts", {
+                    count: month.draft_count,
+                  })}
                 </p>
                 <p className="text-[9px] font-bold text-warning">
-                  أكملها أو احذفها قبل قفل الشهر
+                  {t("invoiceArchive.finishOrDeleteDrafts")}
                 </p>
               </div>
 
@@ -331,7 +417,7 @@ export function MonthArchiveRow({
                 </div>
               ) : drafts.length === 0 ? (
                 <p className="mt-2 text-[9px] font-bold text-content-secondary">
-                  لا توجد مسودات محفوظة في هذا الشهر.
+                  {t("invoiceArchive.noSavedDrafts")}
                 </p>
               ) : (
                 <div className="mt-2 space-y-1.5">
@@ -360,25 +446,36 @@ export function MonthArchiveRow({
               ))}
             </div>
           ) : !monthData || monthData.items.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-10 text-center">
-              <FileText size={26} className="mb-2 text-content-secondary" />
-              <p className="text-xs font-black text-content">
-                لا توجد فواتير في هذا الشهر
-              </p>
-              <p className="mt-1 text-[9px] font-bold text-content-secondary">
-                لم يتم تسجيل أي فاتورة نهائية خلال {month.label_ar}.
-              </p>
-            </div>
+            monthData && hasActiveFilters ? (
+              <div className="flex flex-col items-center justify-center py-10 text-center">
+                <Search size={24} className="mb-2 text-content-secondary" />
+                <p className="text-xs font-black text-content">
+                  {t("invoiceArchive.noFilterResults")}
+                </p>
+              </div>
+            ) : (
+              <div className="flex flex-col items-center justify-center py-10 text-center">
+                <FileText size={26} className="mb-2 text-content-secondary" />
+                <p className="text-xs font-black text-content">
+                  {t("invoiceArchive.noInvoicesThisMonth")}
+                </p>
+                <p className="mt-1 text-[9px] font-bold text-content-secondary">
+                  {t("invoiceArchive.noFinalInvoicesDuring", {
+                    month: monthLabel(month),
+                  })}
+                </p>
+              </div>
+            )
           ) : (
             <>
               <div className="max-h-96 overflow-y-auto p-3">
                 <div className="sticky top-0 z-10 hidden grid-cols-12 gap-3 rounded-lg bg-sunken/95 px-3 py-1.5 text-[9px] font-black text-content-secondary backdrop-blur md:grid">
-                  <span className="col-span-2">رقم الفاتورة</span>
-                  <span className="col-span-3">العميل</span>
-                  <span className="col-span-2">الحلاق</span>
-                  <span className="col-span-2">التاريخ</span>
-                  <span className="col-span-1">الدفع</span>
-                  <span className="col-span-2 text-left">الإجمالي</span>
+                  <span className="col-span-2">{t("invoiceArchive.colInvoiceNo")}</span>
+                  <span className="col-span-3">{t("invoiceArchive.colCustomer")}</span>
+                  <span className="col-span-2">{t("invoiceArchive.colBarber")}</span>
+                  <span className="col-span-2">{t("invoiceArchive.colDate")}</span>
+                  <span className="col-span-1">{t("invoiceArchive.colPayment")}</span>
+                  <span className="col-span-2 text-left">{t("invoiceArchive.colTotal")}</span>
                 </div>
                 <div className="mt-1 space-y-1.5">
                   {monthData.items.map((invoice) => (
@@ -401,8 +498,9 @@ export function MonthArchiveRow({
                     ) : (
                       <ChevronDown size={12} />
                     )}
-                    تحميل المزيد — يتبقى{" "}
-                    {monthData.total - monthData.items.length} فاتورة
+                    {t("invoiceArchive.loadMoreRemaining", {
+                      count: monthData.total - monthData.items.length,
+                    })}
                   </button>
                 )}
               </div>
@@ -411,17 +509,17 @@ export function MonthArchiveRow({
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[9px] font-bold text-content-secondary">
                     <span>
-                      فواتير:{" "}
+                      {t("invoiceArchive.invoicesLabel")}{" "}
                       <b className="tabular-nums text-content">
                         {monthData.total}
                       </b>
                     </span>
                     <span>
-                      ملغاة:{" "}
+                      {t("invoiceArchive.voidedLabel")}{" "}
                       <b className="tabular-nums text-red-500">{voidedCount}</b>
                     </span>
                     <span>
-                      متوسط اليوم:{" "}
+                      {t("invoiceArchive.dailyAvgLabel")}{" "}
                       <b className="tabular-nums text-content">{perDayLabel}</b>
                     </span>
                   </div>
@@ -430,7 +528,9 @@ export function MonthArchiveRow({
                     <div className="flex flex-wrap items-center gap-2">
                       {!month.is_locked && hasDrafts && (
                         <span className="text-[9px] font-bold text-warning">
-                          أكمل أو احذف {month.draft_count} مسودة أولًا
+                          {t("invoiceArchive.finishOrDeleteDraftsFirst", {
+                            count: month.draft_count,
+                          })}
                         </span>
                       )}
                       {month.is_locked ? (
@@ -446,8 +546,8 @@ export function MonthArchiveRow({
                             onClick={() => onConfirmReopen(month)}
                             title={
                               reopenWindowOpen
-                                ? "إعادة فتح الشهر خلال المهلة المسموحة"
-                                : "انتهت مهلة إعادة فتح الشهر"
+                                ? t("invoiceArchive.reopenWithinWindow")
+                                : t("invoiceArchive.reopenWindowExpired")
                             }
                           >
                             {reopeningMonth === month.key ? (
@@ -455,11 +555,11 @@ export function MonthArchiveRow({
                             ) : (
                               <Unlock size={11} className="ms-1.5" />
                             )}
-                            إعادة فتح الشهر
+                            {t("invoiceArchive.reopenMonth")}
                           </Button>
                         ) : (
                           <span className="text-[9px] font-bold text-content-secondary">
-                            إعادة فتح الشهر متاحة للمالك أو المدير العام فقط
+                            {t("invoiceArchive.reopenOwnerOnly")}
                           </span>
                         )
                       ) : (
@@ -471,8 +571,8 @@ export function MonthArchiveRow({
                           onClick={() => onConfirmClose(month)}
                           title={
                             hasDrafts
-                              ? "أكمل أو احذف المسودات قبل قفل الشهر"
-                              : "قفل الشهر"
+                              ? t("invoiceArchive.finishOrDeleteDraftsBeforeLock")
+                              : t("invoiceArchive.lockMonth")
                           }
                         >
                           {closingMonth === month.key ? (
@@ -480,15 +580,15 @@ export function MonthArchiveRow({
                           ) : (
                             <Lock size={11} className="ms-1.5" />
                           )}
-                          قفل الشهر
+                          {t("invoiceArchive.lockMonth")}
                         </Button>
                       )}
                     </div>
                   ) : (
                     <span className="text-[9px] font-bold text-content-secondary">
                       {month.is_locked
-                        ? "إعادة فتح الشهر متاحة للمالك أو المدير العام فقط"
-                        : "قفل الشهر متاح للمدير أو المالك فقط"}
+                        ? t("invoiceArchive.reopenOwnerOnly")
+                        : t("invoiceArchive.lockManagerOnly")}
                     </span>
                   )}
                 </div>
@@ -514,6 +614,7 @@ function DraftRow({
   onFinalize: () => void;
   onDelete: () => void;
 }) {
+  const { t } = useTranslation("owner");
   const date = formatDateParts(draft.created_at);
   const items = Array.isArray(draft.items) ? draft.items.length : 0;
   const withoutItems = items === 0;
@@ -530,7 +631,8 @@ function DraftRow({
         </p>
         <p className="truncate text-[9px] font-bold text-content-secondary">
           {invoiceCustomer(draft)} · {date.date} ·{" "}
-          {formatCurrency(invoiceTotal(draft))} · {items} بند
+          {formatCurrency(invoiceTotal(draft))} ·{" "}
+          {t("invoiceArchive.itemsCount", { count: items })}
         </p>
       </div>
 
@@ -544,10 +646,10 @@ function DraftRow({
             disabled={busy || withoutItems || withoutCustomer}
             title={
               withoutItems
-                ? "المسودة بدون بنود — أضف بنودًا قبل إتمامها"
+                ? t("invoiceArchive.draftNoItems")
                 : withoutCustomer
-                  ? "حدّد عميلًا قبل إتمام المسودة"
-                  : "تحويل المسودة إلى فاتورة نهائية"
+                  ? t("invoiceArchive.draftNoCustomer")
+                  : t("invoiceArchive.finalizeDraftTitle")
             }
           >
             {busy ? (
@@ -555,7 +657,7 @@ function DraftRow({
             ) : (
               <CheckCircle2 size={11} className="ms-1" />
             )}
-            إتمام
+            {t("invoiceArchive.finalize")}
           </Button>
           <Button
             type="button"
@@ -564,15 +666,15 @@ function DraftRow({
             className="h-7 rounded-lg border-red-200 px-2.5 text-[9px] font-black text-red-600 hover:bg-red-50 dark:border-red-900/50 dark:hover:bg-red-900/20"
             onClick={onDelete}
             disabled={busy}
-            title="حذف المسودة"
+            title={t("invoiceArchive.deleteDraft")}
           >
             <Trash2 size={11} className="ms-1" />
-            حذف
+            {t("invoiceArchive.delete")}
           </Button>
         </div>
       ) : (
         <span className="shrink-0 text-[9px] font-bold text-content-secondary">
-          الإتاحة للمدير أو المالك
+          {t("invoiceArchive.manageOnlyShort")}
         </span>
       )}
     </div>
@@ -588,6 +690,7 @@ function MonthLockChip({
   reopenDeadline: Date | null;
   reopenWindowOpen: boolean;
 }) {
+  const { t } = useTranslation("owner");
   if (month.is_locked) {
     const locked = month.locked_at ? formatDateParts(month.locked_at) : null;
     const deadline = reopenDeadline
@@ -597,7 +700,9 @@ function MonthLockChip({
       <>
         <span className="inline-flex items-center gap-1 rounded-lg bg-warning px-2 py-1 text-[9px] font-black text-warning">
           <Lock size={10} aria-hidden="true" />
-          مقفل{locked ? ` منذ ${locked.date}` : ""}
+          {locked
+            ? t("invoiceArchive.lockedSinceDate", { date: locked.date })
+            : t("invoiceArchive.lockedSince")}
         </span>
         <span
           id={`archive-reopen-state-${month.key}`}
@@ -613,14 +718,14 @@ function MonthLockChip({
           {deadline ? (
             <>
               {reopenWindowOpen
-                ? "إعادة الفتح حتى"
-                : "انتهت مهلة إعادة الفتح —"}{" "}
+                ? t("invoiceArchive.reopenUntil")
+                : t("invoiceArchive.reopenExpiredDash")}{" "}
               <time dateTime={reopenDeadline?.toISOString()}>
                 {deadline.full}
               </time>
             </>
           ) : (
-            "مهلة إعادة الفتح غير متاحة"
+            t("invoiceArchive.reopenDeadlineUnavailable")
           )}
         </span>
       </>
@@ -629,7 +734,7 @@ function MonthLockChip({
   return (
     <span className="inline-flex items-center gap-1 rounded-lg bg-sunken px-2 py-1 text-[9px] font-black text-content-secondary">
       <Unlock size={10} aria-hidden="true" />
-      قابل للتعديل
+      {t("invoiceArchive.editable")}
     </span>
   );
 }
@@ -639,11 +744,12 @@ function MonthStatusPill({
 }: {
   status: ArchiveMonth["status"];
 }) {
+  const { t } = useTranslation("owner");
   if (status === "locked") {
     return (
       <span className="inline-flex items-center gap-1 rounded-md bg-warning px-1.5 py-0.5 text-[9px] font-black text-warning">
         <Lock size={8} />
-        مقفل
+        {t("invoiceArchive.statusLocked")}
       </span>
     );
   }
@@ -651,30 +757,31 @@ function MonthStatusPill({
     return (
       <span className="inline-flex items-center gap-1 rounded-md bg-sky-50 px-1.5 py-0.5 text-[9px] font-black text-sky-600 dark:bg-sky-900/20 dark:text-sky-300">
         <PieChart size={8} />
-        جزئي
+        {t("invoiceArchive.statusPartial")}
       </span>
     );
   }
   return (
     <span className="inline-flex items-center gap-1 rounded-md bg-success px-1.5 py-0.5 text-[9px] font-black text-success">
       <Unlock size={8} />
-      مفتوح
+      {t("invoiceArchive.statusOpen")}
     </span>
   );
 }
 
 function ChangePill({ value }: { value: number | null }) {
+  const { t } = useTranslation("owner");
   if (value === null) {
     return (
       <span className="hidden shrink-0 text-[9px] font-bold text-content-secondary/60 sm:inline">
-        لا مقارنة
+        {t("invoiceArchive.noComparison")}
       </span>
     );
   }
   const positive = value >= 0;
   return (
     <span
-      title="مقارنة بالشهر التقويمي السابق"
+      title={t("invoiceArchive.comparePrevMonth")}
       className={cn(
         "inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[9px] font-black tabular-nums",
         positive

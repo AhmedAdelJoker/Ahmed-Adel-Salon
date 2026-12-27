@@ -21,6 +21,15 @@ export { AttendancePageHeader } from "@/features/attendance/components/Attendanc
 export { AttendanceStatsCards } from "@/features/attendance/components/AttendanceHeader";
 export { AttendanceAreaNav, AttendanceCommandBar, AttendanceSubNav } from "@/features/attendance/components/AttendanceHeader";
 export type { SavedAttendanceView } from "@/features/attendance/components/AttendanceHeader";
+export {
+  AttendanceTour,
+  useAttendanceTour,
+  ATTENDANCE_TOUR_SEEN_KEY,
+  ATTENDANCE_TOUR_STEPS,
+  hasSeenAttendanceTour,
+  markAttendanceTourSeen,
+  type AttendanceTourStep,
+} from "@/features/attendance/components/AttendanceTour";
 export { default as CalendarView } from "@/features/attendance/components/CalendarView";
 export { AttendanceDayDetailDialog } from "@/features/attendance/components/AttendanceDayDetailDialog";
 export { default as LeavesView } from "@/features/attendance/components/LeavesView";

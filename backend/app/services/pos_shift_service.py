@@ -6,6 +6,7 @@ from app.models.pos_shift import PosShift
 from app.models.invoice import Invoice
 from app.models.invoice_item import InvoiceItem
 from app.models.invoice_payment import InvoicePayment
+from app.models.cash_transaction import CashTransaction
 from app.models.expense import Expense
 from app.models.business_settings import BusinessSettings
 from app.models.user import User
@@ -19,6 +20,12 @@ CASH_SETTLED_STATUSES = ("approved", "recorded")
 
 DEFAULT_AUTO_LOCK_HOURS = 24
 DEFAULT_AUTO_CLOSE_ENABLED = True
+
+# Cash leaving the drawer as a customer refund. The invoice's payment rows stay
+# as the historical tender (the customer did hand over the full amount), so the
+# refund is only visible in the cash ledger; the expected drawer must subtract
+# it or every approved partial return reads as a phantom shortage.
+REFUND_CASH_TYPES = ("invoice_return",)
 
 # Instrument spellings that mean "card" in the payment rows. The till sends
 # the short names; older rows may carry the settlement names.
@@ -63,6 +70,41 @@ def classify_sales(
         else:
             other = amount
     return cash, card, other
+
+
+def _refund_cash_conditions(
+    lower: datetime,
+    upper: datetime,
+    shift_id: int | None,
+    user_id: int,
+) -> list:
+    """Filters for cash refunds that physically left the drawer in a window.
+
+    Same attribution rule as invoices/expenses: the shift link wins, and rows
+    that predate it (NULL link) fall back to creator + window. Only the `cash`
+    instrument touches the drawer -- a card refund moves bank money.
+    """
+    conditions = [
+        CashTransaction.type.in_(REFUND_CASH_TYPES),
+        CashTransaction.direction == "out",
+        CashTransaction.payment_method == "cash",
+        CashTransaction.is_voided.is_not(True),
+        CashTransaction.transaction_date >= lower,
+        CashTransaction.transaction_date <= upper,
+    ]
+    if shift_id is not None:
+        conditions.append(
+            or_(
+                CashTransaction.shift_id == shift_id,
+                and_(
+                    CashTransaction.shift_id.is_(None),
+                    CashTransaction.created_by_user_id == user_id,
+                ),
+            )
+        )
+    else:
+        conditions.append(CashTransaction.created_by_user_id == user_id)
+    return conditions
 
 
 
@@ -206,6 +248,15 @@ def shift_window_totals(
         .all()
     )
 
+    cash_refunds = Decimal(
+        str(
+            db.query(func.coalesce(func.sum(CashTransaction.amount), 0))
+            .filter(*_refund_cash_conditions(lower, upper, shift_id, user_id))
+            .scalar()
+            or 0
+        )
+    )
+
     total_sales = Decimal("0")
     cash_sales = Decimal("0")
     card_sales = Decimal("0")
@@ -247,7 +298,7 @@ def shift_window_totals(
         Decimal("0"),
     )
     expected_closing_cash = (
-        Decimal(str(opening_cash or 0)) + cash_sales - cash_expenses
+        Decimal(str(opening_cash or 0)) + cash_sales - cash_expenses - cash_refunds
     )
 
     return {
@@ -263,6 +314,7 @@ def shift_window_totals(
         "product_count": product_count,
         "total_expenses": total_expenses,
         "cash_expenses": cash_expenses,
+        "cash_refunds": cash_refunds,
         "expected_closing_cash": expected_closing_cash,
     }
 
@@ -427,6 +479,34 @@ def shift_window_totals_batch(db: Session, windows: list[dict]) -> list[dict]:
         .all()
     )
 
+    refund_candidate_conditions = []
+    if shift_ids:
+        refund_candidate_conditions.append(CashTransaction.shift_id.in_(shift_ids))
+    refund_candidate_conditions.append(
+        and_(
+            CashTransaction.shift_id.is_(None),
+            CashTransaction.created_by_user_id.in_(user_ids),
+        )
+    )
+    refund_rows = (
+        db.query(
+            CashTransaction.amount,
+            CashTransaction.shift_id,
+            CashTransaction.created_by_user_id,
+            CashTransaction.transaction_date,
+        )
+        .filter(
+            CashTransaction.type.in_(REFUND_CASH_TYPES),
+            CashTransaction.direction == "out",
+            CashTransaction.payment_method == "cash",
+            CashTransaction.is_voided.is_not(True),
+            CashTransaction.transaction_date >= union_lower,
+            CashTransaction.transaction_date <= union_upper,
+            or_(*refund_candidate_conditions),
+        )
+        .all()
+    )
+
     def _belongs(row_shift_id, row_creator_id, window) -> bool:
         if window.get("shift_id") is not None:
             return row_shift_id == window["shift_id"] or (
@@ -479,6 +559,15 @@ def shift_window_totals_batch(db: Session, windows: list[dict]) -> list[dict]:
             if str(row.payment_method or "cash").lower() == "cash":
                 cash_expenses += amount
 
+        cash_refunds = Decimal("0")
+        for row in refund_rows:
+            moved = as_utc_naive(row.transaction_date) if row.transaction_date else None
+            if moved is None or not (window["lower"] <= moved <= window["upper"]):
+                continue
+            if not _belongs(row.shift_id, row.created_by_user_id, window):
+                continue
+            cash_refunds += Decimal(str(row.amount or 0))
+
         results.append(
             {
                 "total_sales": total_sales,
@@ -491,10 +580,12 @@ def shift_window_totals_batch(db: Session, windows: list[dict]) -> list[dict]:
                 "product_count": product_count,
                 "total_expenses": total_expenses,
                 "cash_expenses": cash_expenses,
+                "cash_refunds": cash_refunds,
                 "expected_closing_cash": (
                     Decimal(str(window.get("opening_cash") or 0))
                     + cash_sales
                     - cash_expenses
+                    - cash_refunds
                 ),
             }
         )
@@ -530,9 +621,10 @@ def recompute_shift_totals(db: Session, shift: PosShift) -> dict:
     shift.total_sales = totals["total_sales"]
     shift.invoice_count = totals["invoice_count"]
     shift.discount_total = totals["discount_total"]
-    shift.expected_closing_cash = (
-        Decimal(str(shift.opening_cash or 0)) + totals["cash_sales"] - totals["cash_expenses"]
-    )
+    # `shift_window_totals` already folded opening cash, expenses and cash
+    # refunds into this figure; rebuilding it here from parts is how the
+    # refund term would get lost again.
+    shift.expected_closing_cash = totals["expected_closing_cash"]
     return totals
 
 
@@ -610,11 +702,9 @@ def auto_close_expired_shifts(db: Session):
         shift.total_sales = totals["total_sales"]
         shift.invoice_count = totals["invoice_count"]
         shift.discount_total = totals["discount_total"]
-        shift.expected_closing_cash = (
-            Decimal(str(shift.opening_cash or 0))
-            + totals["cash_sales"]
-            - totals["cash_expenses"]
-        )
+        # One arithmetic source: the totals already account for opening cash,
+        # cash expenses and cash refunds.
+        shift.expected_closing_cash = totals["expected_closing_cash"]
         # No person counted this drawer. Leaving the actual amount null keeps
         # the shift awaiting a real settlement instead of fabricating a count.
         shift.actual_closing_cash = None

@@ -306,7 +306,10 @@ export function InvoicesToolbar({
               setCurrentPage(1);
             }}
           >
-            <SelectTrigger className="h-10 w-[150px] rounded-xl font-bold xl:h-11">
+            <SelectTrigger
+              className="h-10 w-[150px] rounded-xl font-bold xl:h-11"
+              aria-label={t("toolbar.paymentFilter")}
+            >
               <SelectValue placeholder={t("toolbar.allPayments")} />
             </SelectTrigger>
             <SelectContent>
@@ -326,7 +329,10 @@ export function InvoicesToolbar({
               setCurrentPage(1);
             }}
           >
-            <SelectTrigger className="h-10 w-[125px] rounded-xl font-bold xl:h-11">
+            <SelectTrigger
+              className="h-10 w-[125px] rounded-xl font-bold xl:h-11"
+              aria-label={t("toolbar.statusFilter")}
+            >
               <SelectValue placeholder={t("statuses.all")} />
             </SelectTrigger>
             <SelectContent>
@@ -428,7 +434,10 @@ export function InvoicesToolbar({
               setCurrentPage(1);
             }}
           >
-            <SelectTrigger className="h-10 w-full rounded-xl font-bold">
+            <SelectTrigger
+              className="h-10 w-full rounded-xl font-bold"
+              aria-label={t("toolbar.paymentFilter")}
+            >
               <SelectValue placeholder={t("toolbar.allPayments")} />
             </SelectTrigger>
             <SelectContent>
@@ -447,7 +456,10 @@ export function InvoicesToolbar({
               setCurrentPage(1);
             }}
           >
-            <SelectTrigger className="h-10 w-full rounded-xl font-bold">
+            <SelectTrigger
+              className="h-10 w-full rounded-xl font-bold"
+              aria-label={t("toolbar.statusFilter")}
+            >
               <SelectValue placeholder={t("statuses.all")} />
             </SelectTrigger>
             <SelectContent>

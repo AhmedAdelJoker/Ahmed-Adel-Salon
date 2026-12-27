@@ -1,8 +1,285 @@
 import type { Dispatch, SetStateAction } from "react";
 import type { ID } from "@/types/common";
 import type { DiscountAllowance } from "@/features/pos/utils";
+import type { WorkingHours } from "@/features/pos/domain/workingHours";
 
-export type POSRecord = Record<string, any>;
+/**
+ * Loose record for API payloads whose full contract is owned by the backend.
+ *
+ * `unknown`, not `any`: a field the UI has not typed yet still cannot be used
+ * without narrowing it first. The named views below describe the payloads the
+ * POS actually reads; new boundaries should use one of them (or add one)
+ * instead of reading arbitrary keys.
+ */
+export type POSRecord = Record<string, unknown>;
+
+/**
+ * Named views over the POS API records that are read most often.
+ *
+ * Every field is optional because the server envelope varies by endpoint and
+ * role; the index signature inherited from POSRecord keeps legacy reads
+ * working (as `unknown`) while these names document the fields a screen
+ * actually relies on.
+ */
+export interface LoyaltySettingsRecord extends POSRecord {
+  enabled?: boolean;
+  redemption_rate?: number;
+  redemptionRate?: number;
+}
+
+export interface CustomerRecord extends POSRecord {
+  customer_id?: ID;
+  id?: ID;
+  full_name?: string;
+  first_name?: string;
+  firstName?: string;
+  last_name?: string;
+  lastName?: string;
+  phone?: string;
+  second_phone?: string;
+  secondPhone?: string;
+  loyalty_points?: number;
+  loyaltyPoints?: number;
+  visits_count?: number;
+  visitsCount?: number;
+  tier?: string;
+  current_tier?: string;
+}
+
+export interface ServiceRecord extends POSRecord {
+  id?: ID;
+  service_id?: ID;
+  serviceId?: ID;
+  name?: string;
+  name_ar?: string;
+  nameAr?: string;
+  price?: number;
+  sell_price?: number;
+  category_id?: ID;
+  categoryId?: ID;
+  duration_minutes?: number;
+}
+
+export interface ProductRecord extends POSRecord {
+  id?: ID;
+  product_id?: ID;
+  productId?: ID;
+  name?: string;
+  name_ar?: string;
+  nameAr?: string;
+  price?: number;
+  sell_price?: number;
+  sellPrice?: number;
+  stock?: number;
+  quantity?: number;
+  sku?: string;
+  barcode?: string;
+  category_id?: ID;
+  categoryId?: ID;
+}
+
+export interface OfferRecord extends POSRecord {
+  id?: ID;
+  offer_id?: ID;
+  name?: string;
+  name_ar?: string;
+  nameAr?: string;
+  price?: number;
+  offer_price?: number;
+  offerPrice?: number;
+  offer_products?: POSRecord[];
+  offer_services?: POSRecord[];
+  services?: POSRecord[];
+  category_id?: ID;
+  categoryId?: ID;
+}
+
+export interface CategoryRecord extends POSRecord {
+  id?: ID;
+  name?: string;
+  name_ar?: string;
+  nameAr?: string;
+}
+
+export interface BarberRecord extends POSRecord {
+  id?: ID;
+  name?: string;
+  full_name?: string;
+  fullName?: string;
+  display_name?: string;
+  displayName?: string;
+  serviceIds?: ID[];
+  service_ids?: ID[];
+}
+
+/**
+ * One sellable row of the till catalogue (service, product or offer) as the
+ * grid and the cart read it. All three share this view; which invoice line it
+ * becomes is decided by the caller, not by the shape.
+ */
+export interface CatalogItemRecord extends POSRecord {
+  id?: ID;
+  service_id?: ID;
+  serviceId?: ID;
+  product_id?: ID;
+  productId?: ID;
+  offer_id?: ID;
+  name?: string;
+  name_ar?: string;
+  nameAr?: string;
+  display_name?: string;
+  displayName?: string;
+  price?: number;
+  sell_price?: number;
+  sellPrice?: number;
+  offer_price?: number;
+  offerPrice?: number;
+  original_price?: number;
+  originalPrice?: number;
+  offer_price_original?: number;
+  stock?: number;
+  quantity?: number;
+  sku?: string;
+  barcode?: string;
+  duration?: number;
+  duration_minutes?: number;
+  durationMinutes?: number;
+  included_items?: string[];
+  includedItems?: string[];
+  category?: string;
+  category_name?: string;
+  categoryName?: string;
+  category_id?: ID;
+  categoryId?: ID;
+  isProductOffer?: boolean;
+  offer_products?: CatalogItemRecord[];
+  services?: CatalogItemRecord[];
+}
+
+export interface AppointmentServiceRecord extends POSRecord {
+  id?: ID;
+  service_id?: ID;
+  serviceId?: ID;
+  service_name_snapshot?: string;
+  service_name?: string;
+  serviceName?: string;
+  name?: string;
+  price_snapshot?: number;
+  price?: number;
+  unit_price?: number;
+  unitPrice?: number;
+  duration_snapshot_minutes?: number;
+  durationSnapshotMinutes?: number;
+  duration_minutes?: number;
+}
+
+export interface ReadyAppointmentRecord extends POSRecord {
+  id?: ID;
+  appointment_id?: ID;
+  appointmentId?: ID;
+  customer_id?: ID | null;
+  customerId?: ID | null;
+  customer_name?: string;
+  customerName?: string;
+  customer_phone?: string;
+  customerPhone?: string;
+  appointment_date?: string;
+  appointment_time?: string;
+  employee_id?: ID;
+  employeeId?: ID;
+  barber_id?: ID;
+  barberId?: ID;
+  employee_name?: string;
+  barber_name?: string;
+  total_estimated_price?: number;
+  total_amount?: number;
+  services?: AppointmentServiceRecord[];
+}
+
+export interface BusinessSettingsRecord extends POSRecord {
+  salon_name?: string;
+  shop_phone?: string;
+  shop_address?: string;
+  address?: string;
+  tax_rate?: number;
+  taxRate?: number;
+  vat_rate?: number;
+  vatRate?: number;
+  service_charge_rate?: number;
+  serviceChargeRate?: number;
+  service_charge_taxable?: boolean;
+  serviceChargeTaxable?: boolean;
+  currency?: string;
+  default_payment_method?: string;
+  defaultPaymentMethod?: string;
+  cashierDiscountLimitType?: string;
+  cashier_discount_limit_type?: string;
+  cashierDiscountLimitValue?: number;
+  cashier_discount_limit_value?: number;
+  loyalty_settings?: LoyaltySettingsRecord;
+  working_hours?: WorkingHours;
+}
+
+export interface ShiftUserRecord extends POSRecord {
+  id?: ID;
+  full_name?: string;
+  username?: string;
+}
+
+export interface ShiftRecord extends POSRecord {
+  id?: ID;
+  shift_id?: ID;
+  user_id?: ID;
+  status?: string;
+  opening_cash?: number;
+  expected_closing_cash?: number;
+  actual_closing_cash?: number;
+  total_sales?: number;
+  discount_total?: number;
+  opened_at?: string;
+  closed_at?: string;
+  cashier_name?: string;
+  user?: ShiftUserRecord | null;
+}
+
+export interface InvoiceItemRecord extends POSRecord {
+  id?: ID;
+  service_name?: string;
+  serviceName?: string;
+  product_name?: string;
+  productName?: string;
+  name?: string;
+  quantity?: number;
+  qty?: number;
+  unit_price?: number | string;
+  unitPrice?: number | string;
+  total_price?: number | string;
+  totalPrice?: number | string;
+  barber_name?: string;
+  barberName?: string;
+  employee_name?: string;
+  employeeName?: string;
+}
+
+export interface InvoiceRecord extends POSRecord {
+  id: ID;
+  invoice_id?: ID;
+  invoiceId?: ID;
+  invoice_no?: string;
+  invoiceNo?: string;
+  number?: string;
+  customer_name?: string;
+  customerName?: string;
+  total_amount?: number | string;
+  totalAmount?: number | string;
+  is_voided?: boolean;
+  created_at?: string;
+  createdAt?: string;
+  payment_method?: string;
+  paymentMethod?: string;
+  items?: InvoiceItemRecord[];
+  invoice_items?: InvoiceItemRecord[];
+}
 
 /** Canonical till instruments. The backend normalises rail spellings
  * (bank_card, vodafone_cash, instapay, mada) to these ids, so the UI never
@@ -48,8 +325,8 @@ export interface HeldSaleSnapshot {
   customerName: string;
   customerPhone: string;
   selectedCustomerId: string;
-  selectedCustomer: POSRecord | null;
-  customerMatch: POSRecord | null;
+  selectedCustomer: CustomerRecord | null;
+  customerMatch: CustomerRecord | null;
   selectedBarberId: string;
   activeAppointmentId: ID | null;
 }
@@ -97,17 +374,17 @@ export interface CustomerValidation {
 }
 
 export interface POSContextValue {
-  categories: POSRecord[];
-  services: POSRecord[];
-  products: POSRecord[];
-  offers: POSRecord[];
+  categories: CategoryRecord[];
+  services: ServiceRecord[];
+  products: ProductRecord[];
+  offers: OfferRecord[];
   /** Active offers made only of products: sold like retail stock, no expert. */
-  productOffers: POSRecord[];
-  barbers: POSRecord[];
-  readyAppointments: POSRecord[];
-  businessSettings: POSRecord | null;
-  currentShift: POSRecord | null;
-  setCurrentShift: Dispatch<SetStateAction<POSRecord | null>>;
+  productOffers: OfferRecord[];
+  barbers: BarberRecord[];
+  readyAppointments: ReadyAppointmentRecord[];
+  businessSettings: BusinessSettingsRecord | null;
+  currentShift: ShiftRecord | null;
+  setCurrentShift: Dispatch<SetStateAction<ShiftRecord | null>>;
   isShopOpen: boolean;
   refreshBalance: () => Promise<void>;
   loading: boolean;
@@ -123,8 +400,8 @@ export interface POSContextValue {
   setShowApprovalModal: Dispatch<SetStateAction<boolean>>;
   isSubmitting: boolean;
   setIsSubmitting: Dispatch<SetStateAction<boolean>>;
-  setLastInvoice: Dispatch<SetStateAction<POSRecord | null>>;
-  lastInvoice: POSRecord | null;
+  setLastInvoice: Dispatch<SetStateAction<InvoiceRecord | null>>;
+  lastInvoice: InvoiceRecord | null;
   completedCustomerName: string;
   setCompletedCustomerName: Dispatch<SetStateAction<string>>;
   completedBarberName: string;
@@ -141,7 +418,7 @@ export interface POSContextValue {
   loadCustomerById: (customerId: ID) => void;
   /** Reset cart/customer state and load a reception session. */
   loadSession: (
-    appointment: POSRecord,
+    appointment: ReadyAppointmentRecord,
     options?: { notify?: boolean },
   ) => void;
   /** The customer's full name as typed at the till. */
@@ -153,7 +430,7 @@ export interface POSContextValue {
   customerLookupLoading: boolean;
   customerLookupError: string | null;
   /** Existing customer resolved from the typed phone, if any. */
-  customerMatch: POSRecord | null;
+  customerMatch: CustomerRecord | null;
   /** Session sales carry the reception customer; their fields are read-only. */
   isCustomerLocked: boolean;
   /** Live validation of the customer block (name + optional phone). */
@@ -163,7 +440,7 @@ export interface POSContextValue {
   activeCategory: string;
   setActiveCategory: Dispatch<SetStateAction<string>>;
   categoryTabs: string[];
-  filteredItems: POSRecord[];
+  filteredItems: CatalogItemRecord[];
   cart: CartItem[];
   setCart: Dispatch<SetStateAction<CartItem[]>>;
   selectedBarberId: string;
@@ -171,7 +448,7 @@ export interface POSContextValue {
   selectedCustomerId: string;
   setSelectedCustomerId: Dispatch<SetStateAction<string>>;
   /** An attached customer record (session buyer or phone match). */
-  selectedCustomer: POSRecord | null;
+  selectedCustomer: CustomerRecord | null;
   discount: number;
   setDiscount: Dispatch<SetStateAction<number>>;
   /** Required by the owner's `requireDiscountReason` rule when discount > 0. */
@@ -186,6 +463,13 @@ export interface POSContextValue {
    */
   approvalToken: string;
   setApprovalToken: Dispatch<SetStateAction<string>>;
+  /**
+   * The Idempotency-Key of the sale being submitted. The manager approval
+   * token is pinned to it, so one approval can only authorise THIS sale --
+   * not a later, larger one within its five-minute window.
+   */
+  approvalBinding: string;
+  setApprovalBinding: Dispatch<SetStateAction<string>>;
   /** The discount a cashier may apply without a manager's approval. */
   discountAllowance: DiscountAllowance;
   loyaltyDiscount: number;
@@ -221,9 +505,9 @@ export interface POSContextValue {
   fetchReadyAppointments: () => Promise<void>;
   fetchShift: () => Promise<void>;
   fetchData: () => Promise<void>;
-  addToCart: (item: POSRecord, type: string) => void;
+  addToCart: (item: CatalogItemRecord, type: string) => void;
   removeFromCart: (uid: string) => void;
-  resetPOS: (options?: { silent?: boolean }) => void;
+  resetPOS: (options?: { silent?: boolean; park?: boolean }) => void;
   updateCartItemBarber: (uid: string, newBarberId: ID) => void;
   updateCartItemQuantity: (uid: string, delta: number) => void;
   assignBarberToAll: (barberId: ID) => void;

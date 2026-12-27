@@ -80,7 +80,7 @@ export function RankingTable({
           {resolvedEmpty}
         </p>
       ) : (
-        <table className="w-full border-collapse text-right">
+        <table className="w-full border-collapse text-start">
           <caption className="sr-only">{title}</caption>
           <thead>
             <tr className="border-b border-line bg-sunken/60">
@@ -111,7 +111,7 @@ export function RankingTable({
 
               return (
                 <tr
-                  key={row.name}
+                  key={row.id ?? row.name}
                   className="group border-b border-line/50 transition-colors last:border-0 hover:bg-sunken"
                 >
                   <td className="w-8 py-1.5 pe-1 ps-4 align-middle">

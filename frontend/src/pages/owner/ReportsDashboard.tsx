@@ -41,6 +41,7 @@ import {
   RevenueSparkline,
   SmartInsights,
   hasDashboardActivity,
+  weeklyDayLabel,
 } from "@/features/reports-dashboard";
 
 /**
@@ -78,6 +79,8 @@ export default function ReportsDashboard() {
     weeklyData,
     serviceDistribution,
     loading,
+    isStale,
+    refreshing,
     period,
     chartType,
     loadError,
@@ -95,12 +98,11 @@ export default function ReportsDashboard() {
   const { summary, loading: opsLoading, failures, error: opsError, reload: reloadOps } =
     useOperatingSummary(14);
 
-  const busy = loading || opsLoading;
+  const busy = loading || opsLoading || isStale || refreshing;
 
-  // Freshness is owned by the queries themselves now (60s refetchInterval in
-  // useReportsDashboard/useOperatingSummary, plus the app-wide 60s sweep).
-  // The manual interval this page used to run had an empty deps array and
-  // kept polling the period selected at mount.
+  // Freshness is owned by the app-wide 60s sweep: both queries are stale after
+  // OWNER_STALE_MS, so the sweep refetches them once per cycle. The hooks used
+  // to also carry their own `refetchInterval`, which doubled every poll.
 
   // Today's revenue against the mean of the days before it. Null when there is no
   // baseline, which renders as an em dash rather than a confident percentage.
@@ -111,31 +113,29 @@ export default function ReportsDashboard() {
     return ((today.revenue - baseline) / baseline) * 100;
   }, [summary]);
 
-  const topBarbers = useMemo(
-    () =>
-      summary?.top_barbers?.map((b) => ({
-        id: b.id,
-        name: b.name,
-        revenue: b.revenue,
-        count: b.invoices,
-        countLabel: t("reports.countInvoice"),
-      })) ?? null,
-    [summary],
-  );
+  // No useMemo around the mapped labels: `t` keeps its identity across a
+  // language switch (i18next resolves the language when it is called), so
+  // memoizing on `[summary]`/`[stats]` alone froze the old language's labels
+  // until the next data change. The arrays are a handful of items; recomputing
+  // them on render is cheaper than a stale label.
+  const topBarbers =
+    summary?.top_barbers?.map((b) => ({
+      id: b.id,
+      name: b.name,
+      revenue: b.revenue,
+      count: b.invoices,
+      countLabel: t("reports.countInvoice"),
+    })) ?? null;
 
-  const topServices = useMemo(
-    () =>
-      summary?.top_services?.map((s) => ({
-        name: s.name,
-        revenue: s.revenue,
-        count: s.count,
-        countLabel: t("reports.countTime"),
-      })) ?? null,
-    [summary],
-  );
+  const topServices =
+    summary?.top_services?.map((s) => ({
+      name: s.name,
+      revenue: s.revenue,
+      count: s.count,
+      countLabel: t("reports.countTime"),
+    })) ?? null;
 
-  const kpis = useMemo(
-    () => [
+  const kpis = [
       {
         key: "todayRevenue",
         label: t("reports.revenuePeriod"),
@@ -173,12 +173,24 @@ export default function ReportsDashboard() {
         percent: true,
         to: "/owner/reports",
       },
-    ],
-    [stats],
-  );
+    ];
+
+  const periodOption = PERIODS.find((p) => p.value === period);
+  const periodLabel = periodOption ? t(`reports.${periodOption.label}`) : period;
+
+  // One guard for every way the figures can be not-current: first load
+  // (nothing to export), a period switch (old period's numbers under the new
+  // label) and a background refetch (numbers in flight).
+  const exportBlocked = loading || isStale || refreshing;
 
   const handleExportSnapshot = () => {
+    if (exportBlocked) return;
     downloadDashboardCsv(`owner-dashboard-${period}.csv`, [
+      // The file must say which window it is, or a renamed download looks
+      // like a different period than the rows it contains.
+      [t("reports.exportPeriod"), periodLabel],
+      [t("reports.lastUpdated"), new Date().toLocaleString(getIntlLocale(i18n.language))],
+      [],
       [t("reports.revenuePeriod"), stats.todayRevenue ?? ""],
       [t("reports.netProfit"), stats.netProfit ?? ""],
       [t("reports.appointmentsPeriod"), stats.todayAppointments ?? ""],
@@ -188,7 +200,11 @@ export default function ReportsDashboard() {
       [t("reports.monthGoal"), stats.monthGoal ?? ""],
       [],
       [t("reports.revenueTrend"), "", ""],
-      ...weeklyData.map((row) => [row.name, row.revenue, row.appointments]),
+      ...weeklyData.map((row) => [
+        weeklyDayLabel(row, getIntlLocale(i18n.language)),
+        row.revenue,
+        row.appointments,
+      ]),
     ]);
   };
 
@@ -211,10 +227,15 @@ export default function ReportsDashboard() {
       daily: summary.daily,
     });
 
-  const periodOption = PERIODS.find((p) => p.value === period);
-  const headerSubtitle = periodOption
-    ? `${scopeLabel} · ${t(`reports.${periodOption.label}`)}`
-    : scopeLabel;
+  const headerSubtitle = [
+    scopeLabel,
+    periodLabel,
+    // The figures below still belong to the previous period until the new
+    // request lands; say so instead of letting the label lie.
+    isStale ? t("reports.refreshingPeriod") : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   // `generated_at` is salon wall-clock by contract (the backend stamps it
   // from `salon_now()`), unlike stored timestamps which are UTC -- so it
@@ -307,6 +328,17 @@ export default function ReportsDashboard() {
               onClick={handleExportSnapshot}
               variant="outline"
               className="h-9 rounded-xl"
+              disabled={exportBlocked}
+              // The visible text is hidden below `sm`, so the button needs a
+              // name of its own at every width.
+              aria-label={tDash("shared.exportSnapshot")}
+              title={
+                isStale
+                  ? t("reports.refreshingPeriod")
+                  : refreshing
+                    ? t("reports.refreshingFigures")
+                    : undefined
+              }
             >
               <Download size={14} className="ms-1.5" aria-hidden="true" />
               <span className="hidden sm:inline">{tDash("shared.exportSnapshot")}</span>
@@ -443,8 +475,16 @@ export default function ReportsDashboard() {
             rows={[
               { label: t("reports.expenses"), value: stats.todayExpenses, money: true },
               { label: t("reports.avgInvoice"), value: stats.avgInvoice, money: true },
+              // Net profit is invoiced revenue minus approved expenses, not
+              // cash in hand: the outstanding balance and the collected share
+              // say how much of it was actually paid (OWNER-13).
+              { label: tDash("accountant.kpis.pendingRevenue"), value: stats.unconfirmedRevenue, money: true },
+              { label: tDash("accountant.cashflow.efficiency"), value: stats.collectionEfficiency, percent: true },
               { label: t("reports.monthGoal"), value: stats.monthGoal, percent: true },
-              { label: t("reports.newCustomers"), value: stats.newCustomersThisWeek ?? 0 },
+              // The server computes this over the last 7 salon days, not the
+              // selected period -- the label has to say which window it is.
+              // A null count (the query failed) renders as "—", not 0.
+              { label: t("reports.newCustomersLast7Days"), value: stats.newCustomersThisWeek },
             ]}
           />
         </div>
@@ -564,7 +604,7 @@ function KpiCell({
     <button
       type="button"
       onClick={() => onNavigate(to)}
-      className="block w-full rounded-xl text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+      className="block w-full rounded-xl text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
     >
       {cell}
     </button>

@@ -7,7 +7,11 @@ from typing import Optional
 
 
 from app.db.session import get_db
-from app.api.deps import require_any_staff, require_owner
+from app.api.deps import ensure_page_access, require_archive_manager, require_owner, require_roles
+from app.core.rate_limit import (
+    CUSTOMERS_READ_LIMIT,
+    CUSTOMERS_WRITE_LIMIT,
+)
 from app.models.user import User
 from app.models.customer import Customer, normalize_phone
 from app.models.member_account import MemberAccount
@@ -26,16 +30,51 @@ from app.services.customer_archive_service import (
 )
 from app.services.loyalty_service import sweep_expired_points
 from app.core.pagination import PageParams, paginate
-from app.core.audit import audit_log
+from app.core.audit import audit_log_atomic
 
 router = APIRouter(prefix="/customers", tags=["Customers"])
 
 
-@router.get("", response_model=list[CustomerRead])
+# Visit-count segments (`GET /customers?segment=` and `/customers/stats`):
+# how often a customer comes back. They are NOT the loyalty tier
+# (`current_tier`, an owner-defined ladder in the loyalty settings) even
+# though both are ultimately derived from visits. `vip` is the legacy enum
+# value kept for URLs and saved views; its one documented meaning is
+# "frequent customer" (11+ visits). The UI labels it "عميل دائم" / "Frequent".
+FREQUENT_MIN_VISITS = 11
+REGULAR_MIN_VISITS = 2
+
+
+# Same audience as the /customers page (route-registry ROLES.FRONT_DESK_ACC).
+# A barber does not browse the customer directory -- their clients reach them
+# through their own appointments -- and the accountant keeps read/audit access.
+require_customers_access = require_roles(
+    "cashier", "manager", "admin", "owner", "accountant"
+)
+
+
+def require_customers_page(
+    current_user: User = Depends(require_customers_access),
+) -> User:
+    """Role gate + per-user page revocation, mirroring the web app's guard.
+
+    Without the revocation check a user whose /customers page was switched off
+    could still read or edit every customer through the API.
+    """
+    ensure_page_access(current_user, "/customers")
+    return current_user
+
+
+def _escape_like(value: str) -> str:
+    """Escape LIKE wildcards so `%` and `_` in a search term match literally."""
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+@router.get("", response_model=list[CustomerRead], dependencies=[Depends(CUSTOMERS_READ_LIMIT)])
 def list_customers(
     response: Response = None,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_any_staff),
+    current_user: User = Depends(require_customers_page),
     # Legacy params (kept for backward compatibility)
     limit: int = Query(100, ge=1, le=1000),
     offset: int = Query(0, ge=0),
@@ -50,24 +89,33 @@ def list_customers(
 ):
     query = db.query(Customer).filter(Customer.is_deleted == False)
     if q and q.strip():
-        like = f"%{q.strip()}%"
+        # Escape user wildcards: "100%" must find "100%" and not every row
+        # starting with 100. A leading wildcard cannot use a B-tree index;
+        # PostgreSQL is served by the pg_trgm GIN indexes from migration
+        # custtrgm20261, SQLite keeps its full-scan fallback.
+        like = f"%{_escape_like(q.strip())}%"
         query = query.filter(
             or_(
-                Customer.first_name.ilike(like),
-                Customer.last_name.ilike(like),
-                Customer.phone.ilike(like),
-                Customer.second_phone.ilike(like),
-                Customer.second_phone_norm.ilike(like),
-                Customer.email.ilike(like),
+                Customer.first_name.ilike(like, escape="\\"),
+                Customer.last_name.ilike(like, escape="\\"),
+                Customer.phone.ilike(like, escape="\\"),
+                Customer.second_phone.ilike(like, escape="\\"),
+                Customer.second_phone_norm.ilike(like, escape="\\"),
+                Customer.email.ilike(like, escape="\\"),
             )
         )
+    # `vip` = frequent visitor (legacy enum), never the loyalty tier.
     seg = (segment or "all").lower()
     if seg == "vip":
-        query = query.filter(Customer.visits_count > 10)
+        query = query.filter(Customer.visits_count >= FREQUENT_MIN_VISITS)
     elif seg == "regular":
-        query = query.filter(Customer.visits_count.between(2, 10))
+        query = query.filter(
+            Customer.visits_count.between(
+                REGULAR_MIN_VISITS, FREQUENT_MIN_VISITS - 1
+            )
+        )
     elif seg == "new":
-        query = query.filter(Customer.visits_count <= 1)
+        query = query.filter(Customer.visits_count < REGULAR_MIN_VISITS)
 
     # One sort map for both pagination paths. The legacy `limit/offset` path
     # used to ignore `sort` entirely, so the customers table only reordered
@@ -154,12 +202,12 @@ def list_customers(
 
 
 
-@router.get("/search", response_model=list[CustomerRead])
+@router.get("/search", response_model=list[CustomerRead], dependencies=[Depends(CUSTOMERS_READ_LIMIT)])
 def search_customers_by_phone(
     phone: str = Query(..., min_length=3, max_length=30),
     limit: int = Query(20, ge=1, le=50),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_any_staff),
+    current_user: User = Depends(require_customers_page),
 ):
     # Exact identity match first (phone_norm folds +20/0020 to a leading 0,
     # so `0155…`, `+20155…` and spaced input all resolve to the same row),
@@ -203,13 +251,23 @@ def search_customers_by_phone(
 
 
 
-@router.get("/{customer_id}", response_model=CustomerRead)
+@router.get("/{customer_id}", response_model=CustomerRead, dependencies=[Depends(CUSTOMERS_READ_LIMIT)])
 def get_customer(
     customer_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_any_staff),
+    current_user: User = Depends(require_customers_page),
 ):
-    customer = db.query(Customer).filter(Customer.customer_id == customer_id).first()
+    # Archived rows belong to the owner-only archive surface
+    # (GET /customers/archive); the public detail route must not serve them as
+    # if they were active (CUST-14).
+    customer = (
+        db.query(Customer)
+        .filter(
+            Customer.customer_id == customer_id,
+            Customer.is_deleted == False,
+        )
+        .first()
+    )
     if not customer:
         raise HTTPException(status_code=404, detail="العميل غير موجود")
     if sweep_expired_points(db, [customer]):
@@ -217,11 +275,11 @@ def get_customer(
     return customer
 
 
-@router.post("", response_model=CustomerRead, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=CustomerRead, status_code=status.HTTP_201_CREATED, dependencies=[Depends(CUSTOMERS_WRITE_LIMIT)])
 def create_customer(
     payload: CustomerCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_any_staff),
+    current_user: User = Depends(require_customers_page),
 ):
     # Check for existing customer by phone (including deleted ones).
     # Compare normalized forms too: 0155..., +20155... and 0020155... are
@@ -292,17 +350,27 @@ def create_customer(
         existing_customer.email = payload.email
         existing_customer.notes = payload.notes
         
-        # Log reactivation
+        # Log reactivation. No PII (name/phone) in the trail: entity_id already
+        # identifies the customer and activity_logs outlive the row they
+        # describe, so copying the identity here would defeat data minimisation.
         log = ActivityLog(
             user_id=current_user.id,
             action="reactivate",
             entity_type="customer",
             entity_id=existing_customer.customer_id,
-            description=f"إعادة تنشيط العميل: {existing_customer.first_name} {existing_customer.last_name} (رقم: {existing_customer.phone})"
+            description=f"إعادة تنشيط العميل (عميل #{existing_customer.customer_id})"
         )
         db.add(log)
-
         try:
+            # Same transaction as the PII write: if the audit row cannot be
+            # written the reactivation must roll back (CUST-15).
+            audit_log_atomic(
+                db, None, current_user,
+                action="reactivate_customer",
+                entity_type="customer",
+                entity_id=existing_customer.customer_id,
+                description={"changed_fields": ["first_name", "last_name", "second_phone", "email", "notes"]},
+            )
             db.commit()
         except IntegrityError:
             db.rollback()
@@ -320,6 +388,16 @@ def create_customer(
     )
     db.add(customer)
     try:
+        # Flush first so the audit row can carry the new id, then commit both
+        # in one transaction (CUST-15).
+        db.flush()
+        audit_log_atomic(
+            db, None, current_user,
+            action="create_customer",
+            entity_type="customer",
+            entity_id=customer.customer_id,
+            description={"fields": ["first_name", "last_name", "phone", "second_phone", "email", "notes"]},
+        )
         db.commit()
     except IntegrityError:
         db.rollback()
@@ -328,16 +406,23 @@ def create_customer(
     return customer
 
 
-@router.put("/{customer_id}", response_model=CustomerRead)
+@router.put("/{customer_id}", response_model=CustomerRead, dependencies=[Depends(CUSTOMERS_WRITE_LIMIT)])
 def update_customer(
     customer_id: int,
     payload: CustomerUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_any_staff),
+    current_user: User = Depends(require_customers_page),
 ):
     customer = db.query(Customer).filter(Customer.customer_id == customer_id).first()
     if not customer:
         raise HTTPException(status_code=404, detail="العميل غير موجود")
+    # Archived rows are read-only through the public detail route; edits go
+    # through restore first (CUST-14).
+    if customer.is_deleted:
+        raise HTTPException(
+            status_code=409,
+            detail="لا يمكن تعديل عميل مؤرشف — استعده من الأرشيف أولًا",
+        )
 
     phone_norm = normalize_phone(payload.phone)
     duplicate = (
@@ -358,6 +443,14 @@ def update_customer(
             detail=f"رقم الهاتف مسجل بالفعل للعميل {duplicate.first_name} {duplicate.last_name}",
         )
 
+    # Field names only: the trail must record that PII changed without
+    # copying the old or new values into a log that outlives the row.
+    changed_fields = [
+        field
+        for field in ("first_name", "last_name", "phone", "second_phone", "email", "notes")
+        if getattr(customer, field) != getattr(payload, field)
+    ]
+
     customer.first_name = payload.first_name
     customer.last_name = payload.last_name
     customer.phone = payload.phone
@@ -366,6 +459,14 @@ def update_customer(
     customer.notes = payload.notes
 
     try:
+        if changed_fields:
+            audit_log_atomic(
+                db, None, current_user,
+                action="update_customer",
+                entity_type="customer",
+                entity_id=customer.customer_id,
+                description={"changed_fields": changed_fields},
+            )
         db.commit()
     except IntegrityError:
         db.rollback()
@@ -374,14 +475,15 @@ def update_customer(
     return customer
 
 
-@router.delete("/{customer_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{customer_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(CUSTOMERS_WRITE_LIMIT)])
 def delete_customer(
     customer_id: int,
     archive_reason: str = Body(..., embed=True),
     request: Request = None,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner),
+    current_user: User = Depends(require_archive_manager),
 ):
+    ensure_page_access(current_user, "/customers")
     customer = db.query(Customer).filter(Customer.customer_id == customer_id).first()
     if not customer:
         raise HTTPException(status_code=404, detail="العميل غير موجود")
@@ -405,13 +507,14 @@ def delete_customer(
         account.token_version = int(account.token_version or 0) + 1
         db.add(account)
 
-    # Log soft delete
+    # Log soft delete. No PII (name/phone): the customer row still exists in
+    # the archive and entity_id references it; the reason is kept for context.
     log = ActivityLog(
         user_id=current_user.id,
         action="soft_delete",
         entity_type="customer",
         entity_id=customer.customer_id,
-        description=f"حذف ناعم للعميل: {customer.first_name} {customer.last_name} (رقم: {customer.phone}) - السبب: {archive_reason}"
+        description=f"حذف ناعم للعميل (عميل #{customer.customer_id}) - السبب: {archive_reason}"
     )
     db.add(log)
 
@@ -426,16 +529,17 @@ def delete_customer(
             )
         )
 
-    db.commit()
-    # Phase 2: the ActivityLog above has no IP/UA, so a leak can't be traced.
-    # audit_log appends the forensic context as a separate, IP-stamped record.
-    audit_log(
+    # One transaction: the forensic audit row (IP/UA context) commits with the
+    # archive itself, so a failed audit cannot leave an untraced deletion
+    # (CUST-15).
+    audit_log_atomic(
         db, request, current_user,
         action="soft_delete_customer",
         entity_type="customer",
         entity_id=customer_id,
         description={"archive_reason": archive_reason},
     )
+    db.commit()
     return None
 
 

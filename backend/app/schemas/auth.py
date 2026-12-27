@@ -1,6 +1,6 @@
 from typing import Literal, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class Token(BaseModel):
@@ -28,6 +28,9 @@ class ManagerApprovalRequest(BaseModel):
         "shift_close",
         "financial_rules_update",
     ]
+    # What the approval is for, when the operation has a natural key (the
+    # sale's Idempotency-Key). Opaque to the server; it only compares equality.
+    binding: Optional[str] = Field(default=None, max_length=128)
 
 
 class ManagerApproverRead(BaseModel):

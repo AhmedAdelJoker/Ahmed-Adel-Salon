@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload, selectinload
 
-from app.api.deps import require_owner_or_manager
+from app.api.deps import require_owner_manager_or_accountant
 from app.core.clock import salon_now
 from app.db.session import get_db
 from app.core.rate_limit import rate_limit
@@ -614,7 +614,7 @@ class MemberAccountStateRead(BaseModel):
 def read_member_account(
     customer_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     """Staff view of a customer's public-booking account."""
     customer = (
@@ -639,7 +639,7 @@ def deactivate_member_account(
     customer_id: int,
     reason: str = Body("", embed=True),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     """Revoke the public login and kill every live member session.
 
@@ -680,7 +680,7 @@ def deactivate_member_account(
 def activate_member_account(
     customer_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     """Re-enable a public login. Refused while the customer is archived."""
     from app.models.activity_log import ActivityLog
@@ -725,7 +725,7 @@ def activate_member_account(
 def delete_member_account(
     customer_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     """Remove the public login entirely, keeping the customer record intact."""
     from app.models.activity_log import ActivityLog

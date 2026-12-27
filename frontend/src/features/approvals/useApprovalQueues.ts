@@ -37,6 +37,9 @@ export const QUEUE_IDS: QueueId[] = [
 const emptyTab = <Row extends { id: number }>(): TabState<Row> => ({
   items: [],
   total: 0,
+  resultTotal: 0,
+  overdue: 0,
+  oldestAt: null,
   page: 1,
   loaded: false,
   loading: false,
@@ -44,10 +47,11 @@ const emptyTab = <Row extends { id: number }>(): TabState<Row> => ({
 });
 
 /**
- * Owns the four approval queues: per-queue paging state, one-row count
+ * Owns the five approval queues: per-queue paging state, one-row count
  * probes for the tab badges, and the last successful refresh time.
  * Requests are abortable per queue, so switching tabs quickly can never
- * paint an older response over a newer one.
+ * paint an older response over a newer one; the summary probe is
+ * sequenced the same way.
  */
 export function useApprovalQueues(t: TFunction) {
   const [tabs, setTabs] = useState<TabStates>({
@@ -59,6 +63,11 @@ export function useApprovalQueues(t: TFunction) {
   });
   const [lastUpdatedAt, setLastUpdatedAt] = useState<number | null>(null);
   const inflight = useRef<Partial<Record<QueueId, AbortController>>>({});
+  const summaryInflight = useRef<AbortController | null>(null);
+  // A queue that has answered at least once keeps its snapshot on screen;
+  // a later network failure shows the error banner instead of wiping rows
+  // and re-toasting on every poll (APPR-13).
+  const settledOnce = useRef<Partial<Record<QueueId, boolean>>>({});
 
   const patchTab = useCallback((tab: QueueId, patch: Partial<TabState>) => {
     setTabs((prev) => ({ ...prev, [tab]: { ...prev[tab], ...patch } }) as TabStates);
@@ -97,16 +106,21 @@ export function useApprovalQueues(t: TFunction) {
         if (controller.signal.aborted) return;
         patchTab(tab, {
           items: data,
-          total: Number.isFinite(total) ? total : data.length,
+          // `total` is the queue's unfiltered count (summary owns it); the
+          // list's own filtered total drives pagination.
+          resultTotal: Number.isFinite(total) ? total : data.length,
           page,
           loaded: true,
           loading: false,
         });
+        settledOnce.current[tab] = true;
         setLastUpdatedAt(Date.now());
       } catch {
         if (controller.signal.aborted) return;
-        patchTab(tab, { items: [], total: 0, loaded: true, loading: false, error: true });
-        toast.error(t("approvals.loadFailed"));
+        // Keep the last good page and badge on screen: an empty table said
+        // "nothing pending" while the queue was merely unreachable.
+        patchTab(tab, { loaded: true, loading: false, error: true });
+        if (!settledOnce.current[tab]) toast.error(t("approvals.loadFailed"));
       } finally {
         if (inflight.current[tab] === controller) delete inflight.current[tab];
       }
@@ -120,18 +134,35 @@ export function useApprovalQueues(t: TFunction) {
    * X-Total-Count). "Pending" is defined once, server-side.
    */
   const probeCounts = useCallback(async () => {
+    // Latest summary wins: overlapping probes (mount, poll, refresh) used to
+    // land in any order and could paint an older count over a newer one.
+    summaryInflight.current?.abort();
+    const controller = new AbortController();
+    summaryInflight.current = controller;
     try {
-      const res = await api.get("/approvals/summary");
+      const res = await api.get("/approvals/summary", { signal: controller.signal });
+      if (controller.signal.aborted) return;
       const counts = (res?.data ?? {}) as Record<string, unknown>;
+      const overdue = (counts.overdue ?? {}) as Record<string, unknown>;
+      const oldest = (counts.oldest ?? {}) as Record<string, unknown>;
       for (const queue of QUEUE_IDS) {
         const value = Number(counts[queue]);
-        patchTab(queue, { total: Number.isFinite(value) ? value : 0 });
+        const late = Number(overdue[queue]);
+        patchTab(queue, {
+          total: Number.isFinite(value) ? value : 0,
+          overdue: Number.isFinite(late) ? late : 0,
+          oldestAt: typeof oldest[queue] === "string" ? (oldest[queue] as string) : null,
+        });
       }
+      // Only a successful probe is a refresh; a failed one must not make the
+      // "last updated" label lie.
+      setLastUpdatedAt(Date.now());
     } catch {
       // A failed summary leaves the last known counts; each queue reports
       // its own error when opened.
+    } finally {
+      if (summaryInflight.current === controller) summaryInflight.current = null;
     }
-    setLastUpdatedAt(Date.now());
   }, [patchTab]);
 
   return { tabs, fetchTab, probeCounts, patchTab, lastUpdatedAt };

@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/core/utils";
 import { useBookings } from "@/features/bookings/state/BookingsContext";
+import AppointmentsAnalyticsDialog from "@/features/bookings/components/AppointmentsAnalyticsDialog";
 
 export default function SalonCapacityBanner() {
   const { salonCapacity } = useBookings();
@@ -41,7 +42,7 @@ export default function SalonCapacityBanner() {
               className={cn(
                 "text-label-sm font-bold px-2 h-5",
                 salonCapacity.isBusy
-                  ? "bg-danger-bg text-danger border border-danger-line animate-pulse"
+                  ? "bg-danger-bg text-danger border border-danger-line motion-safe:animate-pulse"
                   : "bg-success-bg text-success border border-success-line",
               )}
             >
@@ -63,7 +64,10 @@ export default function SalonCapacityBanner() {
       <div className="w-full md:w-72 space-y-2">
         <div className="flex justify-between items-center text-xs font-bold text-content-secondary">
           <span>{t("capacity.capacityLabel")}</span>
-          <span className="text-accent tabular-nums"><span dir="ltr">{percentage}%</span></span>
+          <div className="flex items-center gap-2">
+            <span className="text-accent tabular-nums"><span dir="ltr">{percentage}%</span></span>
+            <AppointmentsAnalyticsDialog />
+          </div>
         </div>
         <div
           role="progressbar"

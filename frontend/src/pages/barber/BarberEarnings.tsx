@@ -1,6 +1,13 @@
 import { useAuth } from "@/context/AuthContext";
 import { PageShell } from "@/components/shared/PageShell";
 import React, { useState, useEffect, useCallback } from "react";
+import { useSearchParams } from "react-router-dom";
+import api from "@/services/api";
+import exportService from "@/services/exportService";
+import { Badge } from "@/components/ui/badge";
+import { useAppLocale } from "@/hooks/useAppLocale";
+import { loadErrorMessage } from "@/lib/core/asyncError";
+import { ErrorState } from "@/components/shared/AsyncState";
 import { Button } from "@/components/ui/button";
 import {
   Tabs,
@@ -17,10 +24,10 @@ import {
   CreditCard,
   Download,
   RefreshCw,
-  PieChart as PieIcon,
   FileText,
   CalendarDays,
   ShieldCheck,
+  Coins,
 } from "lucide-react";
 import {
   PageHeader,
@@ -30,8 +37,6 @@ import { cn, formatCurrency } from "@/lib/core/utils";
 import { Money } from "@/components/shared/Money";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import {
-  BarChart,
-  Bar,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -40,8 +45,6 @@ import {
   PieChart,
   Pie,
   Cell,
-  LineChart,
-  Line,
   AreaChart,
   Area,
 } from "recharts";
@@ -59,12 +62,18 @@ import { TABLE_PAGE_SIZE, usePagedRows } from "@/lib/ui/tablePagination";
 
 const BarberEarnings = () => {
   const { locale } = useAppLocale();
-  const compactTick = new Intl.NumberFormat(locale, {
-    notation: "compact",
-    maximumFractionDigits: 0,
-  });
+  // Locale-scoped formatter for the axis ticks: memoised because rebuilding
+  // an Intl.NumberFormat on every render is pure waste on a page that also
+  // re-renders on each poll.
+  const compactTick = React.useMemo(
+    () =>
+      new Intl.NumberFormat(locale, {
+        notation: "compact",
+        maximumFractionDigits: 0,
+      }),
+    [locale],
+  );
   const { user } = useAuth();
-  const [activeTab, setActiveTab] = useState("overview");
   const [earnings, setEarnings] = useState({
     today: 0,
     week: 0,
@@ -79,19 +88,76 @@ const BarberEarnings = () => {
     // the chart, so the slices did not sum to the day's real total.
     other: 0,
     total_sales: 0,
+    // The shop's configured rate for this barber, as the API formats it
+    // ("15%", "0%"). Shown as-is — never hard-coded.
+    commission_rate: "—",
+    tips_today: 0,
+    tips_week: 0,
+    tips_month: 0,
   });
    
   const [commissions, setCommissions] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  // A failed summary used to render "0 ج.م" for today's income, which the
+  // barber reads as "I earned nothing" instead of "the request failed".
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
   const { pageRows: commissionRows, page, setPage, total } = usePagedRows(
     commissions,
     TABLE_PAGE_SIZE,
   );
-  const [selectedPeriod, setSelectedPeriod] = useState("month");
+  const [selectedPeriod, setSelectedPeriodState] = useState(
+    searchParams.get("period") || "month",
+  );
+  // Period and tab live in the URL so a refresh — or a shared link — lands on
+  // the same view instead of resetting the page (BER-09).
+  const setSelectedPeriod = (period: string) => {
+    setSelectedPeriodState(period);
+    const next = new URLSearchParams(searchParams);
+    next.set("period", period);
+    setSearchParams(next, { replace: true });
+  };
    
   const [chartData, setChartData] = useState<any[]>([]);
   const [payslips, setPayslips] = useState<any[]>([]);
   const [payslipsLoading, setPayslipsLoading] = useState(false);
+  const [activeTab, setActiveTabState] = useState(searchParams.get("tab") || "overview");
+  const setActiveTab = (tab: string) => {
+    setActiveTabState(tab);
+    const next = new URLSearchParams(searchParams);
+    next.set("tab", tab);
+    setSearchParams(next, { replace: true });
+  };
+
+  /**
+   * Today's payment split, named and priced for the legend.
+   *
+   * `other` catches any method outside the canonical vocabulary (`split`,
+   * and whatever a shop configures later); rendering it keeps the chart
+   * adding up to the day's real total instead of quietly dropping a share.
+   */
+  const paymentBuckets = [
+    {
+      name: "نقدي",
+      value: earnings.cash || 0,
+      color: "var(--chart-3)",
+    },
+    {
+      name: "بطاقة",
+      value: earnings.card || 0,
+      color: "var(--chart-2)",
+    },
+    {
+      name: "تحويل",
+      value: earnings.transfer || 0,
+      color: "var(--chart-5)",
+    },
+    {
+      name: "أخرى",
+      value: earnings.other || 0,
+      color: "var(--chart-4)",
+    },
+  ].filter((bucket) => bucket.value > 0);
 
   const fetchEarnings = useCallback(async () => {
     try {
@@ -103,10 +169,14 @@ const BarberEarnings = () => {
           params: { period: selectedPeriod },
         }),
       ]);
+      setLoadError(null);
       setEarnings(earningsRes.data || {});
       setCommissions(commissionsRes.data || []);
       setChartData(chartRes.data || []);
     } catch (err) {
+      // Console-only used to be the whole story, and a failed summary renders
+      // "0 ج.م" for today's income — which reads as "I earned nothing today".
+      setLoadError(loadErrorMessage(err, "بيانات الأرباح"));
       console.error("Earnings fetch error:", err);
     } finally {
       setLoading(false);
@@ -155,7 +225,21 @@ const BarberEarnings = () => {
                 <RefreshCw size={14} className="ms-1.5" />
                 <span className="hidden sm:inline">تحديث</span>
               </Button>
-              <Button variant="outline" className="h-10 rounded-xl px-3">
+              {/* Same rows and the same period window as the table below, as a
+                  file the barber can keep. Backend scopes it to the caller's
+                  own employee row, so the button can never widen to a
+                  colleague's earnings. */}
+              <Button
+                variant="outline"
+                className="h-10 rounded-xl px-3"
+                onClick={() =>
+                  exportService.downloadCsv(
+                    "/exports/barber-earnings/csv",
+                    "my-earnings",
+                    { params: { period: selectedPeriod } },
+                  )
+                }
+              >
                 <Download size={14} className="ms-1.5" />
                 <span className="hidden sm:inline">تصدير</span>
               </Button>
@@ -163,8 +247,34 @@ const BarberEarnings = () => {
           }
         />
 
+        {/* Load failure: an error, not an empty wallet. */}
+        {loadError && !loading && (
+          <ErrorState
+            title="تعذر تحميل بيانات الأرباح"
+            message={loadError}
+            onRetry={fetchEarnings}
+          />
+        )}
+
         {/* Stats Cards */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          {/* Tips are a real ledger now (appointment_tips): the day's total
+              sits with the money the barber actually holds. */}
+          <PremiumCard className="p-3 group" delay={0}>
+            <div className="flex items-center gap-2">
+              <div className="h-8 w-8 rounded-lg bg-warning/10 text-warning flex items-center justify-center group-hover:scale-105 transition-transform">
+                <Coins size={14} />
+              </div>
+              <div>
+                <p className="text-[8px] font-bold uppercase text-content-secondary">
+                  بقشيش اليوم
+                </p>
+                <p className="text-lg font-black text-content">
+                  {formatCurrency(earnings.tips_today || 0)}
+                </p>
+              </div>
+            </div>
+          </PremiumCard>
           <PremiumCard className="p-3 group" delay={0}>
             <div className="flex items-center gap-2">
               <div className="h-8 w-8 rounded-lg bg-success/10 text-success flex items-center justify-center group-hover:scale-105 transition-transform">
@@ -259,7 +369,7 @@ const BarberEarnings = () => {
           onValueChange={setActiveTab}
           className="space-y-4"
         >
-          <TabsList className="grid w-full grid-cols-4 rounded-2xl bg-raised border border-line p-1 max-w-lg">
+          <TabsList className="grid w-full grid-cols-3 rounded-2xl bg-raised border border-line p-1 max-w-lg">
             <TabsTrigger
               value="overview"
               className="rounded-xl font-black text-xs data-[state=active]:bg-accent data-[state=active]:text-white"
@@ -272,12 +382,9 @@ const BarberEarnings = () => {
             >
               <Wallet size={14} className="ms-1.5" /> العمولات
             </TabsTrigger>
-            <TabsTrigger
-              value="chart"
-              className="rounded-xl font-black text-xs data-[state=active]:bg-accent data-[state=active]:text-white"
-            >
-              <PieIcon size={14} className="ms-1.5" /> الرسوم البيانية
-            </TabsTrigger>
+            {/* "الرسوم البيانية" tab removed: it drew the same `chartData`
+                the overview already charts (area + pie), with two more views.
+                Three tabs, three questions — no data lost. */}
             <TabsTrigger
               value="payslips"
               className="rounded-xl font-black text-xs data-[state=active]:bg-accent data-[state=active]:text-white"
@@ -333,52 +440,44 @@ const BarberEarnings = () => {
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
                       <Pie
-                        data={[
-                          {
-                            name: "نقدي",
-                            value: earnings.cash || 0,
-                            color: "var(--chart-3)",
-                          },
-                          {
-                            name: "بطاقة",
-                            value: earnings.card || 0,
-                            color: "var(--chart-2)",
-                          },
-                          {
-                            name: "تحويل",
-                            value: earnings.transfer || 0,
-                            color: "var(--chart-5)",
-                          },
-                          // Any payment method outside the known vocabulary
-                          // (`split`, and whatever a shop adds later) is
-                          // reported by the API as `other`. Rendering it keeps
-                          // the chart adding up to the day's real total instead
-                          // of quietly dropping an unknown share.
-                          {
-                            name: "أخرى",
-                            value: earnings.other || 0,
-                            color: "var(--chart-4)",
-                          },
-                        ].filter((d) => d.value > 0)}
+                        data={paymentBuckets}
                         cx="50%"
                         cy="50%"
                         innerRadius={40}
                         outerRadius={80}
                         dataKey="value"
                       >
-                        {[
-                          { color: "var(--chart-3)" },
-                          { color: "var(--chart-2)" },
-                          { color: "var(--chart-5)" },
-                          { color: "var(--chart-4)" },
-                        ].map((e, i) => (
-                          <Cell key={i} fill={e.color} />
+                        {paymentBuckets.map((b) => (
+                          <Cell key={b.name} fill={b.color} />
                         ))}
                       </Pie>
                       <Tooltip formatter={(value) => formatCurrency(value)} />
                     </PieChart>
                   </ResponsiveContainer>
                 </div>
+                {/* A colour-alone chart is unreadable for a colour-blind
+                    barber and for anyone printing in greyscale: the slices
+                    are named and priced in text under the pie. */}
+                <ul className="mt-3 space-y-1.5">
+                  {paymentBuckets.map((bucket) => (
+                    <li
+                      key={bucket.name}
+                      className="flex items-center justify-between text-[11px] font-bold"
+                    >
+                      <span className="flex items-center gap-2 text-content-secondary">
+                        <span
+                          aria-hidden="true"
+                          className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
+                          style={{ backgroundColor: bucket.color }}
+                        />
+                        {bucket.name}
+                      </span>
+                      <span className="font-black tabular-nums text-content">
+                        {formatCurrency(bucket.value)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
               </div>
 
               {/* Commission Rate Info */}
@@ -388,11 +487,17 @@ const BarberEarnings = () => {
                   العمولة
                 </h3>
                 <div className="space-y-3">
+                  {/* The rate comes from the API (`earnings-summary` sends
+                      `commission_rate`); the old hard-coded "15%" contradicted
+                      it for every barber whose shop configured another rate —
+                      including a salary-only barber, whose real rate is 0. */}
                   <div className="flex items-center justify-between p-3 rounded-xl bg-sunken">
                     <span className="text-xs font-bold text-content-secondary">
                       معدل العمولة
                     </span>
-                    <span className="text-lg font-black text-accent">15%</span>
+                    <span className="text-lg font-black text-accent">
+                      {earnings.commission_rate || "—"}
+                    </span>
                   </div>
                   <div className="flex items-center justify-between p-3 rounded-xl bg-sunken">
                     <span className="text-xs font-bold text-content-secondary">
@@ -400,6 +505,14 @@ const BarberEarnings = () => {
                     </span>
                     <span className="text-lg font-black text-content">
                       {formatCurrency(earnings.total_sales || 0)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between p-3 rounded-xl bg-sunken">
+                    <span className="text-xs font-bold text-content-secondary">
+                      بقشيش الشهر
+                    </span>
+                    <span className="text-lg font-black text-warning">
+                      {formatCurrency(earnings.tips_month || 0)}
                     </span>
                   </div>
                   <div className="flex items-center justify-between p-3 rounded-xl bg-success/10">
@@ -487,8 +600,18 @@ const BarberEarnings = () => {
                           <Money value={Number(c.commission) || 0} signed />
                         </TableCell>
                         <TableCell>
-                          <StatusBadge tone={c.voided ? "danger" : "success"}>
-                            {c.voided ? "ملغاة" : "مدفوع"}
+                          {/* "مدفوع" = the till collected it. "مرحّل" = its
+                              month is closed and the commission rode a
+                              payslip — the question the barber is actually
+                              asking. */}
+                          <StatusBadge
+                            tone={c.voided ? "danger" : c.settled ? "info" : "success"}
+                          >
+                            {c.voided
+                              ? "ملغاة"
+                              : c.settled
+                                ? "مُرحَّلة للراتب"
+                                : "مدفوع"}
                           </StatusBadge>
                         </TableCell>
                       </TableRow>
@@ -500,63 +623,9 @@ const BarberEarnings = () => {
             </TableCard>
           </TabsContent>
 
-          {/* Chart Tab */}
-          <TabsContent value="chart" className="space-y-4">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <div className="rounded-2xl border border-line bg-raised p-5 shadow-soft">
-                <h3 className="text-sm font-black text-content mb-4">
-                  إيرادات يومية
-                </h3>
-                <div className="h-64">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={chartData}>
-                      <CartesianGrid
-                        strokeDasharray="3 3"
-                        className="opacity-10"
-                      />
-                      <XAxis dataKey="date" tick={{ fontSize: 10 }} />
-                      <YAxis tick={{ fontSize: 10 }} tickFormatter={(value) => compactTick.format(Number(value) || 0)} />
-                      <Tooltip
-                        formatter={(v) => [formatCurrency(v), "إيرادات"]}
-                      />
-                      <Bar
-                        dataKey="revenue"
-                        fill="var(--primary)"
-                        radius={[8, 8, 0, 0]}
-                      />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-              </div>
-              <div className="rounded-2xl border border-line bg-raised p-5 shadow-soft">
-                <h3 className="text-sm font-black text-content mb-4">
-                  مقارنة الفترات
-                </h3>
-                <div className="h-64">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={chartData}>
-                      <CartesianGrid
-                        strokeDasharray="3 3"
-                        className="opacity-10"
-                      />
-                      <XAxis dataKey="date" tick={{ fontSize: 10 }} />
-                      <YAxis tick={{ fontSize: 10 }} tickFormatter={(value) => compactTick.format(Number(value) || 0)} />
-                      <Tooltip
-                        formatter={(v) => [formatCurrency(v), "إيرادات"]}
-                      />
-                      <Line
-                        type="monotone"
-                        dataKey="revenue"
-                        stroke="var(--primary)"
-                        strokeWidth={3}
-                        dot={{ r: 4 }}
-                      />
-                    </LineChart>
-                  </ResponsiveContainer>
-                </div>
-              </div>
-            </div>
-            </TabsContent>
+          {/* Chart Tab removed (BER-03): same chartData as the overview's
+              area/pie charts, so it was a tab-length duplicate. The overview
+              keeps both views. */}
 
           {/* Payslips Tab — own payroll history (self-service) */}
           <TabsContent value="payslips" className="space-y-4">
@@ -647,9 +716,5 @@ const BarberEarnings = () => {
     </div>
   );
 };
-import api from "@/services/api";
-import exportService from "@/services/exportService";
-import { Badge } from "@/components/ui/badge";
-import { useAppLocale } from "@/hooks/useAppLocale";
 
 export default BarberEarnings;

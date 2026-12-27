@@ -32,11 +32,13 @@ export const managerApprovalService = {
     username: string,
     password: string,
     purpose: ManagerApprovalPurpose,
+    binding?: string,
   ): Promise<ManagerApprovalResult> => {
     const response = await api.post("/auth/manager-approval", {
       username: username.trim(),
       password,
       purpose,
+      ...(binding ? { binding } : {}),
     });
     return normalizeItemResponse<ManagerApprovalResult>(response) as ManagerApprovalResult;
   },

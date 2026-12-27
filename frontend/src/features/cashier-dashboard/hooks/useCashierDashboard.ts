@@ -14,7 +14,8 @@ export function useCashierDashboard() {
   const { t } = useTranslation("dashboards");
   const { user } = useAuth();
   const { settings } = useSalon();
-  const { socket } = (useSocket() as any);
+  const socketContext = useSocket();
+  const socket = socketContext?.socket ?? null;
   const queryClient = useQueryClient();
 
   const [searchTerm, setSearchTerm] = useState("");
@@ -63,8 +64,9 @@ export function useCashierDashboard() {
     const handleMessage = (event) => {
       try {
         const msg = JSON.parse(event.data);
+        // NOTE: invoice_created is already handled by SocketContext -> queryKeys invalidation
+        // Only handle events NOT covered by SocketContext
         if (
-          msg.event === "invoice_created" ||
           msg.event === "appointment_ready_for_payment" ||
           msg.event === "appointment_status_changed"
         ) {
@@ -137,7 +139,7 @@ export function useCashierDashboard() {
         notes: "",
         requested_values:
           adjForm.type === "void"
-            ? { status: "cancelled" }
+            ? {}  // void type ignores requested_values on server
             : { new_value: adjForm.newValue },
       };
       await api.post(
@@ -147,8 +149,10 @@ export function useCashierDashboard() {
       toast.success(t("cashier.toasts.adjustmentSent"));
       setAdjInvoice({ open: false, data: null });
       void loadData();
-    } catch (_err) {
-      toast.error(t("cashier.toasts.adjustmentFailed"));
+    } catch (err: any) {
+      // Pass through server error detail if available
+      const detail = err?.response?.data?.detail ?? t("cashier.toasts.adjustmentFailed");
+      toast.error(detail);
     } finally {
       setSubmittingAdj(false);
     }

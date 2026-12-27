@@ -20,6 +20,9 @@ import {
   itemQty,
   itemTotal,
   itemUnitPrice,
+  moneyIsPositive,
+  moneyToCents,
+  centsToMoney,
   rowsFromInvoice,
   type InvoiceRecord,
 } from "@/features/invoices/utils/invoice";
@@ -53,7 +56,11 @@ export function printSelectedInvoicesA4(
 ): void {
   if (!invoices.length) return;
 
-  const grandTotal = invoices.reduce((sum, inv) => sum + invoiceTotal(inv), 0);
+  const grandTotalCents = invoices.reduce(
+    (sum, inv) => sum + (moneyToCents(invoiceTotal(inv)) ?? 0),
+    0,
+  );
+  const grandTotal = centsToMoney(grandTotalCents);
 
   const sections = invoices
     .map((invoice) => {
@@ -77,10 +84,10 @@ export function printSelectedInvoicesA4(
         `<th>${escapeHtml(labels.unitPrice)}</th><th>${escapeHtml(labels.amount)}</th></tr></thead>` +
         `<tbody>${rows}</tbody><tfoot>` +
         `<tr><td colspan="3">${escapeHtml(labels.subtotal)}</td><td>${printMoney(invoiceSubtotal(invoice))}</td></tr>` +
-        (discount > 0
+        (moneyIsPositive(discount)
           ? `<tr><td colspan="3">${escapeHtml(labels.discount)}</td><td>${printMoney(discount)}</td></tr>`
           : "") +
-        (tax > 0
+        (moneyIsPositive(tax)
           ? `<tr><td colspan="3">${escapeHtml(labels.tax)}</td><td>${printMoney(tax)}</td></tr>`
           : "") +
         `<tr><td colspan="3">${escapeHtml(labels.total)}</td><td>${printMoney(invoiceTotal(invoice))}</td></tr>` +

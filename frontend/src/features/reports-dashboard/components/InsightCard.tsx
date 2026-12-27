@@ -28,7 +28,7 @@ export function InsightCard({ icon: Icon, iconColor, title, description, actionL
           <Icon size={18} />
         </div>
         <div className="flex-1 min-w-0">
-          <h5 className="text-sm font-bold text-content leading-tight">{title}</h5>
+          <h4 className="text-sm font-bold text-content leading-tight">{title}</h4>
           <p className="text-xs font-medium text-content-secondary leading-relaxed mt-0.5 line-clamp-2">{description}</p>
         </div>
       </div>

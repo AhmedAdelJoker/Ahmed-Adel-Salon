@@ -1,5 +1,7 @@
-import { motion, AnimatePresence } from "framer-motion";
+import { useId, useState } from "react";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { useTranslation } from "react-i18next";
+import { toast } from "react-hot-toast";
 import {
   AlertTriangle,
   Clock,
@@ -34,6 +36,10 @@ import {
   formatCurrency,
 } from "@/lib/core/utils";
 import { TODAY } from "@/features/bookings";
+import {
+  useAppointmentTemplates,
+  useReplaceAppointmentTemplates,
+} from "@/hooks/useAppointments";
 import { useBookings } from "@/features/bookings/state/BookingsContext";
 
 export default function BookingFormDialog() {
@@ -65,8 +71,82 @@ export default function BookingFormDialog() {
     handleSaveBooking: onSave,
     saving,
     phoneInputRef,
+    repeatFrequency,
+    setRepeatFrequency,
+    repeatCount,
+    setRepeatCount,
   } = useBookings();
   const { t } = useTranslation("bookings");
+  const reduceMotion = useReducedMotion();
+  const formId = useId();
+  const { data: templateList } = useAppointmentTemplates();
+  const templates = templateList?.items ?? [];
+  const templateVersion = templateList?.version;
+  const replaceTemplates = useReplaceAppointmentTemplates();
+  const [templateId, setTemplateId] = useState("");
+  const [templateName, setTemplateName] = useState("");
+  const [saveTemplateOpen, setSaveTemplateOpen] = useState(false);
+
+  const applyTemplate = (id: string) => {
+    setTemplateId(id);
+    const template = templates.find((item) => item.id === id);
+    if (!template) return;
+    const validIds = template.service_ids.filter((sid) =>
+      (services || []).some((s: any) => s.id === sid),
+    );
+    setFormData({
+      ...formData,
+      services: validIds.map((sid) => ({ serviceId: sid, quantity: 1 })),
+    });
+  };
+
+  const templateError = (error: unknown) => {
+    const code = (error as { code?: string } | null)?.code;
+    toast.error(
+      code === "TEMPLATE_VERSION_CONFLICT"
+        ? t("form.templateVersionConflict")
+        : t("form.templateSaveFailed"),
+    );
+  };
+
+  const saveTemplate = async () => {
+    const name = templateName.trim();
+    if (!name || formData.services.length === 0) return;
+    const id = `t-${Date.now()}`;
+    try {
+      await replaceTemplates.mutateAsync({
+        items: [
+          ...templates,
+          {
+            id,
+            name,
+            service_ids: formData.services.map((item: any) => item.serviceId),
+          },
+        ],
+        version: templateVersion,
+      });
+      setTemplateId(id);
+      setTemplateName("");
+      setSaveTemplateOpen(false);
+      toast.success(t("form.templateSaved"));
+    } catch (error) {
+      templateError(error);
+    }
+  };
+
+  const deleteTemplate = async () => {
+    if (!templateId) return;
+    try {
+      await replaceTemplates.mutateAsync({
+        items: templates.filter((item) => item.id !== templateId),
+        version: templateVersion,
+      });
+      setTemplateId("");
+      toast.success(t("form.templateDeleted"));
+    } catch (error) {
+      templateError(error);
+    }
+  };
   // End-of-slot label under each available time (start + chosen services).
   const slotEndTime = (start: string) => {
     const totalDuration = (formData.services || []).reduce(
@@ -111,11 +191,15 @@ export default function BookingFormDialog() {
           <div className="space-y-6">
             {/* Customer Phone Search */}
             <div className="space-y-3">
-              <label className="text-xs font-bold text-content-secondary block">
+              <label
+                htmlFor={`${formId}-phone`}
+                className="text-xs font-bold text-content-secondary block"
+              >
                 {t("form.phoneLabel")}
               </label>
               <div className="relative w-full">
                 <Input
+                  id={`${formId}-phone`}
                   ref={phoneInputRef}
                   type="tel"
                   inputMode="numeric"
@@ -161,9 +245,10 @@ export default function BookingFormDialog() {
               <AnimatePresence>
                 {customerMode === "found" && foundCustomer && (
                   <motion.div
-                    initial={{ opacity: 0, y: 10 }}
+                    initial={reduceMotion ? false : { opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -10 }}
+                    exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
+                    transition={reduceMotion ? { duration: 0 } : undefined}
                     className="p-4 rounded-2xl bg-gradient-to-br from-success/10 to-accent/5 border border-success-line flex items-center gap-4 shadow-sm relative overflow-hidden"
                   >
                     <EmployeeAvatar
@@ -196,8 +281,9 @@ export default function BookingFormDialog() {
 
                 {customerMode === "new" && (
                   <motion.div
-                    initial={{ opacity: 0, y: 10 }}
+                    initial={reduceMotion ? false : { opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
+                    transition={reduceMotion ? { duration: 0 } : undefined}
                     className="p-4 rounded-2xl bg-accent/5 border-2 border-dashed border-accent/30 space-y-3"
                   >
                     <p className="text-xs font-bold text-accent flex items-center gap-2">
@@ -205,6 +291,7 @@ export default function BookingFormDialog() {
                     </p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <Input
+                        aria-label={t("form.firstNamePlaceholder")}
                         placeholder={t("form.firstNamePlaceholder")}
                         className="h-11 rounded-xl bg-raised border-line font-bold text-xs"
                         value={formData.customerName}
@@ -216,6 +303,7 @@ export default function BookingFormDialog() {
                         }
                       />
                       <Input
+                        aria-label={t("form.lastNamePlaceholder")}
                         placeholder={t("form.lastNamePlaceholder")}
                         className="h-11 rounded-xl bg-raised border-line font-bold text-xs"
                         value={formData.customerLastName}
@@ -245,10 +333,14 @@ export default function BookingFormDialog() {
             <div className="space-y-4 pt-4 border-t border-line/40">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <label className="text-xs font-bold text-content-secondary uppercase">
+                  <label
+                    htmlFor={`${formId}-date`}
+                    className="text-xs font-bold text-content-secondary uppercase"
+                  >
                     {t("form.dateLabel")}
                   </label>
                   <Input
+                    id={`${formId}-date`}
                     type="date"
                     min={TODAY}
                     className="h-11 rounded-xl bg-sunken border-line font-bold text-xs px-3"
@@ -273,9 +365,12 @@ export default function BookingFormDialog() {
 
                 <div className="space-y-2">
                   <div className="flex justify-between items-center">
-                    <label className="text-xs font-bold text-content-secondary uppercase">
+                    <span
+                      id={`${formId}-time-label`}
+                      className="text-xs font-bold text-content-secondary uppercase"
+                    >
                       {t("form.timeLabel")}
-                    </label>
+                    </span>
                     {formData.appointmentTime && (
                       <div className="flex items-center gap-1">
                         <button
@@ -335,7 +430,11 @@ export default function BookingFormDialog() {
                   )}
 
                   {availableSlots.length > 0 ? (
-                    <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5 max-h-40 overflow-y-auto custom-scrollbar p-1 border border-line/40 rounded-xl bg-sunken/30">
+                    <div
+                      role="group"
+                      aria-labelledby={`${formId}-time-label`}
+                      className="grid grid-cols-3 sm:grid-cols-4 gap-1.5 max-h-40 overflow-y-auto custom-scrollbar p-1 border border-line/40 rounded-xl bg-sunken/30"
+                    >
                       {availableSlots.map((slot: any) => {
                         const end = slotEndTime(slot.time);
                         return (
@@ -385,6 +484,7 @@ export default function BookingFormDialog() {
                   ) : (
                     <Input
                       type="time"
+                      aria-labelledby={`${formId}-time-label`}
                       className="h-11 rounded-xl bg-sunken border-line font-bold text-xs px-3"
                       value={formData.appointmentTime}
                       onChange={(e) => {
@@ -414,9 +514,146 @@ export default function BookingFormDialog() {
                 </div>
               )}
 
+              {/* Saved service bundles (shared across staff) */}
+              {!editingBooking && (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="text-xs font-bold text-content-secondary uppercase">
+                      {t("form.templateLabel")}
+                    </label>
+                    <div className="flex items-center gap-2">
+                      {templateId && (
+                        <button
+                          type="button"
+                          onClick={deleteTemplate}
+                          className="text-label-sm font-bold text-danger hover:underline"
+                        >
+                          {t("form.templateDelete")}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setSaveTemplateOpen((v) => !v)}
+                        className="text-label-sm font-bold text-accent hover:underline"
+                      >
+                        {t("form.templateSave")}
+                      </button>
+                    </div>
+                  </div>
+                  <Select value={templateId} onValueChange={applyTemplate}>
+                    <SelectTrigger
+                      aria-label={t("form.templateLabel")}
+                      className="h-10 rounded-xl bg-sunken border-line font-bold text-xs"
+                    >
+                      <SelectValue placeholder={t("form.templatePlaceholder")} />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-xl border-line shadow-premium">
+                      {templates.length === 0 ? (
+                        <div className="px-3 py-2 text-xs font-bold text-content-secondary">
+                          {t("form.templateEmpty")}
+                        </div>
+                      ) : (
+                        templates.map((template) => (
+                          <SelectItem
+                            key={template.id}
+                            value={template.id}
+                            className="font-bold text-xs py-2.5"
+                          >
+                            {template.name}
+                          </SelectItem>
+                        ))
+                      )}
+                    </SelectContent>
+                  </Select>
+                  {saveTemplateOpen && (
+                    <div className="flex gap-2">
+                      <Input
+                        value={templateName}
+                        aria-label={t("form.templateNamePlaceholder")}
+                        onChange={(e) => setTemplateName(e.target.value)}
+                        placeholder={t("form.templateNamePlaceholder")}
+                        className="h-10 rounded-xl bg-sunken border-line font-bold text-xs"
+                      />
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={saveTemplate}
+                        loading={replaceTemplates.isPending}
+                        disabled={
+                          !templateName.trim() ||
+                          formData.services.length === 0
+                        }
+                        className="h-10 rounded-xl text-xs font-bold"
+                      >
+                        {t("form.templateConfirm")}
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Recurrence: occurrences are independent appointments. */}
+              {!editingBooking && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <label className="text-xs font-bold text-content-secondary uppercase">
+                      {t("form.repeatLabel")}
+                    </label>
+                    <Select
+                      value={repeatFrequency}
+                      onValueChange={setRepeatFrequency}
+                    >
+                      <SelectTrigger
+                        aria-label={t("form.repeatLabel")}
+                        className="h-11 rounded-xl bg-sunken border-line font-bold text-xs"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent className="rounded-xl border-line shadow-premium">
+                        {["none", "weekly", "biweekly", "monthly"].map((id) => (
+                          <SelectItem
+                            key={id}
+                            value={id}
+                            className="font-bold text-xs py-2.5"
+                          >
+                            {t(`form.repeat.${id}`)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  {repeatFrequency !== "none" && (
+                    <div className="space-y-2">
+                      <label className="text-xs font-bold text-content-secondary uppercase">
+                        {t("form.repeatCountLabel")}
+                      </label>
+                      <Input
+                        type="number"
+                        min={2}
+                        max={12}
+                        aria-label={t("form.repeatCountLabel")}
+                        className="h-11 rounded-xl bg-sunken border-line font-bold text-xs px-3"
+                        value={repeatCount}
+                        onChange={(e) =>
+                          setRepeatCount(
+                            Math.max(
+                              2,
+                              Math.min(12, Number(e.target.value) || 2),
+                            ),
+                          )
+                        }
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Barber Select */}
               <div className="space-y-2">
-                <label className="text-xs font-bold text-content-secondary uppercase">
+                <label
+                  htmlFor={`${formId}-barber`}
+                  className="text-xs font-bold text-content-secondary uppercase"
+                >
                   {t("reschedule.barber")}
                 </label>
                 <Select
@@ -432,6 +669,7 @@ export default function BookingFormDialog() {
                   }}
                 >
                   <SelectTrigger
+                    id={`${formId}-barber`}
                     className={cn(
                       "h-12 rounded-xl bg-sunken border-line font-bold text-xs",
                       conflictMsg &&
@@ -475,7 +713,10 @@ export default function BookingFormDialog() {
                 onValueChange={setSelectedServiceCategory}
                 className="w-full"
               >
-                <TabsList className="bg-sunken p-1 rounded-xl flex overflow-x-auto no-scrollbar gap-1 mb-3 h-auto border border-line">
+                <TabsList
+                  aria-label={t("form.servicesLabel")}
+                  className="bg-sunken p-1 rounded-xl flex overflow-x-auto no-scrollbar gap-1 mb-3 h-auto border border-line"
+                >
                   <TabsTrigger
                     value="all"
                     className="rounded-lg px-3 py-1.5 text-xs font-bold data-[state=active]:bg-raised data-[state=active]:text-accent"
@@ -570,10 +811,14 @@ export default function BookingFormDialog() {
 
             {/* Special Notes */}
             <div className="space-y-2">
-              <label className="text-xs font-bold text-content-secondary block">
+              <label
+                htmlFor={`${formId}-notes`}
+                className="text-xs font-bold text-content-secondary block"
+              >
                 {t("form.notesLabel")}
               </label>
               <textarea
+                id={`${formId}-notes`}
                 placeholder={t("form.notesPlaceholder")}
                 className="w-full h-20 rounded-xl bg-sunken border border-line p-3 font-bold text-xs focus:bg-raised focus:border-accent outline-none resize-none transition-all"
                 value={formData.notes}

@@ -129,6 +129,29 @@ export function ProfileTab({
                 )}
               </SettingsField>
               <SettingsField
+                id="account-address"
+                label={t("personalSettings.address")}
+                className="md:col-span-2"
+                hint={t("personalSettings.addressHint")}
+              >
+                {({ describedBy }) => (
+                  <Input
+                    id="account-address"
+                    value={profileData.address}
+                    onChange={(e) =>
+                      setProfileData({
+                        ...profileData,
+                        address: e.target.value,
+                      })
+                    }
+                    maxLength={500}
+                    placeholder={t("personalSettings.addressPlaceholder")}
+                    aria-describedby={describedBy}
+                    className={fieldClassName}
+                  />
+                )}
+              </SettingsField>
+              <SettingsField
                 id="account-bio"
                 label={t("personalSettings.bio")}
                 className="md:col-span-2"
@@ -147,6 +170,31 @@ export function ProfileTab({
                     placeholder={t("personalSettings.bioPlaceholder")}
                     aria-describedby={describedBy}
                     className="rounded-xl border-line/60 bg-sunken font-medium"
+                  />
+                )}
+              </SettingsField>
+              {/* Commission rate: HR-owned payroll input, shown read-only.
+                  This is where the editable field used to live on the retired
+                  /barber/profile page. */}
+              <SettingsField
+                id="account-commission"
+                label={t("personalSettings.commissionRate")}
+                className="md:col-span-2"
+                hint={t("personalSettings.commissionRateHint")}
+              >
+                {({ describedBy }) => (
+                  <Input
+                    id="account-commission"
+                    value={
+                      profileData.commissionRate == null
+                        ? "—"
+                        : `${profileData.commissionRate}%`
+                    }
+                    readOnly
+                    disabled
+                    dir="ltr"
+                    aria-describedby={describedBy}
+                    className="h-11 rounded-xl bg-sunken px-4 font-medium opacity-70 tabular-nums"
                   />
                 )}
               </SettingsField>

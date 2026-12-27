@@ -1,0 +1,16 @@
+{
+  "invoiceArchive": {
+    "pdfTitle": "Invoice archive report",
+    "pdfMonthsNote": "{{count}} months in this report — all figures exclude drafts",
+    "pdfGeneratedAt": "Generated: {{date}}",
+    "pdfCardTotalSales": "Total sales",
+    "pdfCardFinalInvoices": "Final invoices",
+    "pdfCardLockedMonths": "Locked months",
+    "pdfColMonth": "Month",
+    "pdfColStatus": "Status",
+    "pdfColInvoices": "Invoices",
+    "pdfColDrafts": "Drafts",
+    "pdfColChange": "Change",
+    "pdfFooterNote": "Automated report from the salon management system. “Locked” means the month is closed so its invoices cannot be edited, and “voided” means a single invoice was canceled. Use the “Save as PDF” option from the print dialog."
+  }
+}

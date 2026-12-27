@@ -4,21 +4,20 @@ import { StatStrip } from "@/components/shared/StatStrip";
 import { useBookings } from "@/features/bookings/state/BookingsContext";
 
 export default function BookingsStatsGrid() {
-  // Plain KPI mirrors: the tab bar owns filtering, so these no longer act as
-  // a second (and contradictory) filter system. When the server aggregate is
-  // available it wins over the client-derived counts.
-  const { stats, summary } = useBookings();
+  const { stats, activeTab, setActiveTab, setQuickFilter } = useBookings();
   const { t } = useTranslation("bookings");
-  const value = (client: number, server?: number) =>
-    summary && typeof server === "number" ? server : client;
+  const go = (tab: string) => () => {
+    setActiveTab(tab);
+    setQuickFilter("all");
+  };
   return (
     <StatStrip
       items={[
-        { label: t("stats.total"), value: value(stats.total, summary?.total), icon: Activity, tone: "default" },
-        { label: t("stats.online"), value: value(stats.online, summary?.online), icon: Globe, tone: "info" },
-        { label: t("stats.waiting"), value: value(stats.waiting, summary?.waiting), icon: Clock, tone: "warning" },
-        { label: t("stats.reception"), value: value(stats.reception, summary?.at_reception), icon: Sparkles, tone: "success" },
-        { label: t("stats.cancelled"), value: value(stats.cancelled, summary?.cancelled), icon: X, tone: "danger" },
+        { label: t("stats.total"), value: stats.total, icon: Activity, tone: "default", onClick: go("all"), ariaPressed: activeTab === "all" },
+        { label: t("stats.online"), value: stats.online, icon: Globe, tone: "info", onClick: go("online"), ariaPressed: activeTab === "online" },
+        { label: t("stats.waiting"), value: stats.waiting, icon: Clock, tone: "warning", onClick: go("waiting"), ariaPressed: activeTab === "waiting" },
+        { label: t("stats.reception"), value: stats.reception, icon: Sparkles, tone: "success", onClick: go("at_reception"), ariaPressed: activeTab === "at_reception" },
+        { label: t("stats.cancelled"), value: stats.cancelled, icon: X, tone: "danger", onClick: go("cancelled"), ariaPressed: activeTab === "cancelled" },
       ]}
     />
   );

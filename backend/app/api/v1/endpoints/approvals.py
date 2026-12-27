@@ -35,10 +35,10 @@ from typing import Any, Callable, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
-from sqlalchemy import func, or_, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session, joinedload
 
-from app.api.deps import require_owner_or_manager
+from app.api.deps import ensure_page_access, require_owner_manager_or_accountant
 from app.api.v1.endpoints.discount_approvals import _serialize_request as serialize_discount
 from app.api.v1.endpoints.expense_edit_requests import _serialize as serialize_expense_edit
 from app.api.v1.endpoints.expenses.shared import _serialize_expense
@@ -94,6 +94,16 @@ class ApprovalDetail(ApprovalItem):
     timeline: list[ApprovalEventRead]
 
 
+def _like_pattern(raw: str) -> str:
+    """`%term%` where the term's own wildcards are literal text.
+
+    The search box means "find these characters"; an unescaped `%` or `_`
+    turned a two-character query into "match everything" (APPR-17).
+    """
+    escaped = raw.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{escaped}%"
+
+
 def _item(
     kind: QueueKind,
     row_id: int,
@@ -110,7 +120,21 @@ def _item(
     }
 
 
-# ------------------------------------------------------------------ getters
+# -------------------------------------------------- getters and page batches
+# The detail route needs one row; the list route needs up to `size` rows of the
+# same kind. Both go through one loader per kind, so each payload is still
+# serialized in exactly one place: the detail passes one id and the list passes
+# every id on the page. The list therefore runs one eager query per page
+# (joinedloads + IN) instead of one getter per row (APPR-08).
+QUEUE_KINDS: tuple[QueueKind, ...] = (
+    "adjustments",
+    "expenses",
+    "payroll",
+    "expenseEdits",
+    "discounts",
+)
+
+
 def _adjustment_query(db: Session):
     return db.query(InvoiceAdjustmentRequest).options(
         joinedload(InvoiceAdjustmentRequest.invoice),
@@ -119,21 +143,38 @@ def _adjustment_query(db: Session):
     )
 
 
-def _get_adjustment(db: Session, user: User, request_id: int):
-    row = _adjustment_query(db).filter(InvoiceAdjustmentRequest.id == request_id).first()
-    if row is None:
-        return None
-    return _item("adjustments", row.id, row.status, row.created_at, serialize_adjustment(row))
+def _load_adjustments(
+    db: Session, user: User, ids: list[int]
+) -> dict[int, dict[str, Any]]:
+    rows = _adjustment_query(db).filter(InvoiceAdjustmentRequest.id.in_(ids)).all()
+    return {
+        row.id: _item(
+            "adjustments", row.id, row.status, row.created_at, serialize_adjustment(row)
+        )
+        for row in rows
+    }
 
 
-def _get_expense(db: Session, user: User, request_id: int):
-    row = db.query(Expense).filter(Expense.id == request_id).first()
-    if row is None:
-        return None
-    payload = _serialize_expense(row, reveal_private=is_owner_or_admin(user)).model_dump(
-        mode="json"
+def _load_expenses(db: Session, user: User, ids: list[int]) -> dict[int, dict[str, Any]]:
+    rows = (
+        db.query(Expense)
+        # ExpenseRead exposes `created_by_user` (and the `created_by` alias):
+        # without the joinedload the serializer lazy-loads it per row.
+        .options(joinedload(Expense.created_by_user))
+        .filter(Expense.id.in_(ids))
+        .all()
     )
-    return _item("expenses", row.id, row.status, row.created_at, payload)
+    reveal_private = is_owner_or_admin(user)
+    return {
+        row.id: _item(
+            "expenses",
+            row.id,
+            row.status,
+            row.created_at,
+            _serialize_expense(row, reveal_private=reveal_private).model_dump(mode="json"),
+        )
+        for row in rows
+    }
 
 
 def _payroll_payload(row: PayrollRecord) -> dict[str, Any]:
@@ -162,16 +203,17 @@ def _payroll_payload(row: PayrollRecord) -> dict[str, Any]:
     }
 
 
-def _get_payroll(db: Session, user: User, request_id: int):
-    row = (
+def _load_payroll(db: Session, user: User, ids: list[int]) -> dict[int, dict[str, Any]]:
+    rows = (
         db.query(PayrollRecord)
         .options(joinedload(PayrollRecord.employee))
-        .filter(PayrollRecord.id == request_id)
-        .first()
+        .filter(PayrollRecord.id.in_(ids))
+        .all()
     )
-    if row is None:
-        return None
-    return _item("payroll", row.id, row.status, row.created_at, _payroll_payload(row))
+    return {
+        row.id: _item("payroll", row.id, row.status, row.created_at, _payroll_payload(row))
+        for row in rows
+    }
 
 
 def _expense_edit_query(db: Session):
@@ -183,12 +225,21 @@ def _expense_edit_query(db: Session):
     )
 
 
-def _get_expense_edit(db: Session, user: User, request_id: int):
-    row = _expense_edit_query(db).filter(ExpenseEditRequest.id == request_id).first()
-    if row is None:
-        return None
-    payload = serialize_expense_edit(row, reveal_private=is_owner_or_admin(user))
-    return _item("expenseEdits", row.id, row.status, row.created_at, payload)
+def _load_expense_edits(
+    db: Session, user: User, ids: list[int]
+) -> dict[int, dict[str, Any]]:
+    rows = _expense_edit_query(db).filter(ExpenseEditRequest.id.in_(ids)).all()
+    reveal_private = is_owner_or_admin(user)
+    return {
+        row.id: _item(
+            "expenseEdits",
+            row.id,
+            row.status,
+            row.created_at,
+            serialize_expense_edit(row, reveal_private=reveal_private),
+        )
+        for row in rows
+    }
 
 
 def _discount_query(db: Session):
@@ -199,38 +250,81 @@ def _discount_query(db: Session):
     )
 
 
-def _get_discount(db: Session, user: User, request_id: int):
-    row = _discount_query(db).filter(DiscountApprovalRequest.id == request_id).first()
-    if row is None:
-        return None
-    return _item("discounts", row.id, row.status, row.created_at, serialize_discount(row))
+def _load_discounts(
+    db: Session, user: User, ids: list[int]
+) -> dict[int, dict[str, Any]]:
+    rows = _discount_query(db).filter(DiscountApprovalRequest.id.in_(ids)).all()
+    return {
+        row.id: _item(
+            "discounts", row.id, row.status, row.created_at, serialize_discount(row)
+        )
+        for row in rows
+    }
 
 
-_GETTERS: dict[str, Callable[[Session, User, int], dict[str, Any] | None]] = {
-    "adjustments": _get_adjustment,
-    "expenses": _get_expense,
-    "payroll": _get_payroll,
-    "expenseEdits": _get_expense_edit,
-    "discounts": _get_discount,
+_LOADERS: dict[str, Callable[[Session, User, list[int]], dict[int, dict[str, Any]]]] = {
+    "adjustments": _load_adjustments,
+    "expenses": _load_expenses,
+    "payroll": _load_payroll,
+    "expenseEdits": _load_expense_edits,
+    "discounts": _load_discounts,
 }
+
+
+def _load_items(
+    kind: QueueKind, db: Session, user: User, ids: list[int]
+) -> dict[int, dict[str, Any]]:
+    """Serialize the requested rows of one queue, one query for the batch."""
+    if not ids:
+        return {}
+    return _LOADERS[kind](db, user, ids)
+
+
+def require_approvals_access(
+    current_user: User = Depends(require_owner_manager_or_accountant),
+) -> User:
+    """Role gate plus the user's own page revocation (APPR-18).
+
+    The frontend already hides a page revoked in the permissions dialog;
+    without this check the API stayed reachable with the same token, so the
+    revocation was cosmetic.
+    """
+    ensure_page_access(current_user, "/approvals")
+    return current_user
 
 
 # -------------------------------------------------------------------- routes
 @router.get("/summary")
 def approvals_summary(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_approvals_access),
 ):
     tasks = approval_tasks_subquery()
+    stale_before = utc_now_naive() - timedelta(hours=STALE_HOURS)
     rows = db.execute(
-        select(tasks.c.kind, func.count()).group_by(tasks.c.kind)
+        select(
+            tasks.c.kind,
+            func.count(),
+            func.sum(case((tasks.c.created_at < stale_before, 1), else_=0)),
+            func.min(tasks.c.created_at),
+        ).group_by(tasks.c.kind)
     ).all()
-    counts: dict[str, int] = {kind: 0 for kind in _GETTERS}
-    for kind, count in rows:
-        if kind in counts:
-            counts[str(kind)] = int(count)
+    counts: dict[str, int] = {kind: 0 for kind in QUEUE_KINDS}
+    overdue: dict[str, int] = {kind: 0 for kind in QUEUE_KINDS}
+    oldest: dict[str, str | None] = {kind: None for kind in QUEUE_KINDS}
+    for kind, count, late, first_at in rows:
+        if kind not in counts:
+            continue
+        key = str(kind)
+        counts[key] = int(count)
+        overdue[key] = int(late or 0)
+        oldest[key] = first_at.isoformat() if first_at else None
     counts["total"] = sum(counts.values())
-    return counts
+    # `overdue`/`oldest` are additive keys: consumers that read counts[kind]
+    # are unaffected. They exist so the cockpit stops deriving SLA figures
+    # from one page of rows (which said "0 overdue" whenever the late request
+    # sat on page 2).
+    return {**counts, "overdue": overdue, "oldest": oldest}
 
 
 @router.get("", response_model=ApprovalList)
@@ -242,19 +336,19 @@ def list_approvals(
     page: int = Query(1, ge=1),
     size: int = Query(20, ge=1, le=100),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_approvals_access),
 ):
     tasks = approval_tasks_subquery()
     filters = [tasks.c.kind == kind]
 
     if q and q.strip():
-        pattern = f"%{q.strip()}%"
+        pattern = _like_pattern(q.strip())
         filters.append(
             or_(
-                tasks.c.search_ref.ilike(pattern),
-                tasks.c.search_entity.ilike(pattern),
-                tasks.c.search_actor.ilike(pattern),
-                tasks.c.search_note.ilike(pattern),
+                tasks.c.search_ref.ilike(pattern, escape="\\"),
+                tasks.c.search_entity.ilike(pattern, escape="\\"),
+                tasks.c.search_actor.ilike(pattern, escape="\\"),
+                tasks.c.search_note.ilike(pattern, escape="\\"),
             )
         )
     if overdue:
@@ -278,12 +372,27 @@ def list_approvals(
         .limit(size)
     ).all()
 
-    getter = _GETTERS[kind]
-    found: dict[int, dict[str, Any]] = {}
-    for row in rows:
-        item = getter(db, current_user, row.source_id)
-        if item is not None:
-            found[row.source_id] = item
+    found = _load_items(kind, db, current_user, [row.source_id for row in rows])
+    if any(row.source_id not in found for row in rows):
+        # A source row can disappear between the UNION page read and the
+        # payload batch (its domain deleted or reopened it). One retry
+        # re-reads page and total from the same state, so the envelope can no
+        # longer claim `total > 0` while the page is empty (APPR-16).
+        total = db.execute(
+            select(func.count()).select_from(tasks).where(*filters)
+        ).scalar_one()
+        rows = db.execute(
+            select(tasks)
+            .where(*filters)
+            .order_by(*order)
+            .offset((page - 1) * size)
+            .limit(size)
+        ).all()
+        found = _load_items(kind, db, current_user, [row.source_id for row in rows])
+        # A row the loader still cannot serialize is not shown; keep the total
+        # honest for the rows that remain instead of over-reporting it.
+        total = max(int(total) - sum(1 for row in rows if row.source_id not in found), 0)
+
     items = [found[row.source_id] for row in rows if row.source_id in found]
 
     return {"items": items, "total": int(total), "page": page, "size": size}
@@ -294,10 +403,9 @@ def get_approval(
     kind: QueueKind,
     request_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_approvals_access),
 ):
-    getter = _GETTERS[kind]
-    item = getter(db, current_user, request_id)
+    item = _load_items(kind, db, current_user, [request_id]).get(request_id)
     if item is None:
         raise HTTPException(status_code=404, detail="طلب الموافقة غير موجود")
 

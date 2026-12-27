@@ -19,6 +19,8 @@ export {
   matchesTab,
   emptyForm,
   sendWhatsAppMessage,
+  canWriteBookings,
+  canUsePOS,
 } from "@/features/bookings/utils/board";
 export { useBookingsBoard } from "@/features/bookings/hooks/useBookingsBoard";
 export { useBookingsData } from "@/features/bookings/hooks/useBookingsData";

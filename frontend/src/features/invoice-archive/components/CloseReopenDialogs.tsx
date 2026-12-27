@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { FileText, Lock, Trash2, Unlock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,6 +14,7 @@ import { Loader } from "@/features/invoice-archive/components/ArchiveIcons";
 import { formatDateParts } from "@/features/invoices";
 import { formatCurrency } from "@/lib/core/utils";
 import type { ArchiveMonth, MonthInvoice } from "@/features/invoice-archive/types";
+import { monthLabel } from "@/features/invoice-archive/monthLabel";
 
 function parseReopenDeadline(value: string | null | undefined) {
   if (!value) return null;
@@ -44,6 +46,7 @@ export function CloseReopenDialogs({
   onConfirmClose,
   onConfirmReopen,
 }: CloseReopenDialogsProps) {
+  const { t } = useTranslation("owner");
   const [reopenReason, setReopenReason] = useState("");
   const reopenBusy = reopeningMonth === confirmReopen?.key;
   const cleanReopenReason = reopenReason.trim();
@@ -71,23 +74,24 @@ export function CloseReopenDialogs({
               <Lock size={26} />
             </div>
             <DialogTitle className="text-center text-lg font-black">
-              قفل شهر {confirmClose?.label_ar || ""}
+              {t("invoiceArchive.closeDialogTitle", {
+                month: monthLabel(confirmClose),
+              })}
             </DialogTitle>
             <DialogDescription className="text-center text-[11px] font-bold leading-relaxed text-content-secondary">
-              قفل الشهر يمنع أي تعديل على فواتيره (خصم، طريقة دفع، إلغاء) حتى
-              تعيد فتحه للمراجعة. الفواتير الملغاة منفردة لا تتأثر.
+              {t("invoiceArchive.closeDialogDesc")}
             </DialogDescription>
           </DialogHeader>
 
           <div className="grid grid-cols-2 gap-2 rounded-2xl border border-line/60 bg-sunken/50 p-3 text-center">
             <div>
-              <p className="text-[9px] font-bold text-content-secondary">فاتورة نهائية</p>
+              <p className="text-[9px] font-bold text-content-secondary">{t("invoiceArchive.finalInvoiceLabel")}</p>
               <p className="mt-0.5 text-sm font-black tabular-nums text-content">
                 {confirmClose?.invoice_count || 0}
               </p>
             </div>
             <div>
-              <p className="text-[9px] font-bold text-content-secondary">ملغاة منفردة</p>
+              <p className="text-[9px] font-bold text-content-secondary">{t("invoiceArchive.singlyVoidedLabel")}</p>
               <p className="mt-0.5 text-sm font-black tabular-nums text-red-500">
                 {confirmClose?.voided_count || 0}
               </p>
@@ -97,12 +101,13 @@ export function CloseReopenDialogs({
           {confirmClose?.draft_count ? (
             <div className="flex items-start gap-2 rounded-xl border border-warning-line bg-warning p-3 text-[10px] font-bold leading-relaxed text-warning">
               <FileText size={13} className="mt-0.5 shrink-0" />
-              يوجد {confirmClose.draft_count} مسودة في هذا الشهر. أكملها أو
-              احذفها قبل القفل.
+              {t("invoiceArchive.draftsInMonthWarning", {
+                count: confirmClose.draft_count,
+              })}
             </div>
           ) : (
             <p className="text-center text-[9px] font-bold text-content-secondary">
-              لا توجد مسودات في هذا الشهر.
+              {t("invoiceArchive.noDraftsInMonth")}
             </p>
           )}
 
@@ -112,7 +117,7 @@ export function CloseReopenDialogs({
               className="h-10 flex-1 rounded-xl"
               onClick={() => onCancelClose()}
             >
-              إلغاء
+              {t("invoiceArchive.cancel")}
             </Button>
             <Button
               className="h-10 flex-1 rounded-xl bg-warning hover:bg-warning"
@@ -127,7 +132,7 @@ export function CloseReopenDialogs({
               ) : (
                 <Lock size={14} className="ms-2" />
               )}
-              تأكيد القفل
+              {t("invoiceArchive.confirmLock")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -145,19 +150,19 @@ export function CloseReopenDialogs({
               <Unlock size={26} aria-hidden="true" />
             </div>
             <DialogTitle className="text-center text-lg font-black">
-              إعادة فتح شهر {confirmReopen?.label_ar || ""}
+              {t("invoiceArchive.reopenDialogTitle", {
+                month: monthLabel(confirmReopen),
+              })}
             </DialogTitle>
             <DialogDescription className="text-center text-[11px] font-bold leading-relaxed text-content-secondary">
-              إعادة الفتح متاحة للمالك أو المدير العام فقط، خلال 30 يومًا بالضبط
-              من وقت قفل الشهر. سيُسجّل السبب في سجل التدقيق، وتبقى الفواتير
-              الملغاة منفردة ملغاة.
+              {t("invoiceArchive.reopenDialogDesc")}
             </DialogDescription>
           </DialogHeader>
 
           <div className="grid grid-cols-2 gap-2 rounded-2xl border border-line/60 bg-sunken/50 p-3 text-center">
             <div>
               <p className="text-[9px] font-bold text-content-secondary">
-                فواتير الشهر
+                {t("invoiceArchive.monthInvoicesLabel")}
               </p>
               <p className="mt-0.5 text-sm font-black tabular-nums text-content">
                 {confirmReopen?.invoice_count || 0}
@@ -165,7 +170,7 @@ export function CloseReopenDialogs({
             </div>
             <div>
               <p className="text-[9px] font-bold text-content-secondary">
-                آخر موعد لإعادة الفتح
+                {t("invoiceArchive.reopenDeadlineLabel")}
               </p>
               <p className="mt-0.5 text-[11px] font-black tabular-nums text-content">
                 {reopenDeadline ? (
@@ -173,7 +178,7 @@ export function CloseReopenDialogs({
                     {formatDateParts(reopenDeadline.toISOString()).full}
                   </time>
                 ) : (
-                  "غير متاح"
+                  t("invoiceArchive.unavailable")
                 )}
               </p>
             </div>
@@ -185,8 +190,8 @@ export function CloseReopenDialogs({
               className="rounded-xl border border-danger/20 bg-danger-soft/40 p-3 text-center text-[10px] font-bold leading-relaxed text-danger"
             >
               {reopenDeadline
-                ? "انتهت مهلة إعادة فتح الشهر؛ التصحيح يكون بقيد لاحق موثق."
-                : "مهلة إعادة فتح الشهر غير متاحة؛ التصحيح يكون بقيد لاحق موثق."}
+                ? t("invoiceArchive.reopenExpiredCorrectViaEntry")
+                : t("invoiceArchive.reopenUnavailableCorrectViaEntry")}
             </div>
           )}
 
@@ -195,7 +200,7 @@ export function CloseReopenDialogs({
               htmlFor="invoice-archive-reopen-reason"
               className="block text-[11px] font-black text-content"
             >
-              سبب إعادة الفتح <span className="text-danger">*</span>
+              {t("invoiceArchive.reopenReasonLabel")} <span className="text-danger">*</span>
             </label>
             <textarea
               id="invoice-archive-reopen-reason"
@@ -213,12 +218,12 @@ export function CloseReopenDialogs({
                   ? "invoice-archive-reopen-reason-hint invoice-archive-reopen-reason-error"
                   : "invoice-archive-reopen-reason-hint"
               }
-              placeholder="مثال: مراجعة خطأ في احتساب خصم إحدى الفواتير"
+              placeholder={t("invoiceArchive.reopenReasonPlaceholder")}
               className="min-h-[88px] w-full resize-y rounded-xl border border-line/60 bg-raised px-3 py-2 text-xs font-bold leading-relaxed text-content placeholder:text-content-secondary/60 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 disabled:opacity-60"
             />
             <div className="flex items-start justify-between gap-2 text-[9px] font-bold text-content-secondary">
               <p id="invoice-archive-reopen-reason-hint">
-                اكتب سببًا واضحًا من 3 أحرف على الأقل، بحد أقصى 1000 حرف.
+                {t("invoiceArchive.reopenReasonHint")}
               </p>
               <span className="shrink-0 tabular-nums" dir="ltr">
                 {reopenReason.length}/1000
@@ -229,7 +234,7 @@ export function CloseReopenDialogs({
                 id="invoice-archive-reopen-reason-error"
                 className="text-[10px] font-bold text-danger"
               >
-                سبب إعادة الفتح يجب أن يكون من 3 إلى 1000 حرف.
+                {t("invoiceArchive.reopenReasonError")}
               </p>
             )}
           </div>
@@ -241,7 +246,7 @@ export function CloseReopenDialogs({
               onClick={() => onCancelReopen()}
               disabled={reopenBusy}
             >
-              إلغاء
+              {t("invoiceArchive.cancel")}
             </Button>
             <Button
               className="h-11 flex-1 rounded-xl bg-accent text-primary-foreground hover:bg-accent-strong"
@@ -256,7 +261,7 @@ export function CloseReopenDialogs({
               ) : (
                 <Unlock size={14} className="ms-2" />
               )}
-              تأكيد إعادة الفتح
+              {t("invoiceArchive.confirmReopen")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -278,6 +283,7 @@ export function DeleteDraftDialog({
   onCancel,
   onConfirm,
 }: DeleteDraftDialogProps) {
+  const { t } = useTranslation("owner");
   return (
     <Dialog open={!!draft} onOpenChange={(open) => !open && onCancel()}>
       <DialogContent className="sm:max-w-md">
@@ -286,12 +292,13 @@ export function DeleteDraftDialog({
             <Trash2 size={26} />
           </div>
           <DialogTitle className="text-center text-lg font-black">
-            حذف المسودة
+            {t("invoiceArchive.deleteDraftDialogTitle")}
           </DialogTitle>
           <DialogDescription className="text-center text-[11px] font-bold leading-relaxed text-content-secondary">
-            المسودة {draft?.invoice_no || ""} بقيمة{" "}
-            {draft ? formatCurrency(Number(draft.total_amount || 0)) : ""} سيتم
-            حذفها نهائيًا. استخدم «إتمام» لو كانت الفاتورة صحيحة.          </DialogDescription>
+            {t("invoiceArchive.deleteDraftDialogDesc", {
+              no: draft?.invoice_no || "",
+              amount: draft ? formatCurrency(Number(draft.total_amount || 0)) : "",
+            })}          </DialogDescription>
         </DialogHeader>
 
         <DialogFooter className="flex-row-reverse gap-2">
@@ -300,7 +307,7 @@ export function DeleteDraftDialog({
             className="h-10 flex-1 rounded-xl"
             onClick={onCancel}
           >
-            إلغاء
+            {t("invoiceArchive.cancel")}
           </Button>
           <Button
             className="h-10 flex-1 rounded-xl bg-red-600 hover:bg-red-700"
@@ -312,7 +319,7 @@ export function DeleteDraftDialog({
             ) : (
               <Trash2 size={14} className="ms-2" />
             )}
-            حذف المسودة
+            {t("invoiceArchive.confirmDeleteDraft")}
           </Button>
         </DialogFooter>
       </DialogContent>

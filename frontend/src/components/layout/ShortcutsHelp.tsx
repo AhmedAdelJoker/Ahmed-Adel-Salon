@@ -87,6 +87,11 @@ export default function ShortcutsHelp() {
         ["L", t("shortcuts.agenda")],
         ["N", t("shortcuts.newBooking")],
         ["/", t("shortcuts.searchFocus")],
+        ["J / K", t("shortcuts.cardNav")],
+        ["Enter", t("shortcuts.openDetails")],
+        ["E", t("shortcuts.editFocused")],
+        ["X", t("shortcuts.selectFocused")],
+        ["F", t("shortcuts.focusFilters")],
       ],
     });
   }
@@ -96,6 +101,15 @@ export default function ShortcutsHelp() {
       rows: [
         ["Enter", t("shortcuts.editCard")],
         ["Tab", t("shortcuts.moveCard")],
+      ],
+    });
+  }
+  if (path.startsWith("/barber")) {
+    // Literal Arabic label: locale files are out of scope for this change.
+    sections.push({
+      title: "لوحة الحلاق",
+      rows: [
+        ["Enter / Space", "بدء الخدمة للعميل المركّز من صف الانتظار"],
       ],
     });
   }

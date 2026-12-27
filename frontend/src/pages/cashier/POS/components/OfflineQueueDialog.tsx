@@ -7,13 +7,14 @@ import { AlertTriangle, RefreshCw, Trash2, UploadCloud, WifiOff } from "lucide-r
 import { useAuth } from "@/context/AuthContext";
 import { useIntlLocale } from "@/hooks/useAppLocale";
 import {
+  approveOfflineInvoiceReprice,
   discardOfflineInvoice,
   loadOfflineQueue,
   replayOfflineQueue,
   subscribeOfflineQueue,
   type PendingOfflineInvoice,
 } from "@/lib/offline/invoiceQueue";
-import { cn } from "@/lib/core/utils";
+import { cn, formatCurrency } from "@/lib/core/utils";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -93,6 +94,16 @@ const OfflineQueueDialog = ({ open, onOpenChange }: OfflineQueueDialogProps) => 
     }
   };
 
+  // Explicit approval of a server re-price: the queued payload is unchanged,
+  // only the comparison baseline moves, so the next replay re-quotes again.
+  const handleApproveReprice = (id: string) => {
+    if (approveOfflineInvoiceReprice(id)) {
+      refresh();
+    } else {
+      toast.error(t("checkout.failed"));
+    }
+  };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="w-[min(94vw,28rem)] rounded-3xl border-line/60 bg-raised p-0 text-content">
@@ -151,6 +162,36 @@ const OfflineQueueDialog = ({ open, onOpenChange }: OfflineQueueDialogProps) => 
                           {t("offline_queue.needs_attention")}
                         </span>
                       </span>
+                    </div>
+                  )}
+
+                  {entry.priceReview && (
+                    <div className="mt-2 rounded-lg border border-warning-line bg-warning-bg p-2 text-xs font-bold leading-relaxed text-warning">
+                      <div className="flex items-start gap-2">
+                        <AlertTriangle size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
+                        <div className="min-w-0 flex-1">
+                          <p>{t("checkout.prices_changed")}</p>
+                          <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 tabular-nums">
+                            <span>
+                              {t("offline_queue.price_before", { defaultValue: "وقت الحفظ" })}:{" "}
+                              {formatCurrency(entry.priceReview.expectedTotal)}
+                            </span>
+                            <span>
+                              {t("offline_queue.price_now", { defaultValue: "الآن" })}:{" "}
+                              {formatCurrency(entry.priceReview.quotedTotal)}
+                            </span>
+                          </p>
+                          <Button
+                            size="sm"
+                            className="touch-target mt-2 h-9 rounded-lg bg-warning font-black text-white hover:bg-warning/90"
+                            onClick={() => handleApproveReprice(entry.id)}
+                          >
+                            {t("offline_queue.approve_reprice", {
+                              defaultValue: "اعتماد السعر الجديد",
+                            })}
+                          </Button>
+                        </div>
+                      </div>
                     </div>
                   )}
 

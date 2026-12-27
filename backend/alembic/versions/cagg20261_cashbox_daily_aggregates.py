@@ -67,7 +67,9 @@ def upgrade() -> None:
         sa.text(
             "SELECT transaction_date, direction, payment_method, type, amount "
             "FROM cash_transactions "
-            "WHERE is_voided = 0 AND transaction_date IS NOT NULL"
+            # is_voided is BOOLEAN: SQLite tolerates `= 0`, PostgreSQL rejects
+            # `boolean = integer`, so compare as a boolean instead.
+            "WHERE is_voided IS NOT TRUE AND transaction_date IS NOT NULL"
         )
     ).fetchall()
     for tx_dt, direction, method, tx_type, amount in rows:

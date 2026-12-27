@@ -107,7 +107,37 @@ function renderTable(onSelectInvoice: (invoice: InvoiceRecord) => void) {
   );
 }
 
-describe("InvoicesTable keyboard behaviour", () => {
+describe("InvoicesTable row semantics", () => {
+  it("does not expose the data row as a button", () => {
+    const { container } = renderTable(vi.fn());
+
+    const row = container.querySelector("tbody tr");
+    expect(row).toBeTruthy();
+    expect(row).not.toHaveAttribute("role");
+    expect(row).not.toHaveAttribute("tabindex");
+  });
+
+  it("opens the invoice from the explicit invoice-number button", () => {
+    const onSelectInvoice = vi.fn();
+    renderTable(onSelectInvoice);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "عرض تفاصيل INV-KEYBOARD-1" }),
+    );
+    expect(onSelectInvoice).toHaveBeenCalledWith(invoice);
+  });
+
+  it("opens the invoice with F2 while focus is inside the row", () => {
+    const onSelectInvoice = vi.fn();
+    renderTable(onSelectInvoice);
+
+    const trigger = screen.getAllByLabelText(
+      "إجراءات الفاتورة INV-KEYBOARD-1",
+    )[0];
+    fireEvent.keyDown(trigger, { key: "F2" });
+    expect(onSelectInvoice).toHaveBeenCalledWith(invoice);
+  });
+
   it("does not open the invoice when Enter is pressed on the row actions button", () => {
     const onSelectInvoice = vi.fn();
     renderTable(onSelectInvoice);
@@ -121,15 +151,5 @@ describe("InvoicesTable keyboard behaviour", () => {
       fireEvent.keyDown(trigger, { key: " " });
     }
     expect(onSelectInvoice).not.toHaveBeenCalled();
-  });
-
-  it("activates the row itself on Enter/Space", () => {
-    const onSelectInvoice = vi.fn();
-    const { container } = renderTable(onSelectInvoice);
-
-    const row = container.querySelector("tr[tabindex=\"0\"]");
-    expect(row).toBeTruthy();
-    fireEvent.keyDown(row as Element, { key: "Enter" });
-    expect(onSelectInvoice).toHaveBeenCalledWith(invoice);
   });
 });

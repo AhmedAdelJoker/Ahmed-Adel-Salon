@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import require_any_staff
 from app.api.deps_auth import authenticate_access_token
+from app.core.auth_cookies import ACCESS_COOKIE
 from app.core.config import settings
 from app.db.session import get_db
 from app.models.notification import Notification
@@ -23,12 +24,23 @@ from app.services.websocket import manager
 router = APIRouter(prefix="/notifications", tags=["Notifications"])
 
 
-def _websocket_token(websocket: WebSocket) -> str | None:
+def _subprotocol_token(websocket: WebSocket) -> str | None:
     raw_protocols = websocket.headers.get("sec-websocket-protocol", "")
     protocols = [item.strip() for item in raw_protocols.split(",") if item.strip()]
     if len(protocols) >= 2 and protocols[0] == "access-token":
         return protocols[1]
     return None
+
+
+def _websocket_token(websocket: WebSocket) -> str | None:
+    """The session token for a WebSocket handshake.
+
+    Browsers cannot set an Authorization header on a WebSocket, so there are
+    two transports: the ``access-token`` subprotocol (Electron/file:// and API
+    clients) and the httpOnly session cookie, which the browser attaches to the
+    handshake automatically like any other request.
+    """
+    return _subprotocol_token(websocket) or websocket.cookies.get(ACCESS_COOKIE)
 
 
 def _origin_allowed(websocket: WebSocket) -> bool:
@@ -46,6 +58,13 @@ def _origin_allowed(websocket: WebSocket) -> bool:
             "http://127.0.0.1:5173",
             "http://localhost:3000",
             "http://127.0.0.1:3000",
+            # Vite auto-increments to :5174 when :5173 is already occupied
+            # (another dev server holds it), and the salon dev machine runs
+            # the frontend that way in practice; the Vite proxy forwards that
+            # Origin on the WS handshake. BACKEND_CORS_ORIGINS remains the
+            # configured escape hatch for anything else.
+            "http://localhost:5174",
+            "http://127.0.0.1:5174",
         }
     )
     return origin.rstrip("/") in allowed
@@ -134,7 +153,14 @@ async def websocket_endpoint(
         await websocket.close(code=4403)
         return
 
-    await manager.connect(websocket, current_user.id, subprotocol="access-token")
+    await manager.connect(
+        websocket,
+        current_user.id,
+        # Only echo a subprotocol the client actually offered: a browser
+        # rejects the handshake if the server selects one it never requested
+        # (RFC 6455), which is exactly the cookie-only case.
+        subprotocol="access-token" if _subprotocol_token(websocket) else None,
+    )
     try:
         while True:
             await websocket.receive_text()

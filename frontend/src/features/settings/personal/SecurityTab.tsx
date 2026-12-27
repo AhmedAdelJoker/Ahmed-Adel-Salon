@@ -25,8 +25,8 @@ type SecurityTabProps = {
 /** 0–4 heuristic score; the server's policy remains the source of truth. */
 function strengthScore(password: string): number {
   let score = 0;
-  if (password.length >= 6) score += 1;
-  if (password.length >= 10) score += 1;
+  if (password.length >= 8) score += 1;
+  if (password.length >= 12) score += 1;
   if (/[a-z]/.test(password) && /[A-Z]/.test(password)) score += 1;
   if (/\d/.test(password)) score += 1;
   if (/[^A-Za-z0-9]/.test(password)) score += 1;

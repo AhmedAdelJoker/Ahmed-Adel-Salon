@@ -14,6 +14,7 @@ per due date.
 
 from __future__ import annotations
 
+import logging
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 
@@ -26,8 +27,10 @@ from app.models.expense import Expense
 from app.models.expense_recurring_template import ExpenseRecurringTemplate
 from app.models.user import User
 from app.services.expense_categories import resolve_category_id
-from app.services.expense_governance import requires_second_approver
+from app.services.expense_governance import month_is_approved, requires_second_approver
 from app.services.financial_policy import get_financial_policy
+
+logger = logging.getLogger(__name__)
 
 ALLOWED_PAYMENT_METHODS = {"cash", "card", "bank_transfer", "wallet"}
 MAX_CATCHUP_PER_TEMPLATE = 12
@@ -182,8 +185,16 @@ def generate_due_expenses(
     db: Session,
     today: date | None = None,
     templates: list[ExpenseRecurringTemplate] | None = None,
+    *,
+    on_locked: str = "skip",
 ) -> list[Expense]:
-    """Generate every due occurrence up to `today` (caller commits)."""
+    """Generate every due occurrence up to `today` (caller commits).
+
+    `on_locked` decides what happens when a due date falls in an approved
+    (closed) month: the scheduler passes "skip" so one locked month cannot
+    roll back every other template, while the manual generate button passes
+    "raise" so the user gets an explicit 400 instead of a silent no-op.
+    """
     today = today or salon_now().date()
     if templates is None:
         templates = (
@@ -200,6 +211,24 @@ def generate_due_expenses(
             if _already_generated(db, template.id, due):
                 if template.last_generated_date is None or due > template.last_generated_date:
                     template.last_generated_date = due
+                continue
+            # A closed (approved) month is immutable: generation must not
+            # write an expense - or its cash movement - into it behind the
+            # owner's back. Skipped rather than raised so one locked month
+            # cannot roll back every other template in the scheduler run;
+            # `last_generated_date` is deliberately NOT advanced, so the
+            # occurrence generates as soon as the month is reopened.
+            if month_is_approved(db, due):
+                if on_locked == "raise":
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"الشهر {due.year}-{due.month:02d} معتمد ولا يمكن إضافة مصروفات إليه",
+                    )
+                logger.warning(
+                    "Recurring expense template %s: due date %s falls in an approved month - skipped",
+                    template.id,
+                    due,
+                )
                 continue
             expense = _create_expense_for_due(db, template, due, creator)
             created.append(expense)

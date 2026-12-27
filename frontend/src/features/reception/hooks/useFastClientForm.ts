@@ -3,7 +3,7 @@
  * phone, service selection totals, and submission. Extracted from the page
  * so ReceptionBoard only composes sections.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "react-hot-toast";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -16,6 +16,19 @@ import {
   createFastWalkin,
   searchCustomerByPhone,
 } from "@/features/reception/api";
+import {
+  normalizeSalonPhone,
+  salonPhoneError,
+} from "@/features/reception/utils/phone";
+import {
+  ALL_SERVICES_CATEGORY,
+  filterServicesByCategory,
+  serviceCategoryChips,
+} from "@/features/reception/utils/services";
+import type {
+  ServiceCategoryOption,
+  ServiceOption,
+} from "@/features/reception/types";
 
 export interface FastClientFormData {
   phone: string;
@@ -24,6 +37,11 @@ export interface FastClientFormData {
   employeeId: string;
   notes: string;
   appointmentTime: string;
+}
+
+export interface FoundCustomer {
+  first_name?: string;
+  visits_count?: number;
 }
 
 const EMPTY_FORM: FastClientFormData = {
@@ -35,11 +53,6 @@ const EMPTY_FORM: FastClientFormData = {
   appointmentTime: "",
 };
 
-interface FoundCustomer {
-  first_name?: string;
-  visits_count?: number;
-}
-
 export function useFastClientForm(onCreated?: () => void) {
   const { t } = useTranslation("reception");
   const queryClient = useQueryClient();
@@ -48,24 +61,44 @@ export function useFastClientForm(onCreated?: () => void) {
   const [data, setData] = useState<FastClientFormData>(EMPTY_FORM);
   const [foundCustomer, setFoundCustomer] = useState<FoundCustomer | null>(null);
   const [isSearchingCustomer, setIsSearchingCustomer] = useState(false);
-  const [activeCategory, setActiveCategory] = useState<string>(() =>
-    t("fast_client.category_all"),
+  // Stable sentinel + category ids: changing the interface language while the
+  // dialog is open must not change what is selected (REC-14).
+  const [activeCategory, setActiveCategory] = useState<string>(
+    ALL_SERVICES_CATEGORY,
   );
+  const savingRef = useRef(false);
+  // The prefix the latest lookup was started for: a slower response for an
+  // older prefix must not overwrite newer suggestions.
+  const lastPhoneQueryRef = useRef("");
 
   const { data: services = [] } = useServices();
   const { data: categories = [] } = useServiceCategories();
 
+  const typedServices = services as ServiceOption[];
+  const typedCategories = categories as ServiceCategoryOption[];
+  const categoryChips = useMemo(
+    () =>
+      serviceCategoryChips(
+        typedCategories,
+        t("fast_client.category_all"),
+      ),
+    [typedCategories, t],
+  );
+
   // Debounced lookup: once a full phone number is typed, surface the
   // archived customer (and prefill the name) if one exists.
   useEffect(() => {
-    if ((data.phone ?? "").length < 10) {
+    const phone = normalizeSalonPhone(data.phone);
+    if (phone.length < 8) {
       setFoundCustomer(null);
       return;
     }
     const timer = setTimeout(async () => {
+      lastPhoneQueryRef.current = phone;
       try {
         setIsSearchingCustomer(true);
-        const customer = (await searchCustomerByPhone(data.phone)) as FoundCustomer | null;
+        const customer = (await searchCustomerByPhone(phone)) as FoundCustomer | null;
+        if (lastPhoneQueryRef.current !== phone) return;
         if (customer?.first_name) {
           setFoundCustomer(customer);
           setData((prev) => ({
@@ -85,17 +118,21 @@ export function useFastClientForm(onCreated?: () => void) {
         setIsSearchingCustomer(false);
       }
     }, 700);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      lastPhoneQueryRef.current = "";
+    };
   }, [data.phone, t]);
 
-  const filteredServices = useMemo(() => {
-    if (activeCategory === t("fast_client.category_all")) return services;
-    return services.filter(
-      (s: { category_name?: string; category_id?: number | string }) =>
-        s.category_name === activeCategory ||
-        String(s.category_id) === String(activeCategory),
-    );
-  }, [services, activeCategory, t]);
+  const filteredServices = useMemo(
+    () =>
+      filterServicesByCategory(
+        typedServices,
+        activeCategory,
+        typedCategories,
+      ),
+    [typedServices, activeCategory, typedCategories],
+  );
 
   const toggleService = (serviceId: number) => {
     setData((prev) => ({
@@ -110,16 +147,14 @@ export function useFastClientForm(onCreated?: () => void) {
     let price = 0;
     let duration = 0;
     for (const id of data.serviceIds) {
-      const s = services.find(
-        (srv: { id: number }) => srv.id === id,
-      ) as { price?: number | string; duration_minutes?: number } | undefined;
+      const s = typedServices.find((srv) => srv.id === id);
       if (s) {
         price += Number(s.price ?? 0);
         duration += s.duration_minutes || 30;
       }
     }
     return { totalPrice: price, totalDuration: duration };
-  }, [data.serviceIds, services]);
+  }, [data.serviceIds, typedServices]);
 
   const handleTimeChange = (time: string) => {
     setData((prev) => ({ ...prev, appointmentTime: time }));
@@ -127,6 +162,7 @@ export function useFastClientForm(onCreated?: () => void) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (savingRef.current) return;
     if (!data.serviceIds.length) {
       toast.error(t("fast_client.validation_service"));
       return;
@@ -135,16 +171,16 @@ export function useFastClientForm(onCreated?: () => void) {
       toast.error(t("fast_client.validation_phone_name"));
       return;
     }
-    // Egyptian mobile: 01 followed by 0/1/2/5 and 8 more digits.
-    if (!/^01[0125]\d{8}$/.test(data.phone.trim())) {
+    const phone = normalizeSalonPhone(data.phone);
+    if (salonPhoneError(data.phone)) {
       toast.error(t("fast_client.validation_phone_invalid"));
       return;
     }
-    if (saving) return;
+    savingRef.current = true;
     setSaving(true);
     try {
       await createFastWalkin({
-        phone: data.phone.trim(),
+        phone,
         first_name: data.firstName.trim(),
         service_ids: data.serviceIds.map((id) => Number(id)),
         employee_id:
@@ -159,6 +195,7 @@ export function useFastClientForm(onCreated?: () => void) {
       setOpen(false);
       setData(EMPTY_FORM);
       setFoundCustomer(null);
+      setActiveCategory(ALL_SERVICES_CATEGORY);
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.appointments });
       onCreated?.();
     } catch (error) {
@@ -173,6 +210,7 @@ export function useFastClientForm(onCreated?: () => void) {
         );
       }
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
@@ -187,7 +225,8 @@ export function useFastClientForm(onCreated?: () => void) {
     isSearchingCustomer,
     activeCategory,
     setActiveCategory,
-    categories,
+    categoryChips,
+    categories: typedCategories,
     filteredServices,
     toggleService,
     totalPrice,

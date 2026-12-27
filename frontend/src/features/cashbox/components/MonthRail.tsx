@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { Check, CalendarDays } from "lucide-react";
 import { cn } from "@/lib/core/utils";
 import { formatMonthLabel, monthKey } from "@/features/cashbox/utils/cashboxHelpers";
@@ -40,6 +41,12 @@ export function MonthRail({
   currentMonth = null,
   currentLabel,
 }: MonthRailProps) {
+  // Arrow navigation can select a chip outside the visible strip: bring it
+  // back into view (`nearest` avoids any motion when it is already visible).
+  const selectedRef = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    selectedRef.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [selectedKey]);
   return (
     <div
       className="custom-scrollbar flex snap-x gap-2 overflow-x-auto pb-2"
@@ -57,6 +64,7 @@ export function MonthRail({
         return (
           <button
             key={key}
+            ref={active ? selectedRef : undefined}
             type="button"
             aria-pressed={active}
             onClick={() => onSelect(row.year, row.month)}
@@ -80,6 +88,7 @@ export function MonthRail({
                 ) : null}
                 {row.approved ? (
                   <span
+                    role="img"
                     className="flex h-4 w-4 items-center justify-center rounded-full bg-success-bg text-success-content"
                     title={approvedLabel}
                     aria-label={approvedLabel}
@@ -95,8 +104,8 @@ export function MonthRail({
               {empty ? emptyLabel : movementsLabel(row.transaction_count)}
             </span>
             <span className="mt-0.5 flex items-center justify-between gap-2 text-[10px] font-bold">
-              <span className="text-success-content" dir="ltr">+{compactMoney(row.total_in)}</span>
-              <span className="text-danger-content" dir="ltr">−{compactMoney(row.total_out)}</span>
+              <span className="text-success-content" dir="ltr">{row.total_in > 0 ? `+${compactMoney(row.total_in)}` : compactMoney(row.total_in)}</span>
+              <span className="text-danger-content" dir="ltr">{row.total_out > 0 ? `−${compactMoney(row.total_out)}` : compactMoney(row.total_out)}</span>
             </span>
           </button>
         );

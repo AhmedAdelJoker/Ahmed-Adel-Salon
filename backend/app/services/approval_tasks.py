@@ -103,7 +103,11 @@ def approval_tasks_subquery() -> Subquery:
             _text(PayrollRecord.period_month).label("search_note"),
         )
         .select_from(PayrollRecord)
-        .where(PayrollRecord.status == "draft")
+        # `calculated` is the only payslip state that awaits an audit
+        # decision. `draft` was never computed (auditing it locked figures the
+        # calculate step would refuse to recompute afterwards), and audited /
+        # paid rows are already decided.
+        .where(PayrollRecord.status == "calculated")
     )
 
     expense_edits = (

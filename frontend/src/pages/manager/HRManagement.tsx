@@ -1,5 +1,6 @@
 import { useAuth } from "@/context/AuthContext";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useHrData, useEmployeeDocuments, useEmployeeForm } from "@/features/hr";
 import { useUI } from "@/context/UIContext";
@@ -36,7 +37,8 @@ import {
 import {
   HrStatsGrid,
   HrToolbar,
-  ExpiringDocsAlert,
+  HrAlertsPanel,
+  OnboardingPanel,
   EmployeeCardGrid,
   EmployeeTable,
   ArchiveEmployeeDialog,
@@ -255,23 +257,27 @@ const HRManagement = () => {
     );
   }, [searchTerm, statusFilter, jobTitleFilter, departmentFilter, contractSoonOnly, documentState, activeView, page, setSearchParams]);
 
-  const [departments, setDepartments] = useState<string[]>([]);
-  useEffect(() => {
-    void getDepartments()
-      .then(setDepartments)
-      .catch(() => setDepartments([]));
-  }, []);
+  // Departments + soon-to-expire contracts via React Query (HR-01): the raw
+  // effects refired on every StrictMode remount; useQuery dedupes and caches
+  // like the rest of the roster reads. A failure degrades to an empty list (the
+  // filter option / strip simply don't render) instead of blanking the page.
+  const departmentsQuery = useQuery({
+    queryKey: ["hr", "departments"],
+    queryFn: () => getDepartments(),
+    staleTime: 5 * 60_000,
+    retry: 1,
+  });
+  const departments = departmentsQuery.data ?? [];
 
   // Contracts ending within 30 days — stored all along, surfaced nowhere
   // until now. A quiet strip, not an alarm: renewals are routine.
-  const [expiringContracts, setExpiringContracts] = useState<
-    Array<{ id: number; full_name: string; contract_end_date: string; days_remaining: number }>
-  >([]);
-  useEffect(() => {
-    void getExpiringContracts(30)
-      .then(setExpiringContracts)
-      .catch(() => undefined);
-  }, []);
+  const expiringContractsQuery = useQuery({
+    queryKey: ["hr", "contracts-expiring", 30],
+    queryFn: () => getExpiringContracts(30),
+    staleTime: 5 * 60_000,
+    retry: 1,
+  });
+  const expiringContracts = expiringContractsQuery.data ?? [];
 
 
 
@@ -355,26 +361,17 @@ const HRManagement = () => {
         }
       />
 
-      <ExpiringDocsAlert expiringDocs={expiringDocs} />
+      <HrAlertsPanel
+        expiringDocs={expiringDocs}
+        expiringContracts={expiringContracts}
+        onContractClick={(contract) =>
+          navigate(`/manager/hr/${contract.id}?tab=edit`)
+        }
+      />
 
-      {expiringContracts.length > 0 && (
-        <button
-          type="button"
-          onClick={() => navigate(`/manager/hr/${expiringContracts[0].id}?tab=edit`)}
-          className="flex w-full flex-wrap items-center gap-2 rounded-xl border border-warning-line bg-warning-bg px-4 py-3 text-start transition-colors hover:border-warning"
-        >
-          <AlertTriangle size={16} className="shrink-0 text-warning" aria-hidden="true" />
-          <span className="text-sm font-black text-warning-content">
-            {t("hr.contractsExpiringTitle")}
-          </span>
-          <span className="text-xs font-bold text-warning-content/80">
-            {t("hr.contractsExpiringHint", { count: expiringContracts.length })}
-          </span>
-          <span className="ms-auto hidden text-xs font-bold text-warning-content sm:inline">
-            {expiringContracts.slice(0, 3).map((contract) => contract.full_name).join(" • ")}
-          </span>
-        </button>
-      )}
+      {/* F-08 — recent hires' onboarding progress; hides itself when nobody
+          needs onboarding (or the summary request fails). */}
+      <OnboardingPanel />
 
       <HrStatsGrid
         stats={stats}

@@ -21,6 +21,7 @@ from app.core.scheduler_lock import job_lock
 
 from app.api.v1.api import api_router
 from app.core.config import settings
+from app.core.csrf import CsrfCookieMiddleware
 from app.db.migrate_on_startup import migrate_on_startup
 from app.db.seed import seed_data
 
@@ -316,6 +317,27 @@ def scheduled_expiry_reminders():
             db.close()
 
 
+def scheduled_daily_rollup_reconcile():
+    """Nightly reconciliation of the last 30 rollup days.
+
+    Late voids/adjustments/expense approvals land on already-closed days;
+    re-deriving a bounded window keeps stored rollups matching the ledger.
+    """
+    with job_lock("daily_rollup_reconcile", ttl_seconds=900) as acquired:
+        if not acquired:
+            return
+        db = SessionLocal()
+        try:
+            from app.services.daily_rollup import reconcile_daily_rollups
+
+            count = reconcile_daily_rollups(db, days=30)
+            logger.info("[Scheduler] Reconciled %s daily rollups", count)
+        except Exception:
+            logger.exception("[Scheduler] Daily rollup reconciliation failed")
+        finally:
+            db.close()
+
+
 def scheduled_daily_rollup_refresh():
     """Refresh yesterday's and today's ledger rollups.
 
@@ -495,6 +517,17 @@ def _register_jobs() -> None:
         replace_existing=True,
     )
     scheduler.add_job(
+        scheduled_daily_rollup_reconcile,
+        "cron",
+        hour=3,
+        minute=0,
+        max_instances=1,
+        coalesce=True,
+        misfire_grace_time=1800,
+        id="daily_rollup_reconcile",
+        replace_existing=True,
+    )
+    scheduler.add_job(
         scheduled_attendance_absence_digest,
         "interval",
         hours=1,
@@ -601,16 +634,22 @@ if settings.BACKEND_CORS_ORIGINS:
 # Remove duplicates and trailing slashes
 origins = list(set([str(o).rstrip("/") for o in origins]))
 
+# Registered before CORS so CORS stays the outermost middleware and its
+# headers are present even on the 403 this returns.
+app.add_middleware(CsrfCookieMiddleware)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type", "X-Requested-With", "Accept", "Origin", "Idempotency-Key"],
+    allow_headers=["Authorization", "Content-Type", "X-Requested-With", "Accept", "Origin", "Idempotency-Key", "X-CSRF-Token"],
     expose_headers=[
         "Content-Disposition",
         "X-Export-Empty",
         "X-Export-Filename",
+        "X-Export-Total",
+        "X-Export-Truncated",
         "X-Total-Count",
         "X-Page",
         "X-Page-Size",

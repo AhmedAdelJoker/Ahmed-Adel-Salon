@@ -6,7 +6,7 @@ from decimal import Decimal
 from datetime import datetime, timedelta
 import json
 from app.core.clock import as_utc_naive, utc_now_naive
-from app.core.locking import lock_one
+from app.core.locking import lock_one, supports_row_lock
 
 
 # `current_tier` stores the owner-editable display name, so legacy rows mix
@@ -21,6 +21,27 @@ _TIER_NAME_ALIASES = {
     "gold": "gold",
     "ذهبي": "gold",
 }
+
+# The one shared placeholder row the till reuses for every phone-less guest
+# (created in pos_checkout_service.resolve_customer / invoices drafts).
+WALK_IN_FIRST_NAME = "Walk-in"
+
+
+def is_walk_in_customer(customer: Customer | None) -> bool:
+    """Whether this is the shared anonymous Walk-in row.
+
+    One row serves every anonymous visitor, so it must never earn points or
+    visits, hold a redeemable balance, or unlock a tier discount: the next
+    guest would inherit the previous one's. Loyalty identity is a real
+    customer record (phone/name), and this placeholder is neither -- invoices
+    keep pointing at it only because the FK needs a row.
+    """
+    if customer is None:
+        return False
+    return (
+        str(customer.first_name or "").strip().casefold()
+        == WALK_IN_FIRST_NAME.casefold()
+    )
 
 
 def canonical_tier_name(name) -> str:
@@ -150,6 +171,11 @@ def sweep_expired_points(db: Session, customers) -> bool:
     """مسح أرصدة النقاط المنتهية قبل عرضها في مسارات قراءة العملاء.
 
     يعيد True إذا تغيّر رصيد واحد على الأقل — على المتصل عمل commit.
+
+    كل رصيد منتهٍ يُثبَّت صفّه (SELECT … FOR UPDATE على المحركات التي تدعمه)
+    قبل الحكم عليه: طلبان متزامنان كانا يقرآن نفس الرصيد القديم ويكتب كل منهما
+    قيد «expire» له، فيخصمان الرصيد مرتين (CUST-26). القفل ينتظر حتى يُنهي
+    الأول معاملته، ثم يُعاد قراءة الصف من قاعدة البيانات بدل نسخة الـ identity map.
     """
     if not customers:
         return False
@@ -160,7 +186,21 @@ def sweep_expired_points(db: Session, customers) -> bool:
     cutoff = _points_cutoff(months)
     changed = False
     for customer in customers:
-        if _expire_stale_points(db, customer, cutoff):
+        if customer is None or not customer.loyalty_points or not customer.loyalty_points_earned_at:
+            continue
+        # Cheap pre-check before taking a lock: most rows are not stale.
+        if as_utc_naive(customer.loyalty_points_earned_at) >= as_utc_naive(cutoff):
+            continue
+        locked = lock_one(
+            db, Customer, customer.customer_id, id_column=Customer.customer_id
+        )
+        if locked is None:
+            continue
+        if supports_row_lock(db):
+            # lock_one returns the identity-mapped instance with its stale
+            # attributes; re-read now that the other transaction has committed.
+            db.refresh(locked)
+        if _expire_stale_points(db, locked, cutoff):
             changed = True
     return changed
 
@@ -188,6 +228,10 @@ def update_customer_loyalty(
 ):
     customer = lock_one(db, Customer, customer_id, id_column=Customer.customer_id)
     if not customer:
+        return
+    # The anonymous placeholder is not a person: accumulating visits/spend on
+    # it would leak into the next guest's tier and discount.
+    if is_walk_in_customer(customer):
         return
 
     settings = get_loyalty_settings(db)
@@ -266,6 +310,8 @@ def calculate_loyalty_discount(db: Session, customer_id: int, current_total: Dec
     customer = db.query(Customer).filter(Customer.customer_id == customer_id).first()
     if not customer:
         return Decimal("0.00")
+    if is_walk_in_customer(customer):
+        return Decimal("0.00")
 
     settings = get_loyalty_settings(db)
     if not settings or not settings.get("enabled"):
@@ -307,6 +353,8 @@ def calculate_points_redemption(
 
     customer = db.query(Customer).filter(Customer.customer_id == customer_id).first()
     if not customer:
+        return Decimal("0.00"), Decimal("0.00")
+    if is_walk_in_customer(customer):
         return Decimal("0.00"), Decimal("0.00")
 
     settings = get_loyalty_settings(db)
@@ -360,6 +408,8 @@ def redeem_customer_points(
     customer = lock_one(db, Customer, customer_id, id_column=Customer.customer_id)
     if not customer:
         return False
+    if is_walk_in_customer(customer):
+        return False
 
     current = Decimal(str(customer.loyalty_points or 0))
     if amount > current:
@@ -395,6 +445,10 @@ def reverse_invoice_loyalty(db: Session, invoice) -> None:
     """
     customer = lock_one(db, Customer, invoice.customer_id, id_column=Customer.customer_id)
     if customer is None:
+        return
+    # Nothing was accrued on the anonymous row, so nothing may be reversed
+    # from it either.
+    if is_walk_in_customer(customer):
         return
 
     already = (
@@ -464,6 +518,8 @@ def reverse_partial_invoice_loyalty(
         return
     customer = lock_one(db, Customer, invoice.customer_id, id_column=Customer.customer_id)
     if customer is None:
+        return
+    if is_walk_in_customer(customer):
         return
 
     entries = (

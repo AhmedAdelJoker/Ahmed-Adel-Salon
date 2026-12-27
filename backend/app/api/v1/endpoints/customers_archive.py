@@ -9,8 +9,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy.sql import func
 
-from app.api.deps import require_owner, require_owner_or_manager
-from app.core.audit import audit_log
+from app.api.deps import require_archive_manager, require_owner, require_owner_manager_or_accountant
+from app.core.audit import audit_log_atomic
 from app.db.session import get_db
 from app.models.activity_log import ActivityLog
 from app.models.customer import Customer
@@ -33,7 +33,7 @@ def list_archived_customers(
     limit: int = Query(100, ge=1, le=200),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     """List soft-deleted (archived) customers with search + pagination.
 
@@ -69,9 +69,10 @@ def list_archived_customers(
 def restore_customer(
     customer_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner),
+    current_user: User = Depends(require_archive_manager),
 ):
-    """Restore a soft-deleted customer. Owner only."""
+    """Restore a soft-deleted customer. Owner/admin/manager (same policy as
+    the bulk restore and the archive itself)."""
     customer = db.query(Customer).filter(Customer.customer_id == customer_id).first()
     if not customer:
         raise HTTPException(status_code=404, detail="العميل غير موجود")
@@ -118,13 +119,16 @@ def restore_customer(
             )
         )
 
-    # Log restoration
+    # Log restoration. No PII (name/phone) in the trail: the entity_id already
+    # identifies the customer, and activity_logs outlive the customer row, so
+    # storing their name/phone here would re-create the PII we just archived
+    # (GDPR / data-minimisation). Actor + timestamp + customer_id are kept.
     log = ActivityLog(
         user_id=current_user.id,
         action="restore",
         entity_type="customer",
         entity_id=customer.customer_id,
-        description=f"استعادة العميل من الأرشيف: {customer.first_name} {customer.last_name} (رقم: {customer.phone})"
+        description=f"استعادة العميل من الأرشيف (عميل #{customer.customer_id})"
     )
     db.add(log)
 
@@ -157,25 +161,45 @@ def permanent_delete_customer(
     if not customer:
         raise HTTPException(status_code=404, detail="العميل غير موجود")
 
-    # Snapshot before delete — after `db.delete()` the ORM state is expunged,
-    # so this is the last chance to record what was destroyed.
+    # Guard: the permanent-delete endpoint is for ARCHIVED customers only. The
+    # bulk path already filters `is_deleted == True`; the single path did not,
+    # so an owner/admin could hard-delete an ACTIVE customer through this door.
+    # Refuse instead of silently destroying live data.
+    if not customer.is_deleted:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="لا يمكن الحذف النهائي لعميل نشط — يجب أرشفة العميل أولاً",
+        )
+
+    # Snapshot before delete — after `db.delete()` the ORM state is expunged.
+    # No PII (name/phone): the customer_id is the durable reference, and this
+    # audit row outlives the customer, so re-storing their name/phone would
+    # defeat the deletion (GDPR / data-minimisation).
     snapshot = {
-        "name": f"{customer.first_name} {customer.last_name}".strip(),
-        "phone": customer.phone,
+        "customer_id": customer.customer_id,
     }
 
-    # Log permanent deletion before deleting
+    # Log permanent deletion before deleting (no PII — see snapshot note)
     log = ActivityLog(
         user_id=current_user.id,
         action="permanent_delete",
         entity_type="customer",
         entity_id=customer.customer_id,
-        description=f"حذف نهائي للعميل: {customer.first_name} {customer.last_name} (رقم: {customer.phone})"
+        description=f"حذف نهائي للعميل (عميل #{customer.customer_id})"
     )
     db.add(log)
 
     db.delete(customer)
     try:
+        # Audit commits with the deletion: if the audit row cannot be written
+        # the customer is not destroyed (CUST-15).
+        audit_log_atomic(
+            db, request, current_user,
+            action="permanent_delete_customer",
+            entity_type="customer",
+            entity_id=customer_id,
+            description={"destroyed": snapshot},
+        )
         db.commit()
     except IntegrityError:
         db.rollback()
@@ -187,11 +211,4 @@ def permanent_delete_customer(
                 "احتفظ به في الأرشيف أو احذف السجلات المرتبطة أولاً."
             ),
         )
-    audit_log(
-        db, request, current_user,
-        action="permanent_delete_customer",
-        entity_type="customer",
-        entity_id=customer_id,
-        description={"destroyed": snapshot},
-    )
     return None

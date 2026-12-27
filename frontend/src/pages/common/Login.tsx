@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { toast } from "react-hot-toast";
 import { motion } from "framer-motion";
 import { Eye, EyeOff, Lock, ShieldCheck, Sparkles, Scissors, User, Zap } from "lucide-react";
@@ -46,6 +46,10 @@ export default function Login() {
   const [rememberUsername, setRememberUsername] = useState(false);
   const { login: loginUser, user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  // Set by pages that deliberately end the session (e.g. a password change
+  // invalidates every token). Rendered once on the login screen.
+  const notice = (location.state as { message?: string } | null)?.message;
 
   useEffect(() => {
     try {
@@ -213,6 +217,14 @@ export default function Login() {
               </CardHeader>
 
               <CardContent className="mt-6">
+                {notice ? (
+                  <div
+                    role="status"
+                    className="mb-5 rounded-2xl border border-accent/25 bg-accent/10 px-4 py-3 text-xs font-bold leading-relaxed text-accent"
+                  >
+                    {notice}
+                  </div>
+                ) : null}
                 <form onSubmit={handleSubmit} className="space-y-6">
                   <div className="space-y-2">
                     <label className="text-[11px] font-black text-content-secondary me-2" htmlFor="login-username">

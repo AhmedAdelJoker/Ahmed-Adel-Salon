@@ -1,6 +1,7 @@
 import { NeedsAttention } from "@/features/reports-dashboard";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 /**
  * `/owner` answered "how did we do" and `/owner/alerts` answered "what is
@@ -65,7 +66,18 @@ describe("needs-attention card", () => {
     vi.restoreAllMocks();
   });
 
-  const renderCard = () => render(<NeedsAttention onNavigate={vi.fn()} />);
+  const renderCard = () => {
+    // The card now reads through React Query (one polling mechanism with the
+    // rest of the cockpit). A fresh client per render keeps tests isolated.
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    return render(
+      <QueryClientProvider client={client}>
+        <NeedsAttention onNavigate={vi.fn()} />
+      </QueryClientProvider>,
+    );
+  };
 
   it("reads the alerts aggregate rather than its own endpoint", async () => {
     mockGet.mockResolvedValue(payload([]));
@@ -158,13 +170,45 @@ describe("needs-attention card", () => {
     expect(screen.queryByText(/بنداً آخر/)).toBeNull();
   });
 
+  it("renders no card at all when the page is not permitted (403)", async () => {
+    // `/owner` can be granted while `/owner/alerts` is not. That is a
+    // permission boundary, not a failure: no error strip on a page the user
+    // is allowed to see.
+    mockGet.mockRejectedValue({ response: { status: 403 } });
+
+    const { container } = renderCard();
+
+    await waitFor(() => expect(screen.queryByText("يحتاج انتباهك")).toBeNull());
+    expect(container.querySelector("button")).toBeNull();
+    expect(screen.queryByText(/تعذّر تحميل/)).toBeNull();
+    expect(screen.queryByText(/لا يوجد ما ينتظرك/)).toBeNull();
+  });
+
+  it("names each row's severity and shows a focus ring", async () => {
+    mockGet.mockResolvedValue(payload([alert({ priority: "high" })]));
+
+    renderCard();
+
+    const row = await screen.findByRole("button", { name: /حرجة/ });
+    expect(row).toBeTruthy();
+    // The keyboard focus indicator the row was missing.
+    expect(row.className).toContain("focus-visible:ring-2");
+  });
+
   it("sends the owner to the destination the backend named", async () => {
     const onNavigate = vi.fn();
     mockGet.mockResolvedValue(
       payload([alert({ destination: "/inventory" })]),
     );
 
-    render(<NeedsAttention onNavigate={onNavigate} />);
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={client}>
+        <NeedsAttention onNavigate={onNavigate} />
+      </QueryClientProvider>,
+    );
 
     const button = await screen.findByText("طلب تعديل فاتورة");
     button.closest("button")?.click();

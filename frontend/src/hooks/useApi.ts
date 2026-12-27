@@ -15,6 +15,7 @@ import type {
   ApproveSettlementResult,
   CashSettlementArchiveRead,
   CashSettlementRead,
+  CashSettlementShiftRead,
   ReopenSettlementResult,
   SettleShiftResult,
 } from "@/features/daily-summary/types";
@@ -268,19 +269,43 @@ export function useDailySummaryArchive(
   });
 }
 
-export function fetchCashSettlement(date: string): Promise<CashSettlementRead> {
-  return api.get("/pos-shifts/cash-settlement", { params: { date_str: date } }).then(
-    (r) => r.data,
-  );
+export function fetchCashSettlement(
+  date: string,
+  detail: "summary" | "full" = "full",
+): Promise<CashSettlementRead> {
+  return api
+    .get("/pos-shifts/cash-settlement", { params: { date_str: date, detail } })
+    .then((r) => r.data);
 }
 
-export function useCashSettlement(date: string, options: QueryOpts<CashSettlementRead> = {}) {
+export function useCashSettlement(
+  date: string,
+  detail: "summary" | "full" = "summary",
+  options: QueryOpts<CashSettlementRead> = {},
+) {
   return useQuery({
-    queryKey: [...queryKeys.dailySummary, "settlement", date],
-    queryFn: () => fetchCashSettlement(date),
+    queryKey: [...queryKeys.dailySummary, "settlement", date, detail],
+    queryFn: () => fetchCashSettlement(date, detail),
     staleTime: 30_000,
     placeholderData: (previousData) => previousData,
     ...options,
+  });
+}
+
+export function fetchCashSettlementShiftDetail(
+  shiftId: number,
+): Promise<CashSettlementShiftRead> {
+  return api
+    .get(`/pos-shifts/cash-settlement/shifts/${shiftId}/detail`)
+    .then((r) => r.data);
+}
+
+export function useCashSettlementShiftDetail(shiftId: number | null) {
+  return useQuery({
+    queryKey: [...queryKeys.dailySummary, "settlement-detail", shiftId],
+    queryFn: () => fetchCashSettlementShiftDetail(shiftId as number),
+    enabled: shiftId != null,
+    staleTime: 30_000,
   });
 }
 

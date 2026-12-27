@@ -1,6 +1,8 @@
 from datetime import datetime
 from decimal import Decimal
 
+import pytest
+
 from app.crud.core_business import create_cash_transaction, get_cash_balance
 from app.models.cash_transaction import CashTransaction
 from app.models.expense import Expense
@@ -544,3 +546,70 @@ def test_cashier_cannot_archive_through_the_generic_update(client, db_session):
         headers=headers,
     )
     assert edit.status_code == 200, edit.text
+
+
+@pytest.mark.parametrize("role", ["cashier", "accountant", "manager", "owner"])
+def test_create_product_is_open_to_every_product_role_at_zero_stock(
+    client, db_session, role
+):
+    """INV-03: POST /products is catalog registration, open to the whole
+    `require_cashier_manager_owner` gate (cashier, accountant, manager, owner).
+
+    The invariant that justifies the front-desk width: a created row always
+    lands at quantity 0 — the same zero-stock state `update_product` lets the
+    front desk edit. Stock-moving and stocked-row operations stay
+    management-only (pinned in tests/test_inventory_permissions.py).
+    """
+    username = f"creator-{role}"
+    make_user(db_session, username=username, role=role)
+    headers = auth_headers(client, username=username)
+
+    resp = client.post(
+        "/api/v1/products",
+        json={
+            "name": f"Catalog {role}",
+            "unit": "piece",
+            "cost_price": "5",
+            "sell_price": "9",
+        },
+        headers=headers,
+    )
+    assert resp.status_code == 201, resp.text
+    # `cost_price` is required while `enableProductCostTracking` is on (default).
+    assert Decimal(str(resp.json()["quantity"])) == Decimal("0")
+
+
+def test_create_product_requires_auth(client):
+    # deps_auth resolves the bearer header first and the session cookie second;
+    # a request carrying neither has no credential at all, so the dependency
+    # rejects it with 401 before any role check runs.
+    resp = client.post(
+        "/api/v1/products",
+        json={"name": "Anonymous", "unit": "piece", "cost_price": "5"},
+    )
+    assert resp.status_code == 401, resp.text
+
+
+def test_dedicated_archive_toggle_is_management_only(client, db_session):
+    """The generic PUT already blocks cashier archiving; the dedicated toggle
+    endpoint must carry the same management gate (INV-03)."""
+    make_user(db_session, username="cashier-toggle", role="cashier")
+    make_user(db_session, username="manager-toggle", role="manager")
+    product = _add_product(db_session, name="Toggle me", unit="piece", quantity=0)
+
+    cashier = auth_headers(client, username="cashier-toggle", password="Cashier123")
+    denied = client.post(
+        f"/api/v1/products/{product.id}/toggle-archive",
+        params={"version": product.version},
+        headers=cashier,
+    )
+    assert denied.status_code == 403, denied.text
+
+    manager = auth_headers(client, username="manager-toggle", password="Cashier123")
+    allowed = client.post(
+        f"/api/v1/products/{product.id}/toggle-archive",
+        params={"version": product.version},
+        headers=manager,
+    )
+    assert allowed.status_code == 200, allowed.text
+    assert allowed.json()["is_archived"] is True

@@ -12,11 +12,11 @@ import {
 import { formatCurrency, formatDateTime, cn } from "@/lib/core/utils";
 import { useTranslation } from "react-i18next";
 import CustomerMiniStat from "@/features/customers/components/CustomerMiniStat";
+import CustomerDetails360 from "@/features/customers/components/CustomerDetails360";
 import {
   customerName,
   getInitials,
   getTierInfo,
-  normalizeTier,
   secondPhone,
 } from "@/features/customers/utils/customer";
 import { TABLE_MAX_ROWS } from "@/lib/ui/tablePagination";
@@ -201,7 +201,7 @@ export default function CustomerDetailsDialog({
                   />
                   <CustomerMiniStat
                     label={t("details.tier")}
-                    value={t("tier." + normalizeTier(customer.current_tier))}
+                    value={t(getTierInfo(customer.current_tier).label)}
                   icon={ShieldCheck}
                   />
                   <CustomerMiniStat
@@ -227,7 +227,10 @@ export default function CustomerDetailsDialog({
                   ) : null}
                 </div>
               ) : null}
-              {customer.email || customer.address || customer.notes ? (
+              {/* Archived records are read-only: the 360° sections below only
+                  mount for active customers, so keep the raw contact block
+                  here (email/address/notes) for the archive view. */}
+              {archived && (customer.email || customer.address || customer.notes) ? (
                 <div className="space-y-2 rounded-2xl border border-line/60 bg-raised p-4 text-sm">
                   {customer.email ? (
                     <p className="font-bold text-content" dir="ltr">
@@ -244,6 +247,14 @@ export default function CustomerDetailsDialog({
                   ) : null}
                 </div>
               ) : null}
+
+              {/*
+                Live 360° sections (account, loyalty, appointments, invoices,
+                notes). They fetch while the dialog is open, so the customers
+                list no longer has to preload anything; archive mode stays
+                static because an archived record is read-only.
+              */}
+              {!archived ? <CustomerDetails360 customer={customer} /> : null}
 
               {/* Tier Change History — only when the caller has logs. */}
               {activityLogs.length > 0 && (

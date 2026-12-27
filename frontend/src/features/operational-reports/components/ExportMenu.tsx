@@ -77,6 +77,11 @@ export function ReportsExportMenu({
           <FileText size={15} aria-hidden="true" />
           {t("opRep.exportPdf")}
         </DropdownMenuItem>
+        {/* Scope, stated where the choice is made: these files never follow
+            the active tab or its local filters. */}
+        <p className="max-w-64 border-t border-line px-2 py-1.5 text-[11px] font-bold leading-relaxed text-content-tertiary">
+          {t("opRep.exportMenu.scopeHint")}
+        </p>
       </DropdownMenuContent>
     </DropdownMenu>
   );

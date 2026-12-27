@@ -19,10 +19,12 @@ import {
 } from "lucide-react";
 import { formatCurrency, cn } from "@/lib/core/utils";
 import { parseBackendStamp } from "@/lib/format/date";
+import api from "@/services/api";
 import { posShiftService } from "@/services/posShiftService";
 import { managerApprovalService } from "@/services/managerApprovalService";
 import { isOpenShiftStatus } from "@/features/pos/utils";
 import { useShiftStats } from "@/features/pos/hooks/useShiftStats";
+import type { POSRecord, ShiftRecord } from "@/features/pos/types";
 import { printShiftReport as printShiftReportUtil } from "@/features/pos/shiftReport";
 import { toast } from "react-hot-toast";
 import {
@@ -51,13 +53,21 @@ const ShiftSidebar = () => {
   const { readyAppointments } = usePOSQueue();
   const { drawerBalance, valutBalance, vaultCashBalance, refreshBalance } = useSalon();
   const { user } = useAuth();
+  // Supervisors may open the shift outside official hours with a documented
+  // reason (the server enforces the same list in POST /pos-shifts/open) and
+  // may close the salon's shift even when it belongs to another operator.
+  const SUPERVISORY_ROLES = ["manager", "owner", "admin"];
+  const normalizedRole = String(user?.role || "").trim().toLowerCase();
+  const canOverrideHours = SUPERVISORY_ROLES.includes(normalizedRole);
+  const isOwnShift =
+    !currentShift?.user_id ||
+    String(currentShift.user_id) === String(user?.id ?? user?.user_id ?? "");
   // A manager/owner/admin closing their own shift is trusted with the figure:
   // the server only asks a cashier for a co-signature.
-  const needsManagerCoSignature = !["manager", "owner", "admin"].includes(
-    String(user?.role || "").toLowerCase(),
-  );
+  const needsManagerCoSignature = !SUPERVISORY_ROLES.includes(normalizedRole);
 
   const [openingCash, setOpeningCash] = useState("0");
+  const [overrideReason, setOverrideReason] = useState("");
   const [isOpeningShift, setIsOpeningShift] = useState(false);
   const [showCloseShift, setShowCloseShift] = useState(false);
   const [closingCash, setClosingCash] = useState("0");
@@ -72,7 +82,7 @@ const ShiftSidebar = () => {
   const [needsApproval, setNeedsApproval] = useState(false);
   // Shift history (own closed shifts; supervisory roles see everyone's).
   const [showHistory, setShowHistory] = useState(false);
-  const [historyShifts, setHistoryShifts] = useState<Record<string, any>[]>([]);
+  const [historyShifts, setHistoryShifts] = useState<ShiftRecord[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const manualCloseRef = React.useRef(false);
 
@@ -90,24 +100,48 @@ const ShiftSidebar = () => {
   }, [showCloseShift, fetchStats]);
 
   const hasOpenShift = isOpenShiftStatus(currentShift);
+  // Outside official hours only a supervisor may try, and only with a reason.
+  const canAttemptOpen = isShopOpen || canOverrideHours;
+  const overrideReasonMissing = !isShopOpen && canOverrideHours && !overrideReason.trim();
+  const openDisabled = !canAttemptOpen || overrideReasonMissing || isOpeningShift;
 
   const handleOpenShift = async () => {
-    if (!isShopOpen) {
+    const outsideHours = !isShopOpen;
+    if (outsideHours && !canOverrideHours) {
       toast.error(t("shift_sidebar.toasts.shop_closed"));
+      return;
+    }
+    if (outsideHours && canOverrideHours && !overrideReason.trim()) {
+      toast.error(
+        t("shift_sidebar.override_reason_required", {
+          defaultValue: "اذكر سبب فتح الوردية خارج ساعات العمل",
+        }),
+      );
       return;
     }
     try {
       setIsOpeningShift(true);
       // Req B4 salon-wide: can't open if ANY shift in the salon is already
       // open (not just my own). Backend enforces too; pre-check for a clean
-      // message. (`hasOpenShift` only reflects my own shift.)
+      // message. (`hasOpenShift` only reflects the shift the API returned.)
       const allShifts = await posShiftService.list();
       const salonHasOpen = Array.isArray(allShifts) && allShifts.some(isOpenShiftStatus);
       if (salonHasOpen) {
         toast.error(t("shift_sidebar.toasts.open_failed"));
         return;
       }
-      await posShiftService.open({ openingCash });
+      if (outsideHours) {
+        // posShiftService.open() only forwards the cash amount; the override
+        // fields are part of the endpoint contract, so they are posted here.
+        await api.post("/pos-shifts/open", {
+          opening_cash: Number(openingCash || 0),
+          override_hours: true,
+          override_reason: overrideReason.trim(),
+        });
+      } else {
+        await posShiftService.open({ openingCash });
+      }
+      setOverrideReason("");
       manualCloseRef.current = false;
       await fetchShift();
       await refreshBalance();
@@ -143,14 +177,21 @@ const ShiftSidebar = () => {
           return;
         }
       }
-      const shiftId = currentShift?.id || currentShift?.shift_id;
+      const shiftId = currentShift?.id ?? currentShift?.shift_id;
+      if (shiftId == null) {
+        toast.error(t("shift_sidebar.toasts.close_failed"));
+        return;
+      }
       const response = await posShiftService.close(shiftId, {
         closingCash,
         closing_note: closingNote,
         approval_token: approvalTokenValue || null,
       });
 
-      const closedData = (response as any)?.data || response;
+      const closedData: POSRecord =
+        (response as { data?: POSRecord } | null)?.data ??
+        (response as POSRecord | null) ??
+        {};
       await fetchShift();
       await refreshBalance();
       setShowCloseShift(false);
@@ -205,9 +246,9 @@ const ShiftSidebar = () => {
     setShowHistory(true);
     setHistoryLoading(true);
     try {
-      const { items } = (await posShiftService.list({})) as { items: any };
+      const { items } = await posShiftService.list({});
       setHistoryShifts(
-        ((items || []) as Record<string, any>[])
+        (items || [])
           .filter((s) => s.status === "closed")
           .slice(0, 6),
       );
@@ -220,16 +261,18 @@ const ShiftSidebar = () => {
 
   // Reprint an archived shift with its stored-window aggregates so the paper
   // always reconciles with what close_shift stamped.
-  const printHistoricShift = async (shift: Record<string, any>) => {
+  const printHistoricShift = async (shift: ShiftRecord) => {
     try {
-      const stats = await posShiftService.shiftStats(shift.id);
+      const shiftId = shift.id;
+      if (shiftId == null) return;
+      const stats = await posShiftService.shiftStats(shiftId);
       printShiftReport({
         shift,
         stats: {
           ...stats,
           cashier_name:
             shift.user?.full_name || shift.user?.username || "—",
-        } as any,
+        },
       });
     } catch {
       toast.error(t("shift_sidebar.toasts.report_collect_failed"));
@@ -237,19 +280,20 @@ const ShiftSidebar = () => {
   };
 
   // Server-computed expected closing cash (opening + cash sales - cash
-  // expenses) is the source of truth. The local arithmetic is only a fallback
-  // for a stats payload that arrived without that figure — it subtracts the
-  // cash expenses too, because the old fallback forgot them and reported a
-  // deficit that was never there. When no stats have arrived at all the
-  // expected figure is unknown, and an unknown figure must not be shown as a
-  // deficit.
+  // expenses - cash refunds) is the source of truth. The local arithmetic is
+  // only a fallback for a stats payload that arrived without that figure — it
+  // subtracts cash expenses and cash refunds too, so a returned sale never
+  // reads as a deficit that is not there. When no stats have arrived at all
+  // the expected figure is unknown, and an unknown figure must not be shown
+  // as a deficit.
   const expectedAmount =
     liveStats?.expected_closing_cash != null
       ? Number(liveStats.expected_closing_cash)
       : liveStats
         ? Number(currentShift?.opening_cash || 0) +
           Number(liveStats.cash_sales ?? 0) -
-          Number(liveStats.cash_expenses ?? 0)
+          Number(liveStats.cash_expenses ?? 0) -
+          Number((liveStats as { cash_refunds?: number }).cash_refunds ?? 0)
         : null;
   const difference =
     expectedAmount == null ? 0 : Number(closingCash) - expectedAmount;
@@ -262,7 +306,7 @@ const ShiftSidebar = () => {
   const showCoSignature =
     needsManagerCoSignature && (needsApproval || overDiscrepancyLimit);
 
-  const printShiftReport = (data: Record<string, any>) =>
+  const printShiftReport = (data: POSRecord) =>
     printShiftReportUtil(data, { t, locale, businessSettings });
 
   return (
@@ -305,6 +349,14 @@ const ShiftSidebar = () => {
                 currentShift?.user?.username ||
                 t("shift_sidebar.loading")}
             </div>
+            {hasOpenShift && !isOwnShift && (
+              <p className="mt-1 text-label-sm font-bold text-warning leading-tight">
+                {t("shift_sidebar.other_operator_hint", {
+                  defaultValue:
+                    "وردية موظف آخر مفتوحة — يمكن للمدير أو المالك إغلاقها من هنا.",
+                })}
+              </p>
+            )}
           </div>
         )}
 
@@ -317,7 +369,12 @@ const ShiftSidebar = () => {
                   className="text-warning shrink-0 mt-0.5"
                 />
                 <p className="text-label-sm font-bold text-warning leading-tight">
-                  {t("shift_sidebar.outside_hours_notice")}
+                  {canOverrideHours
+                    ? t("shift_sidebar.outside_hours_override_notice", {
+                        defaultValue:
+                          "المحل خارج ساعات العمل الرسمية — يمكنك فتح الوردية بسبب موثّق يُسجَّل في سجل النشاط.",
+                      })
+                    : t("shift_sidebar.outside_hours_notice")}
                 </p>
               </div>
             )}
@@ -334,25 +391,52 @@ const ShiftSidebar = () => {
                   type="number"
                   value={openingCash}
                   onChange={(e) => setOpeningCash(e.target.value)}
-                  disabled={!isShopOpen}
+                  disabled={!canAttemptOpen}
                   className="h-10 sm:h-12 rounded-xl bg-raised border border-line/60 font-black text-base sm:text-lg px-3 focus:border-accent/40 transition-all shadow-sm disabled:opacity-50 touch-target"
                 />
                 <span className="absolute start-3 top-1/2 -translate-y-1/2 text-[11px] font-black text-content-secondary">{currencyLabel()}</span>
               </div>
             </div>
+            {!isShopOpen && canOverrideHours && (
+              <div className="space-y-1.5 sm:space-y-2">
+                <label
+                  htmlFor="override-reason"
+                  className="text-[11px] font-black uppercase tracking-wide text-content-secondary me-1"
+                >
+                  {t("shift_sidebar.override_reason_label", {
+                    defaultValue: "سبب الفتح خارج الدوام",
+                  })}
+                </label>
+                <Input
+                  id="override-reason"
+                  value={overrideReason}
+                  onChange={(e) => setOverrideReason(e.target.value)}
+                  placeholder={t("shift_sidebar.override_reason_ph", {
+                    defaultValue: "مثال: جرد أو مناسبة خاصة",
+                  })}
+                  className="h-10 sm:h-11 rounded-xl bg-raised border border-warning-line/60 font-bold text-xs px-3 focus:border-warning/40 transition-all shadow-sm touch-target"
+                />
+              </div>
+            )}
             <Button
               className={cn(
                 "w-full h-10 sm:h-11 rounded-xl font-black text-xs sm:text-sm shadow-md transition-all flex gap-2",
-                isShopOpen
+                canAttemptOpen && !overrideReasonMissing
                   ? "bg-accent text-primary-foreground hover:bg-accent-strong hover:scale-[1.02] active:scale-95"
                   : "bg-sunken text-content-secondary cursor-not-allowed shadow-none",
               )}
               onClick={handleOpenShift}
-              disabled={!isShopOpen || isOpeningShift}
+              disabled={openDisabled}
               loading={isOpeningShift}
             >
               <Zap size={14} className="sm:size-4" fill="currentColor" />
-              {isShopOpen ? t("shift_sidebar.open_button") : t("shift_sidebar.shop_closed_button")}
+              {isShopOpen
+                ? t("shift_sidebar.open_button")
+                : canOverrideHours
+                  ? t("shift_sidebar.override_open_button", {
+                      defaultValue: "فتح الوردية رغم خارج الدوام",
+                    })
+                  : t("shift_sidebar.shop_closed_button")}
             </Button>
           </div>
         ) : (

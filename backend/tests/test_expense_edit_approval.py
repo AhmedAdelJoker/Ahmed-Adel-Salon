@@ -376,6 +376,10 @@ def test_expense_receipt_download_requires_auth_and_serves_the_file_inline(
     filename = uploaded.json()["url"].rsplit("/", 1)[-1]
     path = f"/api/v1/expenses/receipts/{filename}"
 
+    # The three logins above left the last session in this client's cookie jar,
+    # and the staff API now accepts the session cookie as a credential. Drop it
+    # so this assertion is about "no credentials", not about the barber's role.
+    client.cookies.clear()
     assert client.get(path).status_code == 401
     assert client.get(path, headers=barber_headers).status_code == 403
     for headers in (owner_headers, cashier_headers):

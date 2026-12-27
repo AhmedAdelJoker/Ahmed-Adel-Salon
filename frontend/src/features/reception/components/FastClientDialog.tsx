@@ -31,6 +31,38 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { formatCurrency, cn } from "@/lib/core/utils";
+import type { TFunction } from "i18next";
+import type {
+  FastClientFormData,
+  FoundCustomer,
+} from "@/features/reception/hooks/useFastClientForm";
+import type { ServiceCategoryChip } from "@/features/reception/utils/services";
+import type {
+  BarberOption,
+  ServiceOption,
+} from "@/features/reception/types";
+
+export interface FastClientDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  fastClientData: FastClientFormData;
+  setFastClientData: (data: FastClientFormData) => void;
+  foundCustomer: FoundCustomer | null;
+  isSearchingCustomer: boolean;
+  activeCategory: string;
+  setActiveCategory: (value: string) => void;
+  categoryChips: ServiceCategoryChip[];
+  filteredServices: ServiceOption[];
+  toggleService: (serviceId: number) => void;
+  totalPrice: number;
+  totalDuration: number;
+  barbers: BarberOption[];
+  onSubmit: (event: React.FormEvent) => void;
+  saving?: boolean;
+  appointmentTime?: string;
+  onTimeChange: (time: string) => void;
+  t: TFunction;
+}
 
 export default function FastClientDialog({
   open,
@@ -41,7 +73,7 @@ export default function FastClientDialog({
   isSearchingCustomer,
   activeCategory,
   setActiveCategory,
-  categories,
+  categoryChips,
   filteredServices,
   toggleService,
   totalPrice,
@@ -52,7 +84,7 @@ export default function FastClientDialog({
   appointmentTime = "",
   onTimeChange,
   t,
-}: any) {
+}: FastClientDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -172,19 +204,20 @@ export default function FastClientDialog({
                 </div>
 
                 <div className="chip-scroller pb-1">
-                  {[t("fast_client.category_all"), ...categories.map((c) => c.name)].map((cat) => (
+                  {categoryChips.map((cat) => (
                     <button
-                      key={cat}
+                      key={cat.value}
                       type="button"
-                      onClick={() => setActiveCategory(cat)}
+                      onClick={() => setActiveCategory(cat.value)}
+                      aria-pressed={activeCategory === cat.value}
                       className={cn(
                         "px-4 py-2 rounded-xl text-[11px] font-black transition-all border-2 whitespace-nowrap",
-                        activeCategory === cat
+                        activeCategory === cat.value
                           ? "bg-accent border-accent text-white shadow-lg shadow-accent/20"
                           : "bg-sunken border-transparent text-content-secondary hover:text-accent",
                       )}
                     >
-                      {cat}
+                      {cat.label}
                     </button>
                   ))}
                 </div>
@@ -251,7 +284,7 @@ export default function FastClientDialog({
               <div className="bg-sunken border border-line/40 rounded-[2rem] p-6 space-y-5 relative overflow-hidden">
                 <div className="space-y-5 relative z-10">
                   <h4 className="text-[11px] font-black text-accent flex items-center gap-3">
-                    <div className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />{" "}
+                    <div className="w-1.5 h-1.5 rounded-full bg-accent motion-safe:animate-pulse" />{" "}
                     {t("fast_client.summary_title")}
                   </h4>
 
@@ -305,7 +338,10 @@ export default function FastClientDialog({
                         })
                       }
                     >
-                      <SelectTrigger className="h-11 bg-raised border-line rounded-xl font-bold text-xs">
+                      <SelectTrigger
+                        aria-label={t("fast_client.barber_label")}
+                        className="h-11 bg-raised border-line rounded-xl font-bold text-xs"
+                      >
                         <SelectValue placeholder={t("fast_client.barber_auto")} />
                       </SelectTrigger>
                       <SelectContent>

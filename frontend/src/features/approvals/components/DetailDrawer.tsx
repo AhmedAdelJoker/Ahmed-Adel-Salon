@@ -369,7 +369,7 @@ export function DetailDrawer({
                       </Button>
                       <Button size="sm" variant="danger" onClick={() => onReject(row)}>
                         <X size={14} aria-hidden="true" />
-                        {t("approvals.btnReject")}
+                        {row.queue === "payroll" ? t("approvals.btnCancelPayroll") : t("approvals.btnReject")}
                       </Button>
                     </>
                   )}

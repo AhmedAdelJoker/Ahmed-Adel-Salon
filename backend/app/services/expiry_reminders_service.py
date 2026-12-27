@@ -7,6 +7,12 @@ renewal gets discovered at payroll time. This sweep (daily, see
 `scheduled_expiry_reminders` in main) pushes one digest per manager-class
 reviewer when anything falls inside the 30-day window, deduped within 20h
 exactly like the approval SLA escalation.
+
+The digest title escalates with the most urgent expiring CONTRACT: calm
+beyond 15 days, urgent at <= 15, critical at <= 7. Dedupe is per
+(recipient, title), so crossing a tier boundary flips the title and
+notifies immediately instead of waiting for tomorrow's run. Documents
+alone never escalate — they keep the calm title.
 """
 
 from __future__ import annotations
@@ -22,9 +28,29 @@ from app.models.notification import Notification
 from app.models.user import User
 
 REMINDER_TITLE = "تنبيه استحقاقات قادمة"
+ESCALATED_TITLE = "تنبيه عاجل: استحقاقات تنتهي خلال أسبوعين"
+CRITICAL_TITLE = "تنبيه حرِج: استحقاقات تنتهي خلال أسبوع"
 WINDOW_DAYS = 30
 DEDUPE_HOURS = 20
+ESCALATION_DAYS = 15
+CRITICAL_DAYS = 7
 _RECIPIENT_ROLES = ("owner", "admin", "manager")
+
+
+def _digest_title(min_contract_days: int | None) -> str:
+    """Escalate the digest title by the most urgent expiring contract.
+
+    `min_contract_days` is the smallest days-remaining across the window's
+    contracts (None when no contract is expiring). Boundaries: <= 7 days is
+    critical, <= 15 days is urgent, everything else stays calm. Because
+    dedupe is per (recipient, title), a tier change produces a new title and
+    therefore notifies immediately instead of waiting for the next day.
+    """
+    if min_contract_days is not None and min_contract_days <= CRITICAL_DAYS:
+        return CRITICAL_TITLE
+    if min_contract_days is not None and min_contract_days <= ESCALATION_DAYS:
+        return ESCALATED_TITLE
+    return REMINDER_TITLE
 
 
 def send_expiry_reminders(db: Session, *, window_days: int = WINDOW_DAYS) -> dict:
@@ -63,10 +89,22 @@ def send_expiry_reminders(db: Session, *, window_days: int = WINDOW_DAYS) -> dic
     if not contracts and not documents:
         return {"contracts": 0, "documents": 0, "notified": 0}
 
+    # Contracts drive the escalation tier; documents alone never escalate.
+    title = REMINDER_TITLE
+    if contracts:
+        min_contract_days = min(
+            (employee.contract_end_date - today).days for employee in contracts
+        )
+        title = _digest_title(min_contract_days)
+
     lines: list[str] = []
     if contracts:
-        names = "، ".join(employee.full_name for employee in contracts[:5])
-        lines.append(f"عقود تنتهي خلال {window_days} يومًا: {len(contracts)} ({names})")
+        items = "، ".join(
+            f"{employee.full_name} ({employee.job_title}) — ينتهي {employee.contract_end_date}"
+            f" (بعد {(employee.contract_end_date - today).days} أيام)"
+            for employee in contracts[:5]
+        )
+        lines.append(f"عقود تنتهي خلال {window_days} يومًا: {len(contracts)} ({items})")
     if documents:
         titles = "، ".join(
             f"{doc.title} ({doc.employee.full_name if doc.employee else '—'})"
@@ -86,7 +124,7 @@ def send_expiry_reminders(db: Session, *, window_days: int = WINDOW_DAYS) -> dic
             db.query(Notification.id)
             .filter(
                 Notification.user_id == recipient.id,
-                Notification.title == REMINDER_TITLE,
+                Notification.title == title,
                 Notification.created_at >= dedupe_since,
             )
             .first()
@@ -97,7 +135,7 @@ def send_expiry_reminders(db: Session, *, window_days: int = WINDOW_DAYS) -> dic
             Notification(
                 user_id=recipient.id,
                 user_role=recipient.role,
-                title=REMINDER_TITLE,
+                title=title,
                 message="\n".join(lines),
             )
         )

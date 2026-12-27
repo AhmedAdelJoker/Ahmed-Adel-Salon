@@ -38,6 +38,12 @@ import {
   useFinancialReports,
 } from "@/features/financial-reports";
 import { useFinancialSavedViews } from "@/features/financial-reports/hooks/useFinancialSavedViews";
+import {
+  isFinancialTabId,
+  readFinancialUrl,
+  writeFinancialUrl,
+  type FinancialTabId,
+} from "@/features/financial-reports/urlState";
 import type { FinancialSavedView } from "@/features/financial-reports/api/savedViews";
 import { FinancialHero } from "@/features/reports";
 
@@ -125,23 +131,20 @@ export default function FinancialReports() {
 
   // Phase 1 URL state for the tab (the period lives in the hook's query).
   const [searchParams, setSearchParams] = useSearchParams();
-  const [activeTab, setActiveTab] = useState(() => {
-    const tab = searchParams.get("tab");
-    return tab && ["overview", "cashflow", "expenses", "forecast", "reports"].includes(tab)
-      ? tab
-      : "overview";
-  });
+  const [activeTab, setActiveTab] = useState<FinancialTabId>(
+    () => readFinancialUrl(searchParams).tab,
+  );
 
   // Single writer for the report URL: tab + period + drill-down together,
   // so they never overwrite each other within the same commit.
   useEffect(() => {
     setSearchParams(
       (previous) => {
-        const next = new URLSearchParams(previous);
-        next.set("tab", activeTab);
-        next.set("from", fromDate);
-        next.set("to", toDate);
-        next.set("preset", preset);
+        const next = writeFinancialUrl(previous, {
+          tab: activeTab,
+          range: { from: fromDate, to: toDate },
+          preset,
+        });
         if (compareMode === "prev") next.delete("compare");
         else next.set("compare", compareMode);
         if (selectedDay) {
@@ -176,7 +179,7 @@ export default function FinancialReports() {
 
   const handleApplySavedView = useCallback(
     (view: FinancialSavedView) => {
-      if (["overview", "cashflow", "expenses", "forecast", "reports"].includes(view.tab)) {
+      if (isFinancialTabId(view.tab)) {
         setActiveTab(view.tab);
       }
       if (view.from && view.to) {
@@ -329,7 +332,12 @@ export default function FinancialReports() {
           {aiInsights.insights[0]}
         </p>
       )}
-      <Tabs value={activeTab} onValueChange={setActiveTab}>
+      <Tabs
+        value={activeTab}
+        onValueChange={(value) => {
+          if (isFinancialTabId(value)) setActiveTab(value);
+        }}
+      >
         <div className="sticky top-0 z-20 rounded-2xl bg-canvas/90 pb-2 pt-1 backdrop-blur-xl print:hidden">
           <TabsList
             aria-label={t("finRep.tabs.label")}

@@ -1,0 +1,167 @@
+{
+  "/api/v1/cashbox/summary": {
+    "total_in": "43250.00",
+    "total_out": "24313.64",
+    "cash_balance": "18936.36",
+    "today_sales": "0.00",
+    "today_expenses": "0.00",
+    "today_net": "0.00",
+    "cash_in": "43250.00",
+    "cash_out": "24313.64",
+    "cash_balance_detail": "18936.36",
+    "non_cash_in": "0.00",
+    "non_cash_out": "0.00",
+    "non_cash_balance": "0.00",
+    "cash_today_sales": "0.00",
+    "cash_today_expenses": "0.00",
+    "cash_today_net": "0.00",
+    "non_cash_today_sales": "0.00",
+    "non_cash_today_expenses": "0.00",
+    "non_cash_today_net": "0.00",
+    "drawer_balance": "18936.36",
+    "drawer_open_shifts": 0,
+    "by_payment_method": {
+      "cash": "43250.00"
+    },
+    "period_label": "الكل",
+    "period_start": null,
+    "period_end": null,
+    "period_in": "43250.00",
+    "period_out": "24313.64",
+    "period_net": "18936.36",
+    "period_cash_in": "43250.00",
+    "period_cash_out": "24313.64",
+    "period_cash_net": "18936.36",
+    "period_non_cash_in": "0.00",
+    "period_non_cash_out": "0.00",
+    "period_non_cash_net": "0.00"
+  },
+  "/api/v1/activity-logs?skip=0&limit=15": {
+    "items": [
+      {
+        "id": 1003,
+        "action": "login_success",
+        "entity_type": "auth",
+        "entity_id": null,
+        "description": "{\"username\": \"e2e_accountant\"} [ip=127.0.0.1 | ua=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/151.0.7922.34 Safari/537]",
+        "created_at": "2026-12-16T15:51:54"
+      },
+      {
+        "id": 1002,
+        "action": "login_success",
+        "entity_type": "auth",
+        "entity_id": null,
+        "description": "{\"username\": \"e2e_cashier\"} [ip=127.0.0.1 | ua=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/151.0.7922.34 Safari/537]",
+        "created_at": "2026-12-16T15:51:39"
+      },
+      {
+        "id": 1001,
+        "action": "login_failed",
+        "entity_type": "auth",
+        "entity_id": null,
+        "description": "{\"username\": \"baber125\", \"reason\": \"user_not_found\"} [ip=127.0.0.1 | ua=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36]",
+        "created_at": "2026-12-16T15:51:07"
+      },
+      {
+        "id": 1000,
+        "action": "login_success",
+        "entity_type": "auth",
+        "entity_id": null,
+        "description": "{\"username\": \"Ahmed120\"} [ip=127.0.0.1 | ua=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36]",
+        "created_at": "2026-12-16T15:50:44"
+      },
+      {
+        "id": 999,
+        "action": "login_success",
+        "entity_type": "auth",
+        "entity_id": null,
+        "description": "{\"username\": \"e2e_cashier\"} [ip=127.0.0.1 | ua=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.7977.167 Safari/537.36]",
+        "created_at": "2026-12-16T15:50:42"
+      },
+      {
+        "id": 998,
+        "action": "logout",
+        "entity_type": "auth",
+        "entity_id": null,
+        "description": "{\"username\": \"Ahmed120\"} [ip=127.0.0.1 | ua=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36]",
+        "created_at": "2026-12-16T15:50:39"
+      },
+      {
+        "id": 997,
+        "action": "login_success",
+        "entity_type": "auth",
+        "entity_id": null,
+        "description": "{\"username\": \"Ahmed120\"} [ip=127.0.0.1 | ua=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36]",
+        "created_at": "2026-12-16T15:50:35"
+      },
+      {
+        "id": 996,
+        "action": "login_failed",
+        "entity_type": "auth",
+        "entity_id": null,
+        "description": "{\"username\": \"Ahmed125\", \"reason\": \"user_not_found\"} [ip=127.0.0.1 | ua=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36]",
+        "created_at": "2026-12-16T15:50:29"
+      },
+      {
+        "id": 995,
+        "action": "logout",
+        "entity_type": "auth",
+        "entity_id": null,
+        "description": "{\"username\": \"accountant\"} [ip=127.0.0.1 | ua=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36]",
+        "created_at": "2026-12-16T15:50:20"
+      },
+      {
+        "id": 994,
+        "action": "login_success",
+        "entity_type": "auth",
+        "entity_id": null,
+        "description": "{\"username\": \"accountant\"} [ip=127.0.0.1 | ua=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36]",
+        "created_at": "2026-12-16T15:48:15"
+      },
+      {
+        "id": 993,
+        "action": "logout",
+        "entity_type": "auth",
+        "entity_id": null,
+        "description": "{\"username\": \"Ahmed124\"} [ip=127.0.0.1 | ua=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36]",
+        "created_at": "2026-12-16T15:48:07"
+      },
+      {
+        "id": 992,
+        "action": "login_success",
+        "entity_type": "auth",
+        "entity_id": null,
+        "description": "{\"username\": \"Ahmed124\"} [ip=127.0.0.1 | ua=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36]",
+        "created_at": "2026-12-16T15:45:40"
+      },
+      {
+        "id": 991,
+        "action": "login_failed",
+        "entity_type": "auth",
+        "entity_id": null,
+        "description": "{\"username\": \"baber125\", \"reason\": \"user_not_found\"} [ip=127.0.0.1 | ua=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36]",
+        "created_at": "2026-12-16T15:45:20"
+      },
+      {
+        "id": 990,
+        "action": "login_failed",
+        "entity_type": "auth",
+        "entity_id": null,
+        "description": "{\"username\": \"Ahmed125\", \"reason\": \"user_not_found\"} [ip=127.0.0.1 | ua=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36]",
+        "created_at": "2026-12-16T15:45:15"
+      },
+      {
+        "id": 989,
+        "action": "login_failed",
+        "entity_type": "auth",
+        "entity_id": null,
+        "description": "{\"username\": \"Ahmed125\", \"reason\": \"user_not_found\"} [ip=127.0.0.1 | ua=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36]",
+        "created_at": "2026-12-16T15:44:56"
+      }
+    ],
+    "total": 1003,
+    "page": 1,
+    "page_size": 15,
+    "total_pages": 67
+  }
+}

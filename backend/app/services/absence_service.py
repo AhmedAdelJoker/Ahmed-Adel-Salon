@@ -26,7 +26,7 @@ from typing import Optional
 
 from sqlalchemy.orm import Session
 
-from app.core.clock import salon_day_bounds_utc, salon_now
+from app.core.clock import salon_day_bounds_utc, salon_now, utc_to_salon_naive
 from app.core.working_hours import day_key, normalize_working_hours
 from app.models.business_settings import BusinessSettings
 from app.models.employee import Employee
@@ -68,7 +68,10 @@ def employee_work_days(db: Session, emp: Employee) -> list[int]:
 def _hire_date(emp: Employee) -> Optional[date]:
     raw = emp.hire_date
     if isinstance(raw, datetime):
-        return raw.date()
+        # Stored stamps are naive UTC; absence days are BUSINESS days. Taking
+        # the salon day of the stamp keeps pre-hire skipping correct for hires
+        # made in the early-morning window (00:00–offset hours salon time).
+        return utc_to_salon_naive(raw).date()
     if isinstance(raw, date):
         return raw
     return None

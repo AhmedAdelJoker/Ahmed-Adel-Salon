@@ -336,6 +336,14 @@ def test_audit_endpoint_is_logged_and_locks_paid(client, db_session):
     blocked = client.post(f"/api/v1/payroll/{paid.id}/audit", headers=headers)
     assert blocked.status_code == 400
 
+    # A draft was never computed: auditing it would seal figures that
+    # `calculate` then refuses to recompute.
+    draft = _record(db_session, employee, month=10, status="draft")
+    refused = client.post(f"/api/v1/payroll/{draft.id}/audit", headers=headers)
+    assert refused.status_code == 409, refused.text
+    db_session.refresh(draft)
+    assert draft.status == "draft"
+
 
 def test_pay_settles_only_the_advances_the_payslip_covered(client, db_session):
     headers = _owner(client, db_session)

@@ -8,7 +8,7 @@ from datetime import date
 from sqlalchemy import String, cast, func, or_
 from sqlalchemy.orm import Session, joinedload
 
-from app.api.deps import require_owner, require_owner_or_manager
+from app.api.deps import require_owner, require_owner_manager_or_accountant
 from app.core.errors import http_error
 from app.db.session import get_db
 from app.models.business_settings import BusinessSettings
@@ -130,10 +130,12 @@ class FinancialRulesPayload(BaseModel):
     # Second-approver token for sensitive changes (maker–checker), minted
     # by POST /auth/manager-approval with purpose
     # "financial_rules_update" by a DIFFERENT owner/admin. Never stored,
-    # never echoed back.
-    approval_token: str | None = Field(default=None, max_length=2048)
+    # never echoed back. `exclude=True` (not `response_model_exclude`, which
+    # this FastAPI/Pydantic version silently ignores on responses) hides it
+    # from every response while the PUT body still accepts it.
+    approval_token: str | None = Field(default=None, max_length=2048, exclude=True)
     version: int = Field(default=1, ge=1)
-    expected_version: int | None = Field(default=None, ge=1)
+    expected_version: int | None = Field(default=None, ge=1, exclude=True)
     # Change reason, stored on the version-history row (never in the
     # policy document itself). Optional for ordinary edits; REQUIRED
     # whenever the maker–checker gate is active and a sensitive key
@@ -200,7 +202,7 @@ def _sync_policy_to_engine(db: Session, rules: dict) -> None:
     db.add(settings)
 
 
-@router.get("", response_model=FinancialRulesPayload, response_model_exclude={"expected_version", "approval_token"})
+@router.get("", response_model=FinancialRulesPayload)
 def read_financial_rules(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_owner),
@@ -350,7 +352,7 @@ def _commit_policy_update(
     return updated
 
 
-@router.put("", response_model=FinancialRulesPayload, response_model_exclude={"expected_version", "approval_token"})
+@router.put("", response_model=FinancialRulesPayload)
 def update_financial_rules(
     payload: FinancialRulesPayload,
     db: Session = Depends(get_db),
@@ -424,7 +426,7 @@ class FinancialRulesRestorePayload(BaseModel):
     )
 
 
-@router.post("/history/{row_id}/restore", response_model=FinancialRulesPayload, response_model_exclude={"expected_version", "approval_token"})
+@router.post("/history/{row_id}/restore", response_model=FinancialRulesPayload)
 def restore_financial_rules(
     row_id: int,
     payload: FinancialRulesRestorePayload,
@@ -573,7 +575,7 @@ class FinancialRulesPreviewRequest(BaseModel):
 def preview_financial_rules(
     payload: FinancialRulesPreviewRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     """Simulate a candidate policy on one sample sale — no writes.
 

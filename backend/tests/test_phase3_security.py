@@ -101,10 +101,18 @@ def test_logout_revokes_access_token(client, db_session):
 def test_refresh_rotation_single_use(client, db_session):
     make_user(db_session)
     _access, refresh1 = _login_pair(client)
+    # This test exercises the body-token path. The login above also left a
+    # session cookie in the client jar, and a cookie-authenticated POST without
+    # the CSRF header is rejected before rotation is ever considered -- so drop
+    # the cookie to keep the assertion about rotation, not about CSRF.
+    client.cookies.clear()
 
     resp = client.post("/api/v1/auth/refresh", json={"refresh_token": refresh1})
     assert resp.status_code == 200, resp.text
     refresh2 = resp.json()["refresh_token"]
+    # The refresh response set fresh cookies again; keep the rest of the test
+    # on the explicit body-token path.
+    client.cookies.clear()
 
     # The rotated (already used) refresh token must be rejected.
     reuse = client.post("/api/v1/auth/refresh", json={"refresh_token": refresh1})

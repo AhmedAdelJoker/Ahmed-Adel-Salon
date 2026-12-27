@@ -82,7 +82,14 @@ export type ApprovalRow =
 
 export interface TabState<Row extends ApprovalRowBase = ApprovalRow> {
   items: Row[];
+  /** Unfiltered pending count from /approvals/summary (never the page's). */
   total: number;
+  /** Filtered result count of the last list request (pagination uses it). */
+  resultTotal: number;
+  /** SLA-breached rows in the whole queue, not just this page. */
+  overdue: number;
+  /** Oldest pending row in the whole queue (ISO stamp), not just this page. */
+  oldestAt: string | null;
   page: number;
   loaded: boolean;
   loading: boolean;

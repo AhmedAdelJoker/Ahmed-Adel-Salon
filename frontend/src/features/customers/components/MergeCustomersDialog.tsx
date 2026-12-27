@@ -73,6 +73,27 @@ function fieldValue(field: MergeField, customer: GroupCustomer): string {
   return value == null ? "" : String(value);
 }
 
+/**
+ * Default value to keep for one field: the target when it has a value,
+ * otherwise the first duplicate that does. Choosing "target" blindly (the old
+ * behavior) meant merging a blank email into a customer who had one silently
+ * dropped it unless the user noticed the radio (CUST-20).
+ */
+function defaultWinnerFor(
+  group: DuplicateGroup,
+  field: MergeField,
+  targetId: number,
+): number {
+  const ordered = [
+    ...group.customers.filter((c) => c.customer_id === targetId),
+    ...group.customers.filter((c) => c.customer_id !== targetId),
+  ];
+  for (const customer of ordered) {
+    if (fieldValue(field, customer)) return customer.customer_id;
+  }
+  return targetId;
+}
+
 export default function MergeCustomersDialog({
   open,
   onOpenChange,
@@ -89,13 +110,28 @@ export default function MergeCustomersDialog({
   // `${group.key}:${field}` -> customer_id whose value should win.
   const [mergeWinners, setMergeWinners] = useState<Record<string, number>>({});
   const [confirmGroupKey, setConfirmGroupKey] = useState<string | null>(null);
+  // The endpoint caps how many groups it returns; without surfacing that the
+  // user thinks the list is complete after merging everything shown (CUST-29).
+  const [truncated, setTruncated] = useState(false);
+  // Total groups the last scan found (before the max_groups slice), so the
+  // dialog can say "showing X of Y" instead of silently hiding the rest.
+  const [totalGroups, setTotalGroups] = useState(0);
+  const [maxGroups, setMaxGroups] = useState(50);
   const { t } = useTranslation("customers");
 
   const loadGroups = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await api.get("/customers/duplicates");
+      const res = await api.get("/customers/duplicates", {
+        params: { max_groups: maxGroups },
+      });
       const nextGroups: DuplicateGroup[] = res.data?.groups || [];
+      setTruncated(res.data?.truncated === true);
+      setTotalGroups(
+        typeof res.data?.total_groups === "number"
+          ? res.data.total_groups
+          : nextGroups.length,
+      );
       setGroups(nextGroups);
       const nextSelected: Record<string, number> = {};
       const nextWinners: Record<string, number> = {};
@@ -107,7 +143,11 @@ export default function MergeCustomersDialog({
         if (!target) continue;
         nextSelected[group.key] = target.customer_id;
         for (const field of MERGE_FIELDS) {
-          nextWinners[`${group.key}:${field}`] = target.customer_id;
+          nextWinners[`${group.key}:${field}`] = defaultWinnerFor(
+            group,
+            field,
+            target.customer_id,
+          );
         }
       }
       setSelected(nextSelected);
@@ -118,7 +158,7 @@ export default function MergeCustomersDialog({
     } finally {
       setLoading(false);
     }
-  }, [t]);
+  }, [t, maxGroups]);
 
   useEffect(() => {
     if (open) void loadGroups();
@@ -131,7 +171,9 @@ export default function MergeCustomersDialog({
     setSelected((prev) => ({ ...prev, [group.key]: targetId }));
     setMergeWinners((prev) => {
       const next = { ...prev };
-      for (const field of MERGE_FIELDS) next[`${group.key}:${field}`] = targetId;
+      for (const field of MERGE_FIELDS) {
+        next[`${group.key}:${field}`] = defaultWinnerFor(group, field, targetId);
+      }
       return next;
     });
   };
@@ -167,20 +209,24 @@ export default function MergeCustomersDialog({
 
     try {
       setMerging(true);
-      for (const source of sources) {
-        const fieldChoices = Object.fromEntries(
+      // One request = one transaction: the old per-source loop could commit
+      // the first merges and then fail on the next, leaving the group half
+      // merged while the toast said it failed (CUST-19).
+      const merges = sources.map((source) => ({
+        source_customer_id: source.customer_id,
+        field_choices: Object.fromEntries(
           MERGE_FIELDS.map((field) => [
             field,
             winnerFor(group, field, targetId) === source.customer_id
               ? "source"
               : "target",
           ]),
-        );
-        await api.post(`/customers/${source.customer_id}/merge`, {
-          target_customer_id: targetId,
-          field_choices: fieldChoices,
-        });
-      }
+        ),
+      }));
+      await api.post("/customers/merge-group", {
+        target_customer_id: targetId,
+        merges,
+      });
       toast.success(t("mergeDialog.success"));
       setConfirmGroupKey(null);
       void loadGroups();
@@ -213,6 +259,34 @@ export default function MergeCustomersDialog({
         </DialogHeader>
 
         <div className="p-5 space-y-4">
+          {!loading && (truncated || totalGroups > groups.length) && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/30 bg-warning/5 px-3 py-2">
+              <div className="min-w-0 space-y-0.5">
+                {totalGroups > groups.length && (
+                  <p className="text-[11px] font-bold text-warning">
+                    {t("mergeDialog.showingCount", {
+                      shown: groups.length,
+                      total: totalGroups,
+                    })}
+                  </p>
+                )}
+                {truncated && (
+                  <p className="text-[11px] font-bold text-warning">
+                    {t("mergeDialog.scanTruncated")}
+                  </p>
+                )}
+              </div>
+              {maxGroups < 200 && (
+                <Button
+                  variant="outline"
+                  className="h-8 rounded-lg px-2 text-[11px]"
+                  onClick={() => setMaxGroups((n) => Math.min(200, n + 50))}
+                >
+                  {t("mergeDialog.showMore")}
+                </Button>
+              )}
+            </div>
+          )}
           {loading ? (
             <div className="flex items-center justify-center py-10 gap-2 text-content-secondary">
               <Loader2 size={16} className="animate-spin" />

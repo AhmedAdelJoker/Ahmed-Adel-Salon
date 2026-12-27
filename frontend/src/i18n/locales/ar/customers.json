@@ -16,6 +16,7 @@
     "export": "تصدير",
     "archive": "الأرشيف",
     "create": "إضافة عميل",
+    "exportCsv": "CSV",
     "importError": "فشل استيراد العملاء"
   },
   "import": {
@@ -27,8 +28,8 @@
   },
   "stats": {
     "total": "إجمالي العملاء",
-    "vip": "نخبة VIP",
-    "regular": "عملاء منتظمون",
+    "vip": "عملاء دائمون",
+    "regular": "عملاء متكررون",
     "new": "عملاء جدد",
     "avgSpend": "متوسط الإنفاق",
     "totalSpend": "إجمالي الإنفاق",
@@ -38,12 +39,18 @@
   },
   "filterTabs": {
     "all": "الكل",
-    "vip": "VIP",
-    "regular": "منتظم",
-    "new": "جديد"
+    "vip": "عميل دائم",
+    "regular": "عميل متكرر",
+    "new": "عميل جديد"
+  },
+  "visitSegment": {
+    "new": "عميل جديد",
+    "regular": "عميل متكرر",
+    "frequent": "عميل دائم"
   },
   "toolbar": {
     "search": "البحث بالاسم أو رقم الجوال...",
+    "searchLabel": "البحث في العملاء",
     "cardsView": "عرض بطاقات",
     "tableView": "عرض جدول",
     "clearFilters": "مسح البحث والفلتر"
@@ -57,7 +64,8 @@
     "viewProfile": "عرض الملف",
     "quickOpen": "فتح سريع",
     "archive": "أرشفة",
-    "visitBadge": "{{count}} زيارة",
+    "selectRow": "تحديد {{name}}",
+    "visitBadge": "{{segment}} · {{count}} زيارة",
     "emptyTitle": "لا يوجد عملاء مطابقين",
     "emptyHint": "جرّب كلمة بحث مختلفة أو غيّر الفلتر",
     "emptyNoCustomers": "لا يوجد عملاء",
@@ -68,6 +76,7 @@
     "phoneLabel": "الهاتف",
     "spendLabel": "الإنفاق",
     "record": "السجل",
+    "select": "تحديد {{name}}",
     "archive": "أرشفة",
     "emptyTitle": "لا يوجد عملاء مطابقين",
     "emptyHint": "جرّب كلمة بحث مختلفة أو غيّر الفلتر"
@@ -93,6 +102,7 @@
     "phonePlaceholder": "010...",
     "secondPhoneLabel": "رقم إضافي (اختياري)",
     "secondPhonePlaceholder": "010...",
+    "phoneInvalid": "رقم غير صالح — أدخل 5 إلى 15 رقمًا، وأضف + للرقم الدولي.",
     "cancel": "إلغاء",
     "saveEdit": "حفظ التغييرات",
     "create": "إضافة عميل",
@@ -130,6 +140,30 @@
     "deletedBy": "حذف بواسطة",
     "restore": "استعادة العميل"
   },
+  "details360": {
+    "account": "بيانات الحساب",
+    "loyalty": "رصيد الولاء والفئة",
+    "appointments": "آخر المواعيد",
+    "invoices": "آخر الفواتير والمدفوعات",
+    "notes": "الملاحظات",
+    "customerNumber": "رقم العميل",
+    "memberSince": "عضو منذ",
+    "address": "العنوان",
+    "accountEmpty": "لا توجد بيانات حساب إضافية",
+    "points": "{{count}} نقطة",
+    "pointsUnavailable": "رصيد النقاط غير متاح",
+    "totalPaid": "إجمالي المدفوع",
+    "appointmentsEmpty": "لا توجد مواعيد لهذا العميل",
+    "invoicesEmpty": "لا توجد فواتير لهذا العميل",
+    "notesEmpty": "لا توجد ملاحظات مسجلة",
+    "barber": "الخبير: {{name}}",
+    "noBarber": "الخبير غير محدد",
+    "showingLatest": "عرض أحدث {{count}} من أصل {{total}}",
+    "loading": "جاري التحميل…",
+    "unavailable": "غير متاح",
+    "retry": "إعادة المحاولة",
+    "retrySection": "إعادة محاولة تحميل {{section}}"
+  },
   "tabs": {
     "overview": "نظرة عامة",
     "appointments": "المواعيد",
@@ -160,7 +194,8 @@
     "undo": "تراجع",
     "restoreSuccess": "تمت استعادة العميل",
     "restoreFailed": "فشلت استعادة العميل",
-    "namePhoneRequired": "الاسم ورقم الجوال مطلوبان"
+    "namePhoneRequired": "الاسم ورقم الجوال مطلوبان",
+    "invalidPhone": "رقم الهاتف غير صالح"
   },
   "search": {
     "shortcut": "البحث",
@@ -175,6 +210,9 @@
     "gold": "ذهبي",
     "silver": "فضي",
     "bronze": "برونزي"
+  },
+  "badges": {
+    "loyalty": "فئة الولاء: {{tier}}"
   },
   "tierHistory": {
     "title": "تاريخ تغييرات الولاء",
@@ -259,9 +297,9 @@
   },
   "filter": {
     "all": "الكل",
-    "vip": "VIP",
-    "regular": "منتظم",
-    "new": "جديد"
+    "vip": "عميل دائم",
+    "regular": "عميل متكرر",
+    "new": "عميل جديد"
   },
   "bulk": {
     "selected": "تم تحديد {{count}} عميل",
@@ -271,7 +309,14 @@
     "deleteSelected": "أرشفة العملاء المحددين",
     "deleteConfirm": "أرشفة {{count}} عميل؟ الأرشفة قابلة للتراجع فورًا من الإشعار، ويمكن استعادتها لاحقًا من الأرشيف.",
     "dialogTitle": "أرشفة العملاء المحددين",
+    "reasonLabel": "سبب الأرشفة",
+    "reasonPlaceholder": "مثال: تنظيف سجلات مكررة بعد الدمج",
+    "reasonHint": "سبب الأرشفة إجباري (3 أحرف على الأقل) ويُحفظ مع السجل وفي سجل التدقيق.",
     "archived": "تمت أرشفة {{count}} عميل",
+    "archivedPartial": "تمت أرشفة {{count}} عميل وتخطي {{skipped}} (مؤرشفون مسبقًا)",
+    "nothingArchived": "لم تتم أرشفة أي عميل — المحددون مؤرشفون بالفعل أو غير موجودين",
+    "pageScope": "من الصفحة الحالية",
+    "clear": "إلغاء",
     "restored": "تمت استعادة العملاء",
     "undo": "تراجع",
     "archiveFailed": "فشلت أرشفة العملاء. حاول مرة أخرى.",
@@ -316,6 +361,9 @@
     "emptyValue": "—",
     "aggregateNote": "نقاط الولاء والزيارات والإنفاق تُجمع في الدمج؛ لا يُفقد أي سجل. فئة الولاء تُعاد حسابها.",
     "groupTruncated": "المجموعة مختصرة؛ باقي السجلات موجودة في المسح.",
+    "scanTruncated": "قائمة المجموعات مختصرة — توجد مجموعات تكرار إضافية لم تُعرض.",
+    "showingCount": "معروض {{shown}} من {{total}}",
+    "showMore": "عرض المزيد",
     "fields": {
       "first_name": "الاسم الأول",
       "last_name": "اسم العائلة",

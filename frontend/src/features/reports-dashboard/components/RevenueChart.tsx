@@ -23,6 +23,7 @@ import { ContentPanel } from "@/components/shared/PremiumUI";
 import { formatCurrency } from "@/lib/core/utils";
 import { getIntlLocale } from "@/lib/format/locale";
 import type { WeeklyRow } from "@/features/reports-dashboard/constants";
+import { weeklyDayLabel } from "@/features/reports-dashboard/utils";
 
 export interface RevenueChartProps {
   chartRows: WeeklyRow[];
@@ -38,6 +39,10 @@ export function RevenueChart({ chartRows, chartType, onChartTypeChange }: Revenu
   const { t, i18n } = useTranslation("owner");
   const revenueLabel = t("revenueChart.revenue");
   const appointmentsLabel = t("revenueChart.appointments");
+  // The backend sends the ISO `date` beside the legacy Arabic `name`; the
+  // axis and the accessible table must follow the active language.
+  const locale = getIntlLocale(i18n.language);
+  const rows = chartRows.map((row) => ({ ...row, label: weeklyDayLabel(row, locale) }));
   return (
     <ContentPanel className="xl:col-span-2 shadow-none rounded-xl" title={undefined} subtitle={undefined} actions={undefined}>
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
@@ -56,7 +61,10 @@ export function RevenueChart({ chartRows, chartType, onChartTypeChange }: Revenu
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           <Select value={chartType} onValueChange={onChartTypeChange}>
-            <SelectTrigger className="h-9 rounded-xl text-sm">
+            <SelectTrigger
+              className="h-9 rounded-xl text-sm"
+              aria-label={t("revenueChart.chartTypeLabel")}
+            >
               <SelectValue placeholder={t("revenueChart.chartTypePlaceholder")} />
             </SelectTrigger>
             <SelectContent>
@@ -66,7 +74,7 @@ export function RevenueChart({ chartRows, chartType, onChartTypeChange }: Revenu
           </Select>
         </div>
       </div>
-      {chartRows.length === 0 ? (
+      {rows.length === 0 ? (
         <div className="flex h-[360px] sm:h-[420px] min-h-[320px] items-center justify-center rounded-xl border border-dashed border-line text-[11px] font-bold text-content-secondary">
           {t("revenueChart.noData")}
         </div>
@@ -74,7 +82,11 @@ export function RevenueChart({ chartRows, chartType, onChartTypeChange }: Revenu
       <div className="h-[360px] sm:h-[420px] min-h-[320px]" dir="ltr">
         <ResponsiveContainer width="100%" height="100%">
           {chartType === "area" ? (
-            <AreaChart data={chartRows} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
+            <AreaChart
+              data={rows}
+              margin={{ top: 10, right: 20, left: 0, bottom: 0 }}
+              accessibilityLayer
+            >
               <defs>
                 <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor="var(--action-primary)" stopOpacity={0.25} />
@@ -87,7 +99,7 @@ export function RevenueChart({ chartRows, chartType, onChartTypeChange }: Revenu
               </defs>
               <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--line-subtle)" opacity={0.4} />
               <XAxis
-                dataKey="name"
+                dataKey="label"
                 axisLine={false}
                 tickLine={false}
                 tick={{ fill: "var(--content-secondary)", fontSize: 12, fontWeight: 700 }}
@@ -131,7 +143,7 @@ export function RevenueChart({ chartRows, chartType, onChartTypeChange }: Revenu
                 dot={false}
                 activeDot={{ r: 6, strokeWidth: 2 }}
               />
-              {chartRows.some((r) => r.appointments) && (
+              {rows.some((r) => r.appointments) && (
                 <Area
                   type="monotone"
                   dataKey="appointments"
@@ -146,7 +158,12 @@ export function RevenueChart({ chartRows, chartType, onChartTypeChange }: Revenu
               )}
             </AreaChart>
           ) : (
-            <BarChart data={chartRows} margin={{ top: 10, right: 20, left: 0, bottom: 0 }} layout="vertical">
+            <BarChart
+              data={rows}
+              margin={{ top: 10, right: 20, left: 0, bottom: 0 }}
+              layout="vertical"
+              accessibilityLayer
+            >
               <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="var(--line-subtle)" opacity={0.4} />
               <XAxis
                 type="number"
@@ -159,7 +176,7 @@ export function RevenueChart({ chartRows, chartType, onChartTypeChange }: Revenu
                 }).format(Number(value) || 0)}
               />
               <YAxis
-                dataKey="name"
+                dataKey="label"
                 type="category"
                 axisLine={false}
                 tickLine={false}
@@ -182,13 +199,40 @@ export function RevenueChart({ chartRows, chartType, onChartTypeChange }: Revenu
               />
               <Legend wrapperStyle={{ paddingTop: 20 }} />
               <Bar dataKey="revenue" name={revenueLabel} fill="var(--action-primary)" radius={[0, 8, 8, 0]} maxBarSize={40} />
-              {chartRows.some((r) => r.appointments) && (
+              {rows.some((r) => r.appointments) && (
                 <Bar dataKey="appointments" name={appointmentsLabel} fill="var(--info)" radius={[0, 8, 8, 0]} maxBarSize={40} />
               )}
             </BarChart>
           )}
         </ResponsiveContainer>
       </div>
+      )}
+
+      {/* Screen-reader and keyboard users get the same numbers as the chart:
+          recharts draws paths, not data, so the values are repeated here as a
+          real table (visually hidden, still in the accessibility tree). */}
+      {rows.length > 0 && (
+        <table className="sr-only">
+          <caption>
+            {t("revenueChart.title")} — {t("revenueChart.subtitle")}
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">{t("revenueChart.day")}</th>
+              <th scope="col">{revenueLabel}</th>
+              <th scope="col">{appointmentsLabel}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.date ?? row.name}>
+                <th scope="row">{row.label}</th>
+                <td>{formatCurrency(row.revenue)}</td>
+                <td>{row.appointments.toLocaleString(getIntlLocale(i18n.language))}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       )}
     </ContentPanel>
   );

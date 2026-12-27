@@ -46,7 +46,7 @@ def list_expense_recurring(
 def create_expense_recurring(
     payload: ExpenseRecurringCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     values = validate_template_values(payload.model_dump())
     # Recipient is required for the same categories as a manual expense.
@@ -64,7 +64,7 @@ def update_expense_recurring(
     template_id: int,
     payload: ExpenseRecurringUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     template = db.query(ExpenseRecurringTemplate).filter(ExpenseRecurringTemplate.id == template_id).first()
     if template is None:
@@ -90,7 +90,7 @@ def update_expense_recurring(
 def deactivate_expense_recurring(
     template_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     template = db.query(ExpenseRecurringTemplate).filter(ExpenseRecurringTemplate.id == template_id).first()
     if template is None:
@@ -105,12 +105,12 @@ def deactivate_expense_recurring(
 def generate_expense_recurring(
     template_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     template = db.query(ExpenseRecurringTemplate).filter(ExpenseRecurringTemplate.id == template_id).first()
     if template is None:
         raise HTTPException(status_code=404, detail="القالب غير موجود")
-    created = generate_due_expenses(db, templates=[template])
+    created = generate_due_expenses(db, templates=[template], on_locked="raise")
     db.commit()
     return {
         "created": len(created),

@@ -24,7 +24,7 @@ import { useTranslation } from "react-i18next";
 export default function CustomerTable({
   rows,
   loading,
-  isOwner,
+  canArchive,
   onOpenDetails,
   onNavigate,
   onDelete,
@@ -42,7 +42,7 @@ export default function CustomerTable({
 }: {
   rows: Customer[];
   loading: boolean;
-  isOwner: boolean;
+  canArchive: boolean;
   onOpenDetails: (customer: Customer) => void;
   onNavigate: (id: number | string) => void;
   onDelete: (customer: Customer) => void;
@@ -124,6 +124,10 @@ export default function CustomerTable({
                   const tier = getTierInfo(customer.current_tier);
                     const rowId = customerId(customer);
                     const visits = Number(customer.visits_count || customer.visits || 0);
+                    // Visit class is its own axis (the `vip` filter's legacy
+                    // name means "frequent"), never the loyalty tier.
+                    const visitSegment =
+                      visits > 10 ? "frequent" : visits >= 2 ? "regular" : "new";
                     const visitsVariant: "warning" | "info" | "outline" =
                       visits > 10 ? "warning" : visits >= 2 ? "info" : "outline";
                   return (
@@ -151,7 +155,9 @@ export default function CustomerTable({
                           e.stopPropagation();
                           if (rowId != null) onSelect?.(rowId);
                         }}
-                        aria-label={t("table.viewProfile")}
+                        aria-label={t("table.selectRow", {
+                          name: customerName(customer),
+                        })}
                       />
                     </td>
                     <td className="px-4 py-3">
@@ -165,13 +171,14 @@ export default function CustomerTable({
                               {customerName(customer)}
                             </span>
                             <span
+                              title={t("badges.loyalty", { tier: t(tier.label) })}
                               className={cn(
                                 "inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[10px] font-black",
                                 tier.bg,
                                 tier.color,
                               )}
                             >
-                              <tier.icon size={9} /> {t(tier.label)}
+                              <tier.icon size={9} aria-hidden="true" /> {t(tier.label)}
                             </span>
                           </div>
                           <div className="text-[11px] font-bold text-content-secondary">
@@ -190,7 +197,10 @@ export default function CustomerTable({
                     </td>
                     <td className="px-4 py-3">
                       <Badge variant={visitsVariant}>
-                        {t("table.visitBadge", { count: visits })}
+                        {t("table.visitBadge", {
+                          segment: t(`visitSegment.${visitSegment}`),
+                          count: visits,
+                        })}
                       </Badge>
                     </td>
                     <td className="px-4 py-3 text-center text-xs font-black text-success">
@@ -213,7 +223,7 @@ export default function CustomerTable({
                             if (rowId != null) onNavigate(rowId);
                           }}
                         >
-                          <Eye size={16} />
+                          <Eye size={16} aria-hidden="true" />
                         </Button>
                         <Button
                           variant="secondary"
@@ -225,9 +235,9 @@ export default function CustomerTable({
                             onOpenDetails(customer);
                           }}
                         >
-                          <History size={16} />
+                          <History size={16} aria-hidden="true" />
                         </Button>
-                        {isOwner && (
+                        {canArchive && (
                           <Button
                             variant="ghost"
                             size="icon"
@@ -239,7 +249,7 @@ export default function CustomerTable({
                               onDelete(customer);
                             }}
                           >
-                            <Trash2 size={16} />
+                            <Trash2 size={16} aria-hidden="true" />
                           </Button>
                         )}
                       </div>

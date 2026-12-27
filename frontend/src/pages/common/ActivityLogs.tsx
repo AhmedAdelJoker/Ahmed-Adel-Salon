@@ -37,6 +37,7 @@ import { TableCard } from "@/components/shared/TableCard";
 import { PageHeader, PremiumCard, SkeletonCard } from "@/components/shared/PremiumUI";
 import { formatDateTime, formatNumber } from "@/lib/core/utils";
 import { useTranslation } from "react-i18next";
+import { useAuth } from "@/context/AuthContext";
 import type { TFunction } from "i18next";
 
 const PAGE_SIZE = 15;
@@ -111,10 +112,12 @@ function formatEntity(value: unknown, t: TFunction) {
 
 export default function ActivityLogs() {
   const { t, i18n } = useTranslation("common");
+  const { user } = useAuth();
   const [searchTerm, setSearchTerm] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [actionFilter, setActionFilter] = useState("all");
   const [entityFilter, setEntityFilter] = useState("all");
+  const [userFilter, setUserFilter] = useState("all");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
 
@@ -142,13 +145,14 @@ export default function ActivityLogs() {
         ...(debouncedSearch ? { search: debouncedSearch } : {}),
         ...(actionFilter !== "all" ? { action: actionFilter } : {}),
         ...(entityFilter !== "all" ? { entity_type: entityFilter } : {}),
+        ...(userFilter !== "all" ? { user_id: userFilter === "me" ? user?.id : userFilter } : {}),
         ...(fromDate ? { start_date: fromDate } : {}),
         ...(toDate ? { end_date: toDate } : {}),
         ...overrides,
       };
       return base;
     },
-    [page, debouncedSearch, actionFilter, entityFilter, fromDate, toDate],
+    [page, debouncedSearch, actionFilter, entityFilter, userFilter, fromDate, toDate, user?.id],
   );
 
   const fetchLogs = useCallback(
@@ -182,13 +186,14 @@ export default function ActivityLogs() {
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
 
   const hasActiveFilters =
-    debouncedSearch !== "" || actionFilter !== "all" || entityFilter !== "all" || fromDate !== "" || toDate !== "";
+    debouncedSearch !== "" || actionFilter !== "all" || entityFilter !== "all" || userFilter !== "all" || fromDate !== "" || toDate !== "";
 
   const handleReset = useCallback(() => {
     setSearchTerm("");
     setDebouncedSearch("");
     setActionFilter("all");
     setEntityFilter("all");
+    setUserFilter("all");
     setFromDate("");
     setToDate("");
     setPage(1);
@@ -210,6 +215,7 @@ export default function ActivityLogs() {
           ...(debouncedSearch ? { search: debouncedSearch } : {}),
           ...(actionFilter !== "all" ? { action: actionFilter } : {}),
           ...(entityFilter !== "all" ? { entity_type: entityFilter } : {}),
+          ...(userFilter !== "all" ? { user_id: userFilter === "me" ? user?.id : userFilter } : {}),
           ...(fromDate ? { start_date: fromDate } : {}),
           ...(toDate ? { end_date: toDate } : {}),
         },
@@ -381,6 +387,30 @@ export default function ActivityLogs() {
                     {t(o.label)}
                   </SelectItem>
                 ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1.5">
+            <label htmlFor="activity-user-filter" className="text-[10px] font-black tracking-widest text-content-secondary uppercase">
+              {t("activityLogs.user")}
+            </label>
+            <Select
+              value={userFilter}
+              onValueChange={(v) => {
+                setUserFilter(v);
+                setPage(1);
+              }}
+            >
+              <SelectTrigger id="activity-user-filter" className="h-11 rounded-xl bg-sunken border-line font-bold">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem key="all" value="all">
+                  {t("activityLogs.userAll")}
+                </SelectItem>
+                <SelectItem key="me" value="me">
+                  {t("activityLogs.userMe")}
+                </SelectItem>
               </SelectContent>
             </Select>
           </div>

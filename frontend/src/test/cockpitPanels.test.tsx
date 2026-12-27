@@ -349,6 +349,28 @@ describe("cockpit panels", () => {
       );
     });
 
+    it("does not mark sections unavailable while the first load is in flight", async () => {
+      mockGet.mockImplementation(() => new Promise(() => {}));
+
+      const seen: any[] = [];
+      function Probe() {
+        const state = useOperatingSummary(14);
+        seen.push(state.failures);
+        return null;
+      }
+
+      renderWithClient(<Probe />);
+
+      await waitFor(() => expect(seen.length).toBeGreaterThan(0));
+      // Loading is not failure: the panels own their loading state.
+      expect(seen[0]).toEqual({
+        daily: false,
+        barbers: false,
+        services: false,
+        status: false,
+      });
+    });
+
     it("asks for the window it was given", async () => {
       mockGet.mockResolvedValue({ data: { daily: [] } });
 

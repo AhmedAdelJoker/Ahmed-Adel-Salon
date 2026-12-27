@@ -237,20 +237,6 @@ export function toQueueRow(queue: QueueId, row: ApprovalRow, t: TFunction): Queu
   };
 }
 
-export function rowSearchText(row: QueueRow): string {
-  return [
-    row.reference,
-    row.subject,
-    row.context,
-    row.statusLabel,
-    row.stageLabel ?? "",
-    row.amountText,
-    JSON.stringify(row.raw),
-  ]
-    .join(" ")
-    .toLowerCase();
-}
-
 export function createdTime(value: string | null | undefined): number {
   if (!value) return 0;
   return parseServerStamp(value)?.getTime() ?? 0;

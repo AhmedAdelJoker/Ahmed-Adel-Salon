@@ -10,7 +10,8 @@ from app.models.service_session import ServiceSession
 from app.models.session_product import SessionProduct
 from app.models.inventory_log import InventoryLog
 from app.models.walk_in_queue import WalkInQueue
-from app.core.clock import salon_now
+from app.models.service import Service
+from app.core.clock import salon_now, utc_to_salon_naive
 from app.core.locking import lock_one
 
 
@@ -145,15 +146,58 @@ def convert_queue_to_session(
             detail="يجب تعيين مقدم الخدمة قبل تحويل التذكرة إلى جلسة",
         )
 
+    # Anchor the ticket in the booking world before opening the session.
+    # The ticket is the walk-in's entry point; once converted, the
+    # appointment is what the board, POS and reports all understand. The
+    # session then points at it -- no schema change needed: the link is
+    # session.appointment_id, and queue.converted_session_id points back.
+    started = queue_item.service_started_at or queue_item.arrived_at
+    started_local = utc_to_salon_naive(started) if started else salon_now()
+    appointment = Appointment(
+        customer_id=queue_item.customer_id,
+        barber_id=assigned_barber_id,
+        appointment_date=started_local.date(),
+        appointment_time=started_local.time().replace(second=0, microsecond=0),
+        status="in_progress",
+        notes=queue_item.queue_note,
+        booking_source="walk_in",
+        created_by_user_id=created_by_user_id,
+        updated_by_user_id=created_by_user_id,
+    )
+    db.add(appointment)
+    db.flush()
+
+    if queue_item.service_id:
+        service = db.query(Service).filter(Service.id == queue_item.service_id).first()
+        if service is not None:
+            price = Decimal(str(service.price or 0))
+            duration = int(service.duration_minutes or 30)
+            appointment.total_estimated_price = price
+            appointment.total_estimated_duration_minutes = duration
+            db.add(
+                AppointmentService(
+                    appointment_id=appointment.id,
+                    service_id=service.id,
+                    service_name_snapshot=service.name,
+                    price_snapshot=price,
+                    duration_snapshot_minutes=duration,
+                    quantity=1,
+                    is_active=True,
+                    is_changed=False,
+                )
+            )
+
     session = ServiceSession(
-        appointment_id=None,
+        appointment_id=appointment.id,
         customer_id=queue_item.customer_id,
         barber_id=assigned_barber_id,
         status="active",
         notes=queue_item.queue_note,
-        total_price=Decimal("0.00"),
+        total_price=Decimal(str(appointment.total_estimated_price or 0)),
         created_by_user_id=created_by_user_id,
     )
     db.add(session)
+    db.flush()
+    appointment.session_id = session.id
     db.flush()
     return session

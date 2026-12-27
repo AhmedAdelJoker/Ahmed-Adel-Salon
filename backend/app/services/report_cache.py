@@ -12,10 +12,11 @@ Design choices, deliberately boring:
   small number behind a supervisor); a per-process cache with a short TTL
   bounds staleness the same way Redis would, without a new dependency.
   Correctness never depends on the cache: a miss recomputes from the DB.
-* **TTL is the invalidation.** Writes (invoice, expense, cash movement)
-  do not clear entries — with TTLs of 30–120s the worst case is a report
-  that is one minute stale, which the pages already tolerate (they poll).
-  `clear()` exists for tests and for a future write-through hook.
+* **TTL plus write-through invalidation.** Entries expire after their TTL,
+  and any commit that touched a money table clears the whole cache (see the
+  ORM session listeners below), so a sale shows up in the next report
+  instead of waiting out the TTL. Read-only requests never clear anything,
+  and `clear()` stays available for tests and manual invalidation.
 * **Bounded.** At most `_MAX_ENTRIES` keys; the oldest are evicted first so
   a long-lived process cannot grow this without limit.
 * **Values are returned by reference.** Callers must not mutate cached

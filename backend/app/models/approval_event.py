@@ -7,13 +7,31 @@ identity, indexed together with ``created_at`` for the timeline read.
 
 ``from_status``/``to_status`` keep the decision's move readable even after
 the source row changes again; ``note`` is the reviewer's own note.
+
+The table is append-only: a decision is evidence, and evidence that can be
+rewritten proves nothing. The ORM guard below rejects UPDATE/DELETE in the
+application; the database-level trigger and grants are tracked for a
+migration (see AUDIT_V3.1/AGENT_REPORTS/approvals-low-medium.md).
 """
 
-from sqlalchemy import Column, DateTime, ForeignKey, Index, Integer, String, Text
-from sqlalchemy.orm import relationship
+from sqlalchemy import (
+    Column,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    event as sa_event,
+)
+from sqlalchemy.orm import Mapper, relationship
 from sqlalchemy.sql import func
 
 from app.db.base_class import Base
+
+
+class AppendOnlyViolation(RuntimeError):
+    """An ``approval_events`` row was about to be updated or deleted."""
 
 
 class ApprovalEvent(Base):
@@ -34,3 +52,13 @@ class ApprovalEvent(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
     actor = relationship("User", foreign_keys=[actor_id])
+
+
+@sa_event.listens_for(ApprovalEvent, "before_update")
+@sa_event.listens_for(ApprovalEvent, "before_delete")
+def _forbid_approval_event_mutation(
+    mapper: Mapper, connection: object, target: ApprovalEvent
+) -> None:
+    raise AppendOnlyViolation(
+        "approval_events is append-only: UPDATE and DELETE are not allowed"
+    )

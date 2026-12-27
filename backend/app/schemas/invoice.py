@@ -1,10 +1,30 @@
 from datetime import datetime
 from decimal import Decimal
-from typing import List, Literal, Optional
+from typing import Annotated, List, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    PlainSerializer,
+    field_validator,
+    model_validator,
+)
 
 from app.core.pos import normalize_invoice_payment_method, normalize_payment_instrument
+
+
+def _decimal_to_str(value: Decimal) -> str:
+    return str(value)
+
+
+# Money crosses the API boundary as an exact decimal string: JSON numbers are
+# doubles in the browser and lose cents when summed. Response fields only —
+# request payloads stay Decimal so validation still rejects bad input.
+DecimalString = Annotated[
+    Decimal,
+    PlainSerializer(_decimal_to_str, return_type=str, when_used="json"),
+]
 
 
 class InvoiceItemManualCreate(BaseModel):
@@ -130,13 +150,13 @@ class InvoiceItemRead(BaseModel):
     offer_id: Optional[int] = None
     service_name: str
     quantity: int
-    unit_price: Decimal
-    total_price: Decimal
+    unit_price: DecimalString
+    total_price: DecimalString
     # Who performed the service / ran the offer, and what they earned on this
     # line. Null + 0 for products (no service attribution, no commission) and
     # for rows written before per-line attribution existed.
     employee_id: Optional[int] = None
-    commission_amount: Decimal = Decimal("0.00")
+    commission_amount: DecimalString = Decimal("0.00")
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -151,17 +171,17 @@ class InvoiceRead(BaseModel):
     customer_name_snapshot: Optional[str] = None
     barber_name: Optional[str] = None
     payment_method: str
-    subtotal_amount: Decimal = Decimal("0.00")
-    discount_amount: Decimal = Decimal("0.00")
-    points_redeemed: Decimal = Decimal("0.00")
-    redemption_discount_amount: Decimal = Decimal("0.00")
+    subtotal_amount: DecimalString = Decimal("0.00")
+    discount_amount: DecimalString = Decimal("0.00")
+    points_redeemed: DecimalString = Decimal("0.00")
+    redemption_discount_amount: DecimalString = Decimal("0.00")
     # Snapshotted at sale time (see the manual-invoice endpoint): the rate the
     # VAT was applied at, and the amount it added. Changing the settings today
     # must not rewrite a year-old invoice's figures.
-    tax_rate: Decimal = Decimal("0.00")
-    tax_amount: Decimal = Decimal("0.00")
-    service_charge_amount: Decimal = Decimal("0.00")
-    total_amount: Decimal
+    tax_rate: DecimalString = Decimal("0.00")
+    tax_amount: DecimalString = Decimal("0.00")
+    service_charge_amount: DecimalString = Decimal("0.00")
+    total_amount: DecimalString
     shift_id: Optional[int] = None
     # Manager who approved this sale when approval above the configured
     # limit was required; persisted for audit. Null when no approval was
@@ -182,8 +202,8 @@ class InvoiceQuoteLineRead(BaseModel):
     offer_id: Optional[int] = None
     name: str
     quantity: int
-    unit_price: Decimal
-    total_price: Decimal
+    unit_price: DecimalString
+    total_price: DecimalString
 
 
 class InvoiceQuoteRead(BaseModel):
@@ -196,18 +216,18 @@ class InvoiceQuoteRead(BaseModel):
     customer_id: Optional[int] = None
     customer_name: Optional[str] = None
     payment_method: str
-    subtotal_amount: Decimal
-    manual_discount: Decimal
-    loyalty_discount: Decimal
-    points_redeemed: Decimal
-    redemption_discount_amount: Decimal
-    discount_amount: Decimal
-    tax_rate: Decimal
-    tax_amount: Decimal
-    service_charge_amount: Decimal
-    total_amount: Decimal
+    subtotal_amount: DecimalString
+    manual_discount: DecimalString
+    loyalty_discount: DecimalString
+    points_redeemed: DecimalString
+    redemption_discount_amount: DecimalString
+    discount_amount: DecimalString
+    tax_rate: DecimalString
+    tax_amount: DecimalString
+    service_charge_amount: DecimalString
+    total_amount: DecimalString
     requires_approval: bool = False
-    approval_limit: Decimal = Decimal("0.00")
+    approval_limit: DecimalString = Decimal("0.00")
     lines: List[InvoiceQuoteLineRead] = []
 
 

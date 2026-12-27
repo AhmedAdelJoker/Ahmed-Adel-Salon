@@ -8,7 +8,8 @@ from app.core.pagination import PageParams, paginate
 
 from app.db.session import get_db
 from app.api.deps import (
-    require_owner_or_manager,
+    ensure_page_access,
+    require_owner_manager_or_accountant,
     require_cashier_manager_owner,
     require_any_staff,
 )
@@ -84,7 +85,7 @@ def owner_summary(
     request: Request,
     response: Response,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     cache_key = report_cache.make_key("dashboard-owner-summary")
 
@@ -120,7 +121,7 @@ def manager_summary(
     request: Request,
     response: Response,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     """Today's operating picture for the manager dashboard.
 
@@ -136,6 +137,9 @@ def manager_summary(
     ready for payment. `null` when nothing was due yet -- "not measurable"
     must not render as 0% or a made-up percentage.
     """
+    # A per-user revocation of /manager must hold on the API too, not only in
+    # the React route guard.
+    ensure_page_access(current_user, "/manager")
     cache_key = report_cache.make_key(
         "dashboard-manager-summary", salon_now().date().isoformat()
     )
@@ -239,6 +243,7 @@ def cashier_summary(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_cashier_manager_owner),
 ):
+    ensure_page_access(current_user, "/cashier")
     # Per-user (the open-shift fields are the caller's own) and per salon day.
     cache_key = report_cache.make_key(
         "dashboard-cashier-summary", current_user.id, salon_now().date().isoformat()
@@ -323,7 +328,6 @@ def cashier_summary(
         "today_appointments": today_appointments,
         "invoices_count": today_invoices_count,
         "low_stock_count": low_stock_count,
-        "active_notifications": notifications_count,
         "today_sales": float(today_sales),
         "today_expenses": today_expenses,
         "todayCancellationsCount": today_cancellations,
@@ -348,6 +352,7 @@ def low_stock(
     sort: Optional[str] = Query(None, description="Sort field. '-' prefix for DESC"),
     q: Optional[str] = Query(None, max_length=100, description="Search by product name"),
 ):
+    ensure_page_access(current_user, "/cashier")
     """Paginated low-stock products (quantity <= min_quantity_alert).
 
     Phase 2 slice: bounded list + X-Total-Count + PageParams helper.

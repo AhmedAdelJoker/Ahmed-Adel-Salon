@@ -113,7 +113,6 @@ class Employee(Base):
     
     working_hours = relationship("EmployeeWorkingHour", back_populates="employee", cascade="all, delete-orphan")
     services = relationship("Service", secondary=employee_services, back_populates="employees")
-    time_offs = relationship("EmployeeTimeOff", back_populates="employee", cascade="all, delete-orphan")
     presence_logs = relationship("EmployeePresenceLog", back_populates="employee", cascade="all, delete-orphan")
     attendance_penalties = relationship("AttendancePenalty", back_populates="employee", cascade="all, delete-orphan")
     payroll_records = relationship("PayrollRecord", back_populates="employee")

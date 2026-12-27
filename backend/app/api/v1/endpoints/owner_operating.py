@@ -44,15 +44,17 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 
-from app.api.deps import require_owner_or_manager
+from app.api.deps import ensure_page_access, require_owner_manager_or_accountant
+from app.core.rate_limit import rate_limit
 from app.db.session import get_db
 from app.models.appointment import Appointment
 from app.models.employee import Employee
 from app.models.invoice import Invoice
 from app.models.invoice_item import InvoiceItem
 from app.models.pos_shift import PosShift
+from app.models.user import User
 
-from app.core.clock import salon_now, salon_day_bounds_utc, to_salon_wallclock
+from app.core.clock import as_utc_naive, salon_now, salon_day_bounds_utc, to_salon_wallclock
 from app.schemas.dashboard import OperatingSummaryRead
 from app.services import report_cache
 from app.services.financial_summary import invoice_scope
@@ -75,6 +77,21 @@ SHIFT_OVERDUE_HOURS = 12
 
 def _num(value: Any) -> float:
     return float(value or 0)
+
+
+def _with_etag(request: Request, response: Response, payload: dict[str, Any]):
+    """Return `payload` with an ETag, or 304 when the client already has it.
+
+    The header used to be attached and never read. A 304 is only sent to a
+    client that opted in with `If-None-Match`; the React app never sends it, so
+    its axios layer cannot receive one (a browser's own HTTP cache handles
+    conditional requests transparently when it adds the header itself).
+    """
+    etag = report_cache.etag_for(payload)
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=304, headers={"ETag": etag})
+    response.headers["ETag"] = etag
+    return payload
 
 
 def _day_key(moment: datetime) -> date:
@@ -108,39 +125,63 @@ def _daily_series(db: Session, today: date, days: int) -> list[dict[str, Any]]:
     since = salon_day_bounds_utc(start_day)[0]
 
     revenue_by_day: dict[date, float] = {}
+    rollup_days: set[date] = set()
 
-    # Closed days come from the daily rollup (computed once, refreshed hourly
-    # by the scheduler) instead of re-scanning every invoice row in the
-    # window on each cockpit poll. The rollup uses the same revenue scope
-    # (non-draft, non-void, salon day), so the series agrees with the live
-    # computation; today is still trading, so it is always computed live.
-    # Any rollup failure falls back to the full live scan below.
-    rollup_ok = False
+    # Closed days may be served from the daily rollup (computed once, refreshed
+    # by the scheduler) instead of re-scanning every invoice row in the window
+    # on each cockpit poll. The rollup uses the same revenue scope (non-draft,
+    # non-void, salon day), so the series agrees with the live computation.
+    #
+    # Read-only on purpose: this is a GET, and the previous call into
+    # `list_daily_rollups` backfilled missing days with upserts and commits --
+    # up to 13 writes per first poll, on the request path, with lock contention
+    # on SQLite. A row is used only when it is at least as new as that day's
+    # latest money write; a missing or stale day falls through to the live scan
+    # below and is simply not persisted. Today is still trading, so it is
+    # never served from a row. Any rollup failure falls back to live.
     try:
-        from app.services.daily_rollup import list_daily_rollups
+        from app.models.daily_rollup import DailyRollup
+        from app.services.daily_rollup import _latest_money_write_by_day
 
         closed_end = today - timedelta(days=1)
         if closed_end >= start_day:
-            for row in list_daily_rollups(db, start_day, closed_end):
-                revenue_by_day[row.rollup_date] = _num(row.total_sales)
-            rollup_ok = True
+            latest_writes = _latest_money_write_by_day(db, start_day, closed_end)
+            stored = (
+                db.query(DailyRollup)
+                .filter(
+                    DailyRollup.rollup_date >= start_day,
+                    DailyRollup.rollup_date <= closed_end,
+                )
+                .all()
+            )
+            for row in stored:
+                # Postgres returns timestamptz (aware), SQLite naive; the
+                # write stamps are normalized naive-UTC. Compare in one
+                # convention or the whole block falls back to live on PG.
+                generated = (
+                    as_utc_naive(row.generated_at) if row.generated_at is not None else None
+                )
+                newest_write = latest_writes.get(row.rollup_date)
+                if generated is not None and (
+                    newest_write is None or generated >= newest_write
+                ):
+                    revenue_by_day[row.rollup_date] = _num(row.total_sales)
+                    rollup_days.add(row.rollup_date)
     except Exception:
         logger.exception("operating-summary: daily rollup unavailable, live scan")
         revenue_by_day = {}
-        rollup_ok = False
+        rollup_days = set()
 
-    if rollup_ok:
-        today_start, today_end = salon_day_bounds_utc(today)
-        invoices = invoice_scope(
-            db.query(Invoice.created_at, Invoice.total_amount), today_start, today_end
-        ).all()
-    else:
-        invoices = invoice_scope(
-            db.query(Invoice.created_at, Invoice.total_amount), since
-        ).all()
-
+    # Live rows fill every day the rollup could not vouch for -- including
+    # today, which is still trading. Days already served from a fresh rollup
+    # are skipped so the two sources never double-count.
+    invoices = invoice_scope(
+        db.query(Invoice.created_at, Invoice.total_amount), since
+    ).all()
     for created_at, total in invoices:
         key = _day_key(created_at)
+        if key in rollup_days:
+            continue
         revenue_by_day[key] = revenue_by_day.get(key, 0.0) + _num(total)
 
     # Counted in SQL, and bounded above by today: loading every appointment
@@ -294,20 +335,32 @@ def _day_status(db: Session, now: datetime) -> dict[str, Any]:
         "last_closed_at": last_closed.closed_at.isoformat()
         if last_closed and last_closed.closed_at
         else None,
-        "last_closing_cash": _num(last_closed.actual_closing_cash)
-        if last_closed
+        # Not `_num`: an uncounted drawer is unknown, not zero cash. The
+        # frontend hides the chip for null and would have printed "0 ج.م".
+        "last_closing_cash": float(last_closed.actual_closing_cash)
+        if last_closed is not None and last_closed.actual_closing_cash is not None
         else None,
     }
 
 
-@router.get("/operating-summary", response_model=OperatingSummaryRead)
+@router.get(
+    "/operating-summary",
+    response_model=OperatingSummaryRead,
+    # Same reasoning as `/owner/dashboard-stats`: an expensive aggregate polled
+    # by every cockpit screen gets a light per-client quota, far above real use.
+    dependencies=[
+        Depends(rate_limit("owner-operating-summary", max_requests=60, window_seconds=60))
+    ],
+)
 def operating_summary(
     request: Request,
     response: Response,
     days: int = Query(DEFAULT_SERIES_DAYS, ge=7, le=90),
     limit: int = Query(5, ge=1, le=20),
     db: Session = Depends(get_db),
-    current_user: Employee = Depends(require_owner_or_manager),
+    # `require_owner_manager_or_accountant` returns the authenticated `User`, not an
+    # `Employee`; the annotation used to name the wrong model.
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     """Daily series, staff and service rankings, and the state of the day.
 
@@ -315,6 +368,10 @@ def operating_summary(
     does not blank the others, and none of them substitutes a number for a
     section it could not build.
     """
+    # A per-user revocation of `/owner` must stop this read too, not only the
+    # React route (see owner.py for the same guard).
+    ensure_page_access(current_user, "/owner")
+
     now = salon_now()
     today = now.date()
 
@@ -323,8 +380,7 @@ def operating_summary(
     )
     cached = report_cache.get(cache_key)
     if cached is not None:
-        response.headers["ETag"] = report_cache.etag_for(cached)
-        return cached
+        return _with_etag(request, response, cached)
     start_day = today - timedelta(days=days - 1)
     since = salon_day_bounds_utc(start_day)[0]
 
@@ -417,5 +473,4 @@ def operating_summary(
     # bounds misses the listeners cannot see, and a cache that expires
     # before the next poll protects nothing.
     report_cache.set(cache_key, payload, ttl_seconds=50)
-    response.headers["ETag"] = report_cache.etag_for(payload)
-    return payload
+    return _with_etag(request, response, payload)

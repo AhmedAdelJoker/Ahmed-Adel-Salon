@@ -21,7 +21,7 @@ from typing import Optional
 from datetime import datetime, date
 
 from app.db.session import get_db
-from app.api.deps import require_owner_or_manager
+from app.api.deps import require_owner_manager_or_accountant
 from app.models.user import User
 from app.core.rate_limit import rate_limit
 from app.services.activity_log_service import log_activity
@@ -34,7 +34,7 @@ router = APIRouter(prefix="/attendance", tags=["Attendance"])
 @router.get("/logs")
 def get_attendance_logs(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
     employee_id: Optional[int] = None,
     limit: int = Query(100, ge=1, le=1000),
 ):
@@ -68,7 +68,7 @@ def get_employee_attendance_summary(
     start_date: Optional[date] = None,
     end_date: Optional[date] = None,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     from app.models.employee import Employee
     from app.models.employee_presence_log import EmployeePresenceLog
@@ -111,7 +111,7 @@ def fingerprint_attendance(
     idempotency_key: Optional[str] = Query(None),
     idempotency_header: Optional[str] = Header(default=None, alias="Idempotency-Key"),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     """Endpoint for Fingerprint Device Integration - requires authentication.
 

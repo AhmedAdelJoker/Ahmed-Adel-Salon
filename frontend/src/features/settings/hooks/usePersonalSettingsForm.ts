@@ -20,6 +20,12 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export type UsePersonalSettingsFormOptions = {
   requestedTab: PersonalTabId | null;
+  /**
+   * Called after a successful password change. The server rotated
+   * `token_version`, so this session's token is already invalid; the page
+   * uses this to explain that and land on login instead of a surprise 401.
+   */
+  onPasswordChanged?: () => void;
 };
 
 /**
@@ -30,6 +36,7 @@ export type UsePersonalSettingsFormOptions = {
  */
 export function usePersonalSettingsForm({
   requestedTab,
+  onPasswordChanged,
 }: UsePersonalSettingsFormOptions) {
   const { t } = useTranslation("common");
   const { user, refreshUser } = useAuth();
@@ -67,6 +74,8 @@ export function usePersonalSettingsForm({
     displayName: "",
     bioAr: "",
     profileImageUrl: "",
+    address: "",
+    commissionRate: null,
   });
 
   const [passwordData, setPasswordData] = useState<PasswordFormState>({
@@ -104,6 +113,10 @@ export function usePersonalSettingsForm({
   const isBarber = roleKey === "BARBER";
   const isOwnerLike = ["OWNER", "ADMIN"].includes(roleKey);
 
+  // The meter is explainable only if its checks are named, so: full name, an
+  // avatar and an email count for everyone. Barbers have one extra check --
+  // either a public display name or a bio -- while for other roles that
+  // fourth slot is always satisfied, so both roles show the same denominator.
   const profileCompleteness = useMemo(() => {
     const checks = [
       Boolean(profileData.fullName.trim()),
@@ -127,22 +140,23 @@ export function usePersonalSettingsForm({
       setLoadError(null);
       const res = await api.get("/profile");
       const data = adaptObject(res, {}) as Record<string, unknown>;
-      setProfileData({
+      const readRate = (value: unknown): number | null => {
+        if (value == null || value === "") return null;
+        const parsed = Number(value);
+        return Number.isFinite(parsed) ? parsed : null;
+      };
+      const next = {
         fullName: String(data.full_name || data.fullName || ""),
         username: String(data.username || ""),
         email: String(data.email || ""),
         displayName: String(data.display_name || (data as Record<string, unknown>).displayName || ""),
         bioAr: String(data.bio_ar || (data as Record<string, unknown>).bioAr || ""),
         profileImageUrl: String(data.profile_image_url || (data as Record<string, unknown>).profileImageUrl || ""),
-      });
-      setProfileInitial({
-        fullName: String(data.full_name || data.fullName || ""),
-        username: String(data.username || ""),
-        email: String(data.email || ""),
-        displayName: String(data.display_name || (data as Record<string, unknown>).displayName || ""),
-        bioAr: String(data.bio_ar || (data as Record<string, unknown>).bioAr || ""),
-        profileImageUrl: String(data.profile_image_url || (data as Record<string, unknown>).profileImageUrl || ""),
-      });
+        address: String(data.address || ""),
+        commissionRate: readRate(data.commission_rate),
+      };
+      setProfileData(next);
+      setProfileInitial(next);
     } catch {
       // An enrolment-only session cannot read /profile, and this page is where
       // the enrolment panel lives. Treating that 403 as a fatal load error
@@ -210,6 +224,10 @@ export function usePersonalSettingsForm({
             ...(isBarber && {
               display_name: profileData.displayName.trim() || null,
               bio_ar: profileData.bioAr.trim() || null,
+              // Employee-linked address. The commission rate is NOT sent:
+              // /profile is a personal surface and the rate is a payroll
+              // input (HR-only), so the form shows it read-only.
+              address: profileData.address.trim() || null,
             }),
           });
       await refreshUser();
@@ -219,6 +237,7 @@ export function usePersonalSettingsForm({
         email: profileData.email.trim(),
         displayName: profileData.displayName.trim(),
         bioAr: profileData.bioAr.trim(),
+        address: profileData.address.trim(),
       });
       toast.success(t("personalSettings.profileUpdated"));
     } catch (err) {
@@ -235,8 +254,18 @@ export function usePersonalSettingsForm({
     if (!passwordData.oldPassword) {
       nextErrors.oldPassword = t("personalSettings.currentRequired");
     }
-    if (passwordData.newPassword.length < 6) {
+    // Mirror the server's policy (core.security.validate_password_strength):
+    // 8+ chars, upper, lower, digit. A weaker client check only produced a
+    // rejection toast after submit.
+    const newPassword = passwordData.newPassword;
+    if (newPassword.length < 8) {
       nextErrors.newPassword = t("personalSettings.passwordTooShort");
+    } else if (!/[A-Z]/.test(newPassword)) {
+      nextErrors.newPassword = t("personalSettings.passwordNeedsUpper");
+    } else if (!/[a-z]/.test(newPassword)) {
+      nextErrors.newPassword = t("personalSettings.passwordNeedsLower");
+    } else if (!/\d/.test(newPassword)) {
+      nextErrors.newPassword = t("personalSettings.passwordNeedsDigit");
     }
     if (passwordData.newPassword !== passwordData.confirmPassword) {
       nextErrors.confirmPassword = t("personalSettings.passwordMismatch");
@@ -256,6 +285,7 @@ export function usePersonalSettingsForm({
       });
       toast.success(t("personalSettings.passwordChanged"));
       setPasswordData({ oldPassword: "", newPassword: "", confirmPassword: "" });
+      onPasswordChanged?.();
     } catch (err) {
       const d = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
       toast.error(typeof d === "string" ? d : t("personalSettings.passwordChangeFailed"));

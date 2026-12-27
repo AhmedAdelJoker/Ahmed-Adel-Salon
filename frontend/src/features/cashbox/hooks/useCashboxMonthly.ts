@@ -66,6 +66,14 @@ export function useCashboxMonthly(options: UseCashboxMonthlyOptions = {}) {
   const months: CashboxMonthSummary[] = monthsQuery.data?.months ?? [];
   const currentYear = monthsQuery.data?.current_year || initial.year;
   const firstDataDate = monthsQuery.data?.first_data_date ?? null;
+  // A failed months fetch used to be silent: the rail then showed only the
+  // selected month, looking like an empty archive. Surfaced for the caller.
+  const monthsError = monthsQuery.error
+    ? getApiErrorMessage(monthsQuery.error, t("cashbox.monthlyLoadError"))
+    : null;
+  const refetchMonths = useCallback(() => {
+    void monthsQuery.refetch();
+  }, [monthsQuery]);
   const availableYears = useMemo(
     () => (monthsQuery.data?.available_years ?? []).map(Number),
     [monthsQuery.data],
@@ -111,7 +119,15 @@ export function useCashboxMonthly(options: UseCashboxMonthlyOptions = {}) {
       return;
     }
     if (selectedIndex === -1) {
-      setSelected(shiftMonth(selected.year, selected.month, -1));
+      // Outside the loaded list: step one month back but never walk past the
+      // oldest archived month (the backend rejects years before 2000).
+      const candidate = shiftMonth(selected.year, selected.month, -1);
+      const oldest = months[0];
+      setSelected(
+        oldest && !isAfter(candidate, oldest)
+          ? { year: oldest.year, month: oldest.month }
+          : candidate,
+      );
     }
   }, [months, selectedIndex, selected.year, selected.month, setSelected]);
 
@@ -122,7 +138,14 @@ export function useCashboxMonthly(options: UseCashboxMonthlyOptions = {}) {
       return;
     }
     if (selectedIndex === -1) {
-      setSelected(shiftMonth(selected.year, selected.month, 1));
+      // Same clamp on the newest side.
+      const candidate = shiftMonth(selected.year, selected.month, 1);
+      const newest = months[months.length - 1];
+      setSelected(
+        newest && isAfter(candidate, newest)
+          ? { year: newest.year, month: newest.month }
+          : candidate,
+      );
     }
   }, [months, selectedIndex, selected.year, selected.month, setSelected]);
 
@@ -161,6 +184,8 @@ export function useCashboxMonthly(options: UseCashboxMonthlyOptions = {}) {
     currentYear,
     firstDataDate,
     availableYears,
+    monthsError,
+    refetchMonths,
     selected,
     selectedKey: monthKey(selected.year, selected.month),
     report,

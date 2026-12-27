@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<title>Manager Dashboard — Design A/B preview</title>
+<style>
+  :root{
+    --canvas:#08080a; --sunken:#0d0d10; --raised:#131317;
+    --content:#fafafa; --secondary:#a1a1aa; --tertiary:#71717a;
+    --line:rgba(255,255,255,.11); --accent:#818cf8; --accent-soft:rgba(99,102,241,.14);
+    --success:#34d399; --success-soft:rgba(52,211,153,.12);
+    --warning:#fbbf24; --warning-soft:rgba(251,191,36,.12);
+    --danger:#f87171; --danger-soft:rgba(248,113,113,.12);
+    --info:#60a5fa; --info-soft:rgba(96,165,250,.12);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;padding:28px;background:#050506;color:var(--content);
+       font-family:"IBM Plex Sans Arabic","Segoe UI",Tahoma,Arial,sans-serif;font-size:14px}
+  .frame{width:1440px;margin:0 auto 44px;background:var(--canvas);border:1px solid var(--line);
+         border-radius:18px;overflow:hidden}
+  .cap{display:flex;align-items:center;justify-content:space-between;padding:12px 22px;
+       background:var(--raised);border-bottom:1px solid var(--line);font-size:12px;color:var(--secondary)}
+  .cap b{color:var(--content);font-size:13px}
+  .tag{font-size:10px;font-weight:700;letter-spacing:.04em;padding:3px 8px;border-radius:999px;
+       background:var(--accent-soft);color:var(--accent)}
+  .inner{padding:26px 30px 30px}
+  .brand{display:flex;align-items:center;gap:10px;color:var(--content);font-weight:800}
+  .logo{width:26px;height:26px;border-radius:8px;background:linear-gradient(135deg,#6366f1,#a855f7)}
+  .crumbs{color:var(--tertiary);font-size:12px}
+  .h1{font-size:24px;font-weight:800;margin:0}
+  .sub{margin:4px 0 0;color:var(--secondary);font-size:12px}
+  .btn{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:10px;
+       border:1px solid var(--line);background:transparent;color:var(--content);font-size:12px;font-weight:700}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#0b0b12}
+  .btn.ghost{border-color:transparent;color:var(--secondary)}
+  .btn.sm{height:28px;padding:0 10px;font-size:11px}
+  .chip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:8px;
+        border:1px solid var(--line);color:var(--secondary);font-size:11px;font-weight:700}
+  .row{display:flex;align-items:center;gap:10px}
+  .between{justify-content:space-between}
+  .dot{width:7px;height:7px;border-radius:50%;display:inline-block}
+  .table{width:100%;border-collapse:collapse;font-size:12px}
+  .table th{text-align:right;font-size:10px;color:var(--tertiary);font-weight:800;padding:9px 12px;
+            background:var(--sunken);border-bottom:1px solid var(--line)}
+  .table td{padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.06)}
+  .avatar{width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;
+          font-size:11px;font-weight:800;background:var(--accent-soft);color:var(--accent)}
+  .muted{color:var(--secondary)} .tiny{font-size:10px}
+  .badge{display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 8px;border-radius:999px;font-size:9px;font-weight:800}
+  .b-green{background:var(--success-soft);color:var(--success)}
+  .b-amber{background:var(--warning-soft);color:var(--warning)}
+  .b-red{background:var(--danger-soft);color:var(--danger)}
+  .b-blue{background:var(--info-soft);color:var(--info)}
+  .b-gray{background:rgba(255,255,255,.07);color:var(--secondary)}
+
+  /* Design A */
+  .a .kpi{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--line);
+          border-radius:10px;overflow:hidden;background:var(--raised);margin:18px 0}
+  .a .kpi>div{padding:12px 16px;border-left:1px solid var(--line)}
+  .a .kpi>div:first-child{border-left:0}
+  .a .kpi .l{font-size:11px;color:var(--secondary);font-weight:700}
+  .a .kpi .v{font-size:20px;font-weight:800;margin-top:2px;font-variant-numeric:tabular-nums}
+  .a .grid{display:grid;grid-template-columns:2.1fr 1fr;gap:16px}
+  .panel{border:1px solid var(--line);border-radius:10px;background:var(--raised);overflow:hidden}
+  .panel-h{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--line)}
+  .panel-t{font-size:12px;font-weight:800}
+  .att{display:flex;align-items:center;gap:10px;padding:11px 14px;border-bottom:1px solid rgba(255,255,255,.05)}
+  .att:last-child{border-bottom:0}
+  .cnt{min-width:38px;height:26px;border-radius:7px;display:flex;align-items:center;justify-content:center;
+       font-weight:800;font-size:12px;font-variant-numeric:tabular-nums}
+  .quick{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;
+         border-bottom:1px solid rgba(255,255,255,.05);font-size:12px;font-weight:700;color:var(--secondary)}
+  .quick:last-child{border-bottom:0}
+  .warn-card{margin:16px 0;padding:16px;border:1px solid rgba(251,191,36,.25);border-radius:10px;
+             background:linear-gradient(180deg,rgba(251,191,36,.08),transparent)}
+  .big{font-size:26px;font-weight:900;letter-spacing:-.02em}
+
+  /* Design B */
+  .b .hero{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:20px}
+  .b .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  .card{border:1px solid var(--line);border-radius:16px;background:var(--raised);box-shadow:0 12px 30px rgba(0,0,0,.25)}
+  .b .kpi{padding:16px;display:flex;gap:12px;align-items:flex-start}
+  .ico{width:36px;height:36px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:15px}
+  .b .kpi .v{font-size:22px;font-weight:900;line-height:1}
+  .b .kpi .l{font-size:11px;color:var(--secondary);margin-top:5px;font-weight:700}
+  .b .kpi .h{font-size:9px;color:var(--tertiary);margin-top:4px}
+  .b .att-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0}
+  .att-card{padding:13px 14px;border-radius:14px;border:1px solid var(--line);background:var(--raised);
+            display:flex;align-items:center;justify-content:space-between}
+  .att-card .n{font-size:20px;font-weight:900}
+  .att-card .t{font-size:10px;color:var(--secondary);font-weight:700;margin-top:2px}
+  .b .main{display:grid;grid-template-columns:2.05fr 1fr;gap:16px}
+  .roster-tools{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line)}
+  .search{flex:1;height:34px;border-radius:10px;border:1px solid var(--line);background:var(--sunken);
+          color:var(--tertiary);display:flex;align-items:center;padding:0 12px;font-size:11px}
+  .pill{height:26px;padding:0 10px;border-radius:999px;border:1px solid var(--line);font-size:10px;
+        font-weight:700;color:var(--secondary);display:inline-flex;align-items:center}
+  .pill.on{background:var(--accent-soft);border-color:rgba(129,140,248,.4);color:var(--accent)}
+  .person{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid rgba(255,255,255,.05)}
+  .person:last-child{border-bottom:0}
+  .person .nm{font-size:12px;font-weight:800}
+  .person .rl{font-size:10px;color:var(--tertiary);margin-top:2px}
+  .mini{display:flex;gap:6px;margin-right:auto}
+  .icon-btn{width:30px;height:30px;border-radius:10px;border:1px solid var(--line);display:flex;
+            align-items:center;justify-content:center;color:var(--secondary);font-size:12px}
+  .appr{padding:18px;border-radius:16px;border:1px solid rgba(251,191,36,.28);
+        background:radial-gradient(120% 100% at 100% 0%,rgba(251,191,36,.16),rgba(19,19,23,1) 60%)}
+  .tile{display:flex;align-items:center;gap:10px;padding:12px;border-radius:14px;border:1px solid var(--line);
+        background:var(--raised);font-size:11px;font-weight:700;color:var(--secondary)}
+</style>
+</head>
+<body>
+
+<!-- ============================= DESIGN A ============================= -->
+<div class="frame a" id="manager-a">
+  <div class="cap"><span class="row"><span class="logo"></span><b>Salon Pro</b><span class="crumbs">/ التشغيل / لوحة المدير</span></span><span class="tag">DESIGN A · ENTERPRISE PROFESSIONAL</span></div>
+  <div class="inner">
+    <div class="row between">
+      <div>
+        <div class="row" style="gap:8px"><h1 class="h1">لوحة المدير</h1><span class="badge b-gray">مركز العمليات</span></div>
+        <p class="sub">متابعة الأداء الحي وكفاءة الفريق</p>
+      </div>
+      <div class="row">
+        <span class="chip">📅 اليوم</span>
+        <button class="btn ghost">↻ تحديث</button>
+        <button class="btn primary">+ إدارة الموظفين</button>
+      </div>
+    </div>
+
+    <div class="kpi">
+      <div><div class="l">حضور الفريق</div><div class="v">2 <span class="tiny muted">خبير</span></div></div>
+      <div><div class="l">مواعيد اليوم</div><div class="v">0</div></div>
+      <div><div class="l">ورديات نشطة</div><div class="v">0</div></div>
+      <div><div class="l">الكفاءة التشغيلية</div><div class="v">50%</div></div>
+    </div>
+
+    <div class="grid">
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <div class="panel">
+          <div class="panel-h"><span class="panel-t">يحتاج إجراء <span class="badge b-amber" style="margin-inline-start:6px">66</span></span><span class="tiny muted">مرتب حسب الخطورة</span></div>
+          <div class="att"><span class="cnt b-red">2</span><div style="flex:1"><div style="font-weight:700;font-size:12px">ورديات لم تُحصَّل نقديتها</div><div class="tiny muted">أقدمها منذ 10 يوم</div></div><span class="tiny" style="color:var(--accent)">فتح ›</span></div>
+          <div class="att"><span class="cnt b-amber">7</span><div style="flex:1"><div style="font-weight:700;font-size:12px">ورديات بعجز بانتظار الاعتماد</div><div class="tiny muted">6,878 ج.م · منذ 201 يوم</div></div><span class="tiny" style="color:var(--accent)">فتح ›</span></div>
+          <div class="att"><span class="cnt b-amber">51</span><div style="flex:1"><div style="font-weight:700;font-size:12px">تسويات بانتظار الاعتماد</div><div class="tiny muted">منذ 204 يوم</div></div><span class="tiny" style="color:var(--accent)">فتح ›</span></div>
+          <div class="att"><span class="cnt b-blue">6</span><div style="flex:1"><div style="font-weight:700;font-size:12px">شهور منتهية بلا إقفال</div><div class="tiny muted">بدءًا من 2026-05</div></div><span class="tiny" style="color:var(--accent)">فتح ›</span></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-h">
+            <span class="panel-t">أداء الطاقم <span class="badge b-gray" style="margin-inline-start:6px">2</span></span>
+            <span class="row" style="gap:6px"><span class="chip">بحث</span><span class="chip">الكل ▾</span><button class="btn sm">إدارة</button></span>
+          </div>
+          <table class="table">
+            <thead><tr><th>الخبير</th><th>الحالة</th><th>العمولة</th><th>تاريخ القيد</th><th>إجراء</th></tr></thead>
+            <tbody>
+              <tr><td><div class="row"><span class="avatar">م</span><div><div style="font-weight:700">محمد عادل</div><div class="tiny muted">مدير</div></div></div></td><td><span class="badge b-green">● نشط</span></td><td style="color:var(--accent);font-weight:800">15%</td><td class="tiny muted">2024/01/12</td><td><button class="btn sm ghost">عرض ›</button></td></tr>
+              <tr><td><div class="row"><span class="avatar">س</span><div><div style="font-weight:700">سارة حسن</div><div class="tiny muted">حلاقة</div></div></div></td><td><span class="badge b-green">● نشط</span></td><td style="color:var(--accent);font-weight:800">20%</td><td class="tiny muted">2025/03/04</td><td><button class="btn sm ghost">عرض ›</button></td></tr>
+              <tr><td><div class="row"><span class="avatar">ك</span><div><div style="font-weight:700">كريم فؤاد</div><div class="tiny muted">مساعد حلاق</div></div></div></td><td><span class="badge b-gray">● مساعد</span></td><td style="color:var(--accent);font-weight:800">8%</td><td class="tiny muted">2025/11/19</td><td><button class="btn sm ghost">عرض ›</button></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <div class="warn-card">
+          <div class="row between"><span class="badge b-amber">اعتمادات</span><span class="tiny muted">بانتظار قرارك</span></div>
+          <div class="big" style="margin-top:10px">2 طلبات</div>
+          <div class="tiny muted" style="margin-top:4px">خصومات وتعديلات فواتير</div>
+          <button class="btn primary" style="width:100%;margin-top:14px;justify-content:center">مراجعة الطلبات</button>
+        </div>
+        <div class="panel">
+          <div class="panel-h"><span class="panel-t">إجراءات سريعة</span></div>
+          <div class="quick"><span>سجل الحضور اليومي</span><span class="muted">›</span></div>
+          <div class="quick"><span>مركز الاعتمادات</span><span class="muted">›</span></div>
+          <div class="quick"><span>جدول المواعيد</span><span class="muted">›</span></div>
+        </div>
+        <div class="panel">
+          <div class="panel-h"><span class="panel-t">حالة النظام</span></div>
+          <div style="padding:12px 14px" class="tiny muted">آخر تحديث 09:41 · بيانات حية<br/>التخزين المؤقت للملخص: 15 ثانية</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================= DESIGN B ============================= -->
+<div class="frame b" id="manager-b">
+  <div class="cap"><span class="row"><span class="logo"></span><b>Salon Pro</b><span class="crumbs">/ لوحة المدير</span></span><span class="tag">DESIGN B · MODERN PREMIUM 2026</span></div>
+  <div class="inner">
+    <div class="hero">
+      <div>
+        <div class="row" style="gap:10px;margin-bottom:6px">
+          <span class="badge b-green">● وردية مفتوحة</span>
+          <span class="tiny muted">الأربعاء، 16 ديسمبر 2026 · 09:41</span>
+        </div>
+        <h1 class="h1" style="font-size:26px">صباح الخير، محمد عادل</h1>
+        <p class="sub">قرارات اليوم في نظرة واحدة — فريقك، اعتماداتك، وكفاءتك التشغيلية.</p>
+      </div>
+      <div class="row">
+        <button class="btn">تحديث</button>
+        <button class="btn primary">+ إدارة الموظفين</button>
+        <span class="avatar" style="width:38px;height:38px;border-radius:12px">م</span>
+      </div>
+    </div>
+
+    <div class="kpis">
+      <div class="card kpi"><span class="ico" style="background:var(--accent-soft);color:var(--accent)">👥</span><div><div class="v">2</div><div class="l">خبير نشط</div><div class="h">من فريق الخدمة</div></div></div>
+      <div class="card kpi"><span class="ico" style="background:var(--info-soft);color:var(--info)">📅</span><div><div class="v">0</div><div class="l">موعد اليوم</div><div class="h">لا مواعيد بعد</div></div></div>
+      <div class="card kpi"><span class="ico" style="background:var(--warning-soft);color:var(--warning)">🕐</span><div><div class="v">0</div><div class="l">وردية نشطة</div><div class="h">لا ورديات مفتوحة</div></div></div>
+      <div class="card kpi"><span class="ico" style="background:var(--success-soft);color:var(--success)">⚡</span><div><div class="v">50%</div><div class="l">الكفاءة التشغيلية</div><div class="h">مكتمل / مستحق اليوم</div></div></div>
+    </div>
+
+    <div class="att-row">
+      <div class="att-card"><div><div class="n" style="color:var(--danger)">2</div><div class="t">ورديات لم تُحصَّل</div></div><span class="badge b-red">عاجل</span></div>
+      <div class="att-card"><div><div class="n" style="color:var(--warning)">7</div><div class="t">عجز بانتظار الاعتماد</div></div><span class="badge b-amber">اعتماد</span></div>
+      <div class="att-card"><div><div class="n" style="color:var(--warning)">51</div><div class="t">تسويات بانتظار الاعتماد</div></div><span class="badge b-amber">اعتماد</span></div>
+      <div class="att-card"><div><div class="n" style="color:var(--info)">6</div><div class="t">شهور بلا إقفال</div></div><span class="badge b-blue">مالية</span></div>
+    </div>
+
+    <div class="main">
+      <div class="card">
+        <div class="panel-h" style="padding:14px 16px">
+          <div><div class="panel-t" style="font-size:13px">أداء الطاقم</div><div class="tiny muted" style="margin-top:2px">تتبع الحالة والإنتاجية اللحظية</div></div>
+          <div class="row"><span class="chip">↻ تحديث</span><button class="btn sm">إدارة الموظفين ›</button></div>
+        </div>
+        <div class="roster-tools">
+          <div class="search">🔍 ابحث باسم الموظف…</div>
+          <span class="pill on">الكل</span><span class="pill">نشط</span><span class="pill">مساعدون</span>
+        </div>
+        <div class="person"><span class="avatar">م</span><div><div class="nm">محمد عادل</div><div class="rl">مدير · انضم 2024/01/12</div></div><span class="badge b-green" style="margin-right:8px">● نشط</span><div class="mini"><span class="badge b-gray">عمولة 15%</span><span class="icon-btn">›</span></div></div>
+        <div class="person"><span class="avatar">س</span><div><div class="nm">سارة حسن</div><div class="rl">حلاقة · انضمت 2025/03/04</div></div><span class="badge b-green" style="margin-right:8px">● نشطة</span><div class="mini"><span class="badge b-gray">عمولة 20%</span><span class="icon-btn">›</span></div></div>
+        <div class="person"><span class="avatar">ك</span><div><div class="nm">كريم فؤاد</div><div class="rl">مساعد حلاق · انضم 2025/11/19</div></div><span class="badge b-gray" style="margin-right:8px">● مساعد</span><div class="mini"><span class="badge b-gray">عمولة 8%</span><span class="icon-btn">›</span></div></div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <div class="appr">
+          <div class="row between"><span class="badge b-amber">⚠ اعتمادات</span><span class="tiny muted">تحتاج قرارك</span></div>
+          <div class="big" style="margin-top:14px">2 <span style="font-size:12px;font-weight:700;color:var(--secondary)">طلبات معلقة</span></div>
+          <div class="tiny muted" style="margin-top:4px">خصومات وتعديلات فواتير بانتظار المراجعة</div>
+          <button class="btn primary" style="width:100%;justify-content:center;margin-top:16px">فتح مركز الاعتمادات</button>
+        </div>
+        <div class="card" style="padding:16px">
+          <div class="panel-t" style="font-size:12px;margin-bottom:10px">إجراءات سريعة</div>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <div class="tile"><span class="ico" style="width:28px;height:28px;border-radius:9px;background:var(--success-soft);color:var(--success);font-size:12px">✓</span>سجل الحضور اليومي</div>
+            <div class="tile"><span class="ico" style="width:28px;height:28px;border-radius:9px;background:var(--warning-soft);color:var(--warning);font-size:12px">⚑</span>مركز الاعتمادات</div>
+            <div class="tile"><span class="ico" style="width:28px;height:28px;border-radius:9px;background:var(--info-soft);color:var(--info);font-size:12px">□</span>جدول المواعيد</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

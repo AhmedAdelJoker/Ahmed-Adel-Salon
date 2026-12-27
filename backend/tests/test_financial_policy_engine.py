@@ -18,6 +18,26 @@ def _owner(client, db_session):
     return auth_headers(client, "policy_owner")
 
 
+def test_get_does_not_echo_internal_gate_fields(client, db_session):
+    """approval_token / expected_version are request-side gate fields.
+
+    Regression: the route relied on `response_model_exclude`, which this
+    FastAPI/Pydantic version ignores, so both were echoed in every response.
+    """
+    headers = _owner(client, db_session)
+    body = client.get("/api/v1/financial-rules", headers=headers).json()
+    for key in (
+        "expected_version",
+        "expectedVersion",
+        "approval_token",
+        "approvalToken",
+    ):
+        assert key not in body, f"{key} leaked in the financial-rules response"
+    # The actual policy is still on the wire.
+    assert "taxRate" in body
+    assert "version" in body
+
+
 def test_sanitize_clamps_percent_fields():
     rules = sanitize_financial_rules({"taxRate": 140, "cashierDiscountLimit": -5})
     assert rules["taxRate"] == 100

@@ -17,7 +17,12 @@ def _invoice(db_session, no: str = "INV-DISC-1") -> Invoice:
     customer = Customer(first_name="عميل", last_name="خصم", phone="01077777774")
     db_session.add(customer)
     db_session.flush()
-    invoice = Invoice(invoice_no=no, customer_id=customer.customer_id)
+    invoice = Invoice(
+        invoice_no=no,
+        customer_id=customer.customer_id,
+        subtotal_amount=Decimal("200"),
+        total_amount=Decimal("200"),
+    )
     db_session.add(invoice)
     db_session.flush()
     return invoice
@@ -73,3 +78,31 @@ def test_list_filters_by_status_and_serializes_relations(client, db_session):
     assert timeline[0]["to_status"] == "approved"
     assert timeline[0]["actor_name"] == "disc_owner"
     assert timeline[0]["note"] == "ok"
+
+
+def test_approval_invalidates_the_stored_pdf(client, db_session):
+    """A discount changes the total: the pre-discount PDF must not survive."""
+    make_user(db_session, username="disc_owner2", role="owner")
+    cashier = make_user(db_session, username="disc_cashier2", role="cashier")
+    invoice = _invoice(db_session, no="INV-DISC-2")
+    invoice.pdf_path = "generated_invoices/stale-before-discount.pdf"
+    request_row = DiscountApprovalRequest(
+        invoice_id=invoice.id,
+        requested_by_user_id=cashier.id,
+        requested_discount_amount=Decimal("25"),
+        status="pending",
+    )
+    db_session.add(request_row)
+    db_session.commit()
+    db_session.refresh(request_row)
+
+    approved = client.post(
+        f"/api/v1/discount-approvals/{request_row.id}/approve",
+        json={"decision_note": "ok"},
+        headers=auth_headers(client, username="disc_owner2"),
+    )
+
+    assert approved.status_code == 200, approved.text
+    db_session.expire_all()
+    refreshed = db_session.query(Invoice).filter(Invoice.id == invoice.id).one()
+    assert refreshed.pdf_path is None

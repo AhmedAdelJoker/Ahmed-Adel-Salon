@@ -1,12 +1,20 @@
-const { app, BrowserWindow, ipcMain, shell, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, safeStorage, session } = require('electron');
 const path = require('path');
 const { spawn, execFileSync } = require('child_process');
 const fs = require('fs');
 const http = require('http');
 const crypto = require('crypto');
+const { buildCsp, buildApiOrigins, buildDevOrigins } = require('./electron-csp.cjs');
 
 // إصلاح الشاشة السوداء الناتجة عن تعطل الـ GPU على بعض أجهزة ويندوز
 app.disableHardwareAcceleration();
+
+// Windows attributes notifications/toasts to an AppUserModelID. Without it the
+// desktop notification appears as "electron.app.Electron" (or not at all).
+// Must match package.json build.appId.
+if (process.platform === 'win32') {
+  app.setAppUserModelId('com.salonmanagement.pro');
+}
 
 let mainWindow;
 let backendProcess = null;
@@ -33,8 +41,20 @@ function writeLog(level, ...args) {
 const log = (...a) => writeLog('INFO', ...a);
 const logErr = (...a) => writeLog('ERROR', ...a);
 
+// A broken stdout/stderr pipe (the parent shell closed) must never become an
+// uncaughtException loop: writeLog writes to console, the pipe errors again,
+// the crash handler logs again, and electron.log balloons (seen at ~900 MB).
+try { process.stdout.on('error', () => {}); } catch {}
+try { process.stderr.on('error', () => {}); } catch {}
+
+let inCrashHandler = false;
 process.on('uncaughtException', (err) => {
-  logErr('uncaughtException:', err && err.stack || err);
+  if (inCrashHandler) return;
+  inCrashHandler = true;
+  try {
+    logErr('uncaughtException:', err && err.stack || err);
+  } catch {}
+  inCrashHandler = false;
 });
 
 // Single instance: يمنع تشغيل نسختين تتصارعان على البورت وقاعدة البيانات
@@ -219,15 +239,36 @@ function migrateLegacyData(externalDataDir, dataDir, uploadsDir) {
 }
 
 // ========== الباك إند ==========
+// electron-builder copies the whole ../backend tree (extraResources) to
+// resources/backend, so the PyInstaller output lands at
+// resources/backend/dist/backend.exe -- the FIRST candidate below. Missing
+// that path made packaged launches fall back to `python`, which ENOENTs in a
+// packaged environment, leaving no backend and a 45s invisible wait.
+function backendExeCandidates() {
+  return [
+    path.join(process.resourcesPath, 'backend', 'dist', 'backend.exe'),
+    path.join(process.resourcesPath, 'app', 'backend', 'backend.exe'),
+    path.join(process.resourcesPath, 'backend', 'backend.exe'),
+    path.join(path.dirname(app.getPath('exe')), 'backend', 'dist', 'backend.exe'),
+    path.join(path.dirname(app.getPath('exe')), 'backend', 'backend.exe'),
+  ];
+}
+
+function findBackendExe() {
+  for (const candidate of backendExeCandidates()) {
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  return null;
+}
+
 function getBackendPath() {
   if (app.isPackaged) {
-    const candidates = [
-      path.join(process.resourcesPath, 'app', 'backend', 'backend.exe'),
-      path.join(process.resourcesPath, 'backend', 'backend.exe'),
-      path.join(path.dirname(app.getPath('exe')), 'backend', 'backend.exe'),
-    ];
-    for (const c of candidates) if (fs.existsSync(c)) return path.dirname(c);
-    return path.join(process.resourcesPath, 'app', 'backend');
+    const exe = findBackendExe();
+    if (exe) {
+      const dir = path.dirname(exe);
+      return path.basename(dir) === 'dist' ? path.dirname(dir) : dir;
+    }
+    return path.join(process.resourcesPath, 'backend');
   }
   return path.join(__dirname, '..', 'backend');
 }
@@ -264,11 +305,8 @@ function startBackend() {
   let cmd, args, cwd, env;
 
   if (app.isPackaged) {
-    const exeCandidates = [
-      path.join(backendDir, 'backend.exe'),
-      path.join(process.resourcesPath, 'app', 'backend', 'backend.exe'),
-    ];
-    const exePath = exeCandidates.find(p => fs.existsSync(p));
+    const exeCandidates = backendExeCandidates();
+    const exePath = findBackendExe();
     if (exePath) {
       cmd = exePath; args = []; cwd = backendDir;
       env = {
@@ -535,9 +573,76 @@ function resolveIndexHtml() {
   return found || candidates[0];
 }
 
+// Defence in depth for every webContents, not just the main window: a future
+// window (or one opened by a bug) inherits the same navigation, popup and
+// webview rules instead of starting unrestricted.
+app.on('web-contents-created', (_event, contents) => {
+  // DevTools and internal views are not windows of the app; restricting their
+  // navigation would break the debugger opened in dev mode.
+  if (contents.getType() !== 'window') return;
+  contents.setWindowOpenHandler(({ url }) => {
+    if (isSafeExternalUrl(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  contents.on('will-navigate', (event, url) => {
+    if (isAllowedNavigationUrl(url)) return;
+    event.preventDefault();
+    logErr('[Electron] blocked navigation:', url);
+  });
+  contents.on('will-attach-webview', (event) => event.preventDefault());
+});
+
+// ========== Content-Security-Policy ==========
+// Packaged builds load the renderer from file://, so there are no server
+// headers to carry a CSP: inject it on the main-frame response instead.
+// Development runs stay untouched unless SALONPRO_CSP=1 is set for
+// verification; SALONPRO_DISABLE_CSP=1 is the documented emergency exit.
+function setupCsp() {
+  if (process.env.SALONPRO_DISABLE_CSP === '1') {
+    logErr(`[CSP] DISABLED by SALONPRO_DISABLE_CSP=1 (emergency override, isPackaged: ${app.isPackaged})`);
+    return;
+  }
+  if (!app.isPackaged && process.env.SALONPRO_CSP !== '1') {
+    log('[CSP] Not enforced in dev (set SALONPRO_CSP=1 to verify, SALONPRO_DISABLE_CSP=1 to bypass)');
+    return;
+  }
+
+  const policy = buildCsp({
+    apiOrigins: buildApiOrigins(process.env.BACKEND_PORT),
+    devOrigins: app.isPackaged ? [] : buildDevOrigins(),
+  });
+
+  try {
+    session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
+      const responseHeaders = details.responseHeaders || {};
+      const hasCsp = Object.keys(responseHeaders).some(
+        (name) => name.toLowerCase() === 'content-security-policy',
+      );
+      if (details.resourceType === 'mainFrame' && !hasCsp) {
+        responseHeaders['Content-Security-Policy'] = [policy];
+      }
+      callback({ responseHeaders });
+    });
+    log(`[CSP] Enforced on main-frame documents (isPackaged: ${app.isPackaged})`);
+  } catch (e) {
+    logErr('[CSP] Setup failed:', e && e.message);
+  }
+}
+
 function createWindow() {
   const preloadPath = path.join(__dirname, 'electron-preload.cjs');
   log('Preload exists:', fs.existsSync(preloadPath), preloadPath);
+
+  // Deny every powerful web permission by default (camera, microphone,
+  // geolocation, clipboard-read, ...). The UI only legitimately needs desktop
+  // notifications; a compromised renderer must not get the rest silently.
+  try {
+    session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => {
+      callback(permission === 'notifications');
+    });
+  } catch (e) {
+    logErr('[Electron] permission handler setup failed:', e && e.message);
+  }
 
   mainWindow = new BrowserWindow({
     width: 1400, height: 900, minWidth: 1000, minHeight: 700,
@@ -571,8 +676,20 @@ function createWindow() {
   mainWindow.webContents.on('did-fail-load', (event, errorCode, errorDescription, validatedURL) => {
     logErr(`did-fail-load ${validatedURL}: ${errorDescription} (${errorCode})`);
   });
-  mainWindow.webContents.on('console-message', (event, level, message, line, sourceId) => {
-    writeLog(level >= 2 ? 'ERROR' : 'INFO', `[Renderer] ${message} (${sourceId}:${line})`);
+  mainWindow.webContents.on('console-message', (event, ...args) => {
+    // Electron >= 30 passes one details object; older runtimes passed
+    // (level, message, line, sourceId). Accept both so the renderer log keeps
+    // working whichever Electron the package was built with.
+    const details = args[0] && typeof args[0] === 'object' ? args[0] : null;
+    const level = details ? details.level : args[0];
+    const message = details ? details.message : args[1];
+    const line = details ? details.lineNumber : args[2];
+    const sourceId = details ? details.sourceId : args[3];
+    const isError =
+      typeof level === 'number'
+        ? level >= 2
+        : ['warning', 'error'].includes(String(level));
+    writeLog(isError ? 'ERROR' : 'INFO', `[Renderer] ${message} (${sourceId}:${line})`);
   });
   mainWindow.webContents.on('render-process-gone', (event, details) => {
     logErr('render-process-gone:', JSON.stringify(details));
@@ -621,9 +738,18 @@ function createWindow() {
 }
 
 app.whenReady().then(async () => {
+  setupCsp();
   startBackend();
-  // انتظر الباك إند (backend.exe يأخذ ~10-20 ثانية أول مرة) قبل إظهار النافذة
-  const ok = await waitForBackend(45000);
+  // انتظر الباك إند (backend.exe يأخذ ~10-20 ثانية أول مرة) قبل إظهار النافذة،
+  // لكن لا تنتظر 45 ثانية كاملة إن ماتت عملية الباك إند أصلًا (spawn فشل):
+  // المستخدم يرى لا شيء ويظنه لا يفتح. النافذة تظهر والواجهة تعيد المحاولة.
+  const backendWait = waitForBackend(45000);
+  const backendDied = backendProcess
+    ? new Promise((resolve) => {
+        backendProcess.once('close', () => setTimeout(() => resolve(false), 3000));
+      })
+    : null;
+  const ok = backendDied ? await Promise.race([backendWait, backendDied]) : await backendWait;
   if (!ok) logErr('Continuing without confirmed backend — login may retry');
   createWindow();
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
@@ -640,6 +766,73 @@ ipcMain.handle('run-diagnostics', () => runDiagnostics('manual'));
 ipcMain.handle('open-external-data', async () => {
   if (externalDataDir && fs.existsSync(externalDataDir)) await shell.openPath(externalDataDir);
   return externalDataDir;
+});
+
+// ========== تخزين التوكنات مشفّرًا (وضع Electron على file://) ==========
+// لا تُكتب قيم التوكنات في أي log: الرسائل هنا تصف النتيجة فقط.
+const AUTH_SESSION_FILE = 'auth-session.bin';
+const MAX_TOKEN_LENGTH = 8192;
+
+function getAuthSessionPath() {
+  return path.join(app.getPath('userData'), AUTH_SESSION_FILE);
+}
+
+function isTokenValue(value) {
+  return value === null || (typeof value === 'string' && value.length <= MAX_TOKEN_LENGTH);
+}
+
+function normalizeTokenPayload(payload) {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null;
+  const accessToken = payload.accessToken ?? null;
+  const refreshToken = payload.refreshToken ?? null;
+  if (!isTokenValue(accessToken) || !isTokenValue(refreshToken)) return null;
+  if (!accessToken && !refreshToken) return null;
+  return { accessToken, refreshToken };
+}
+
+ipcMain.handle('secure-token-get', () => {
+  if (!safeStorage.isEncryptionAvailable()) {
+    logErr('[SecureToken] OS encryption unavailable; stored session cannot be read');
+    return null;
+  }
+  try {
+    const filePath = getAuthSessionPath();
+    if (!fs.existsSync(filePath)) return null;
+    const decrypted = safeStorage.decryptString(fs.readFileSync(filePath));
+    return normalizeTokenPayload(JSON.parse(decrypted));
+  } catch (e) {
+    logErr('[SecureToken] Failed to read stored session:', e && e.message);
+    return null;
+  }
+});
+
+ipcMain.handle('secure-token-set', (event, payload) => {
+  if (!safeStorage.isEncryptionAvailable()) {
+    logErr('[SecureToken] OS encryption unavailable; refusing to store session');
+    return { ok: false, reason: 'unavailable' };
+  }
+  const tokens = normalizeTokenPayload(payload);
+  if (!tokens) return { ok: false, reason: 'invalid' };
+  try {
+    const filePath = getAuthSessionPath();
+    fs.mkdirSync(path.dirname(filePath), { recursive: true });
+    fs.writeFileSync(filePath, safeStorage.encryptString(JSON.stringify(tokens)));
+    return { ok: true };
+  } catch (e) {
+    logErr('[SecureToken] Failed to store session:', e && e.message);
+    return { ok: false, reason: 'write-failed' };
+  }
+});
+
+ipcMain.handle('secure-token-clear', () => {
+  try {
+    const filePath = getAuthSessionPath();
+    if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+    return { ok: true };
+  } catch (e) {
+    logErr('[SecureToken] Failed to clear stored session:', e && e.message);
+    return { ok: false };
+  }
 });
 ipcMain.on('open-external', (event, url) => {
   if (!isSafeExternalUrl(url)) return;

@@ -1,5 +1,5 @@
 from datetime import datetime
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, Field
 
 
 class DashboardLatestInvoiceRead(BaseModel):
@@ -59,7 +59,6 @@ class CashierSummaryRead(BaseModel):
     today_appointments: int = 0
     invoices_count: int = 0
     low_stock_count: int = 0
-    active_notifications: int = 0
     today_sales: float = 0
     today_expenses: float = 0
     todayCancellationsCount: int = 0
@@ -106,8 +105,12 @@ class OwnerDashboardStatsFields(BaseModel):
     avgInvoice: float = 0
     monthGoal: float | None = None
     monthlyGrowth: float | None = None
-    unconfirmedRevenue: float = 0
+    unconfirmedRevenue: float = 0          # legacy (may be negative)
+    collectedRevenue: float = Field(0, alias="collectedRevenue")             # paid amount in period
+    pendingRevenue: float = Field(0, alias="pendingRevenue")               # open balance (>=0)
+    overpaidRevenue: float = Field(0, alias="overpaidRevenue")              # credits/overpayments (>=0)
     collectionEfficiency: float | None = None
+    pendingExpenses: float = Field(0, alias="pendingExpenses")              # expenses with status=pending_audit
     occupancy: int | None = None
     # Trends are `null` when there is no measurable previous window (zero
     # baseline or a failed comparison). `0` would render as "flat", which
@@ -118,13 +121,24 @@ class OwnerDashboardStatsFields(BaseModel):
     todayAppointmentsTrend: int | None = None
     avgInvoiceTrend: int | None = None
     occupancyTrend: int | None = None
-    newCustomersThisWeek: int = 0
+    # `None` when the count query failed -- distinct from a measured 0,
+    # which the UI renders differently ("—" vs "0").
+    newCustomersThisWeek: int | None = None
+
+    class Config:
+        populate_by_name = True
 
 
 class WeeklyDataRowRead(BaseModel):
+    # `name` is the legacy server-localized (Arabic) label; `date` is the ISO
+    # day the frontend localizes with Intl.DateTimeFormat.
     name: str = ""
     revenue: float = 0
     appointments: int = 0
+    date: str = ""  # ISO date string for the period series
+
+    class Config:
+        populate_by_name = True
 
 
 class ServiceDistributionSliceRead(BaseModel):

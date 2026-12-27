@@ -16,17 +16,17 @@ export interface CashierSummary {
 export interface TodayInvoiceItem {
   service_name?: string;
   quantity?: number;
-  total_price?: number;
+  total_price?: number | string;
 }
 
 export interface TodayInvoice {
   id: string | number;
   invoice_no?: string;
   customer_name?: string;
-  total_amount?: number;
+  total_amount?: number | string;
   /** VAT snapshot (0 when the shop has no tax configured). */
-  tax_rate?: number;
-  tax_amount?: number;
+  tax_rate?: number | string;
+  tax_amount?: number | string;
   payment_method?: string;
   barber_name?: string;
   items?: TodayInvoiceItem[];

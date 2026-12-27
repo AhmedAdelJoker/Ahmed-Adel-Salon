@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-hot-toast";
 import api from "@/services/api";
@@ -16,10 +16,15 @@ import type { useBookingUiState } from "@/features/bookings/hooks/useBookingUiSt
 import type { useBookingActions } from "@/features/bookings/hooks/useBookingActions";
 import { isRecoverableNetworkError } from "@/lib/offline/invoiceQueue";
 import {
+  buildOccurrenceDates,
+  type RepeatFrequency,
+} from "@/features/bookings/utils/recurrence";
+import {
   enqueueOfflineAppointment,
   pendingOfflineAppointmentCount,
   type OfflineAppointmentMutation,
 } from "@/lib/offline/appointmentQueue";
+import { createRequestGate } from "@/features/bookings/utils/requestGate";
 
 /**
  * Create/edit form logic: phone search + customer suggestions, slot and
@@ -57,11 +62,19 @@ export function useBookingForm(deps: {
     setAvailableSlots,
     setSlotsError,
     setCustomerSuggestions,
+    repeatFrequency,
+    repeatCount,
+    setRepeatFrequency,
+    setRepeatCount,
   } = deps.ui;
 
   // The phone prefix the latest search was started for: a slower response
   // for an older prefix must not overwrite newer suggestions.
   const lastPhoneQueryRef = useRef("");
+  // Latest-only gates for the two advisory lookups: out-of-order responses
+  // used to paint a stale conflict or slot list over the current form.
+  const conflictGate = useRef(createRequestGate()).current;
+  const slotsGate = useRef(createRequestGate()).current;
 
   useEffect(() => {
     return () => clearTimeout(phoneTimerRef.current);
@@ -104,6 +117,7 @@ export function useBookingForm(deps: {
         }, 0);
       }
 
+      const token = conflictGate.begin();
       try {
         const res = await api.get("/appointments/check-conflict", {
           params: {
@@ -114,16 +128,18 @@ export function useBookingForm(deps: {
             exclude_id: editingBooking?.id,
           },
         });
+        if (!conflictGate.isCurrent(token)) return;
         if (res.data.has_conflict) setConflictMsg(res.data.message);
         else setConflictMsg("");
       } catch (e) {
+        if (!conflictGate.isCurrent(token)) return;
         // A failed conflict check used to pass silently, so the booking was
         // saved with no double-booking warning at all.
         console.error(e);
         setConflictMsg(t("toasts.conflictCheckFailed"));
       }
     },
-    [formData.services, services, editingBooking?.id, t],
+    [conflictGate, formData.services, services, editingBooking?.id, t],
   );
 
   const checkCustomerDuplicate = useCallback(
@@ -152,13 +168,29 @@ export function useBookingForm(deps: {
   const fetchAvailableSlots = useCallback(
     async (barberId: string | number, date: string) => {
       if (!barberId || !date) return;
+      let duration = 30;
+      if (formData.services && formData.services.length > 0) {
+        duration = formData.services.reduce((sum: number, item: any) => {
+          const s = services.find((srv: any) => srv.id === item.serviceId);
+          return sum + Number(s?.duration_minutes || 30) * item.quantity;
+        }, 0);
+      }
+      const token = slotsGate.begin();
       try {
         setSlotsError(null);
         const res = await api.get("/appointments/available-slots", {
-          params: { barber_id: barberId, date: date },
+          params: {
+            barber_id: barberId,
+            date,
+            // The server sizes the gap by the service duration; omitting it
+            // offered 30-minute slots for 90-minute bookings (APPT-15/16).
+            duration_minutes: duration,
+          },
         });
+        if (!slotsGate.isCurrent(token)) return;
         setAvailableSlots(res.data);
       } catch (e) {
+        if (!slotsGate.isCurrent(token)) return;
         // Previously the previous slot list was left in place, so a failed
         // refresh meant the barber could still pick a time that had just been
         // taken. Clear it and say so instead.
@@ -167,8 +199,40 @@ export function useBookingForm(deps: {
         setSlotsError(t("toasts.slotsLoadFailed"));
       }
     },
-    [],
+    [formData.services, services, slotsGate, t],
   );
+
+  // Services change the booking duration, so the conflict banner and the
+  // available slots computed for the old duration are stale: re-run both
+  // (latest-only gates drop any older in-flight response).
+  const servicesKey = useMemo(
+    () =>
+      (formData.services || [])
+        .map((item: any) => `${item.serviceId}x${item.quantity ?? 1}`)
+        .join("|"),
+    [formData.services],
+  );
+  const lastServicesKeyRef = useRef(servicesKey);
+  useEffect(() => {
+    if (lastServicesKeyRef.current === servicesKey) return;
+    lastServicesKeyRef.current = servicesKey;
+    if (!isModalOpen) return;
+    const barberId = formData.employeeId;
+    const date = formData.appointmentDate;
+    if (!barberId || !date) return;
+    if (formData.appointmentTime) {
+      void checkConflict(barberId, date, formData.appointmentTime);
+    }
+    void fetchAvailableSlots(barberId, date);
+  }, [
+    servicesKey,
+    isModalOpen,
+    formData.employeeId,
+    formData.appointmentDate,
+    formData.appointmentTime,
+    checkConflict,
+    fetchAvailableSlots,
+  ]);
 
   const calculateEndTime = useCallback(() => {
     if (!formData.appointmentTime || formData.services.length === 0)
@@ -357,8 +421,57 @@ export function useBookingForm(deps: {
         await api.patch(`/appointments/${editingBooking.id}`, payload);
         toast.success(t("toasts.updated"));
       } else {
-        await api.post("/appointments", payload);
-        toast.success(t("toasts.created"));
+        // Recurring bookings are independent occurrences through the normal
+        // create path: each one gets the same slot/conflict validation.
+        const occurrenceDates = buildOccurrenceDates(
+          formData.appointmentDate,
+          repeatFrequency as RepeatFrequency,
+          repeatCount,
+        );
+        const recurring = occurrenceDates.length > 1;
+        let created = 0;
+        let skipped = 0;
+        for (let index = 0; index < occurrenceDates.length; index += 1) {
+          const occPayload = {
+            ...payload,
+            appointment_date: occurrenceDates[index],
+          };
+          try {
+            await api.post("/appointments", occPayload);
+            created += 1;
+          } catch (err) {
+            if (isRecoverableNetworkError(err)) {
+              // Offline mid-series: queue this and every remaining occurrence
+              // with the exact payloads, then close like the single path.
+              for (const restDate of occurrenceDates.slice(index)) {
+                enqueueOfflineAppointment(
+                  {
+                    kind: "create",
+                    payload: { ...payload, appointment_date: restDate },
+                  },
+                  userId,
+                );
+              }
+              toast.success(
+                t("toasts.queuedOffline", {
+                  count: pendingOfflineAppointmentCount(userId),
+                }),
+              );
+              writeBookingDraft(null);
+              setIsModalOpen(false);
+              return;
+            }
+            // A later conflict must not lose the occurrences already created;
+            // the first one keeps the normal error/queue path.
+            if (index === 0) throw err;
+            skipped += 1;
+          }
+        }
+        toast.success(
+          recurring
+            ? t("toasts.recurringCreated", { created, skipped })
+            : t("toasts.created"),
+        );
       }
       // The draft served its purpose; a fresh create starts truly fresh.
       writeBookingDraft(null);
@@ -405,6 +518,8 @@ export function useBookingForm(deps: {
     invalidateAppointments,
     t,
     userId,
+    repeatFrequency,
+    repeatCount,
   ]);
 
   const openCreate = useCallback(
@@ -435,6 +550,8 @@ export function useBookingForm(deps: {
     setDuplicateBooking(null);
     setAvailableSlots([]);
     setCustomerSuggestions([]);
+    setRepeatFrequency("none");
+    setRepeatCount(4);
     setIsModalOpen(true);
     setTimeout(() => phoneInputRef.current?.focus(), 100);
   }, []);

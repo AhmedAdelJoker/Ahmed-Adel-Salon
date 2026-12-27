@@ -92,6 +92,11 @@ export interface InvoiceRecord {
   lines?: unknown[] | null;
   payments?: InvoicePayment[] | null;
   pdf_path?: string | null;
+  // Derived by the invoice serializer from the cash ledger: a partial return
+  // pays money back without writing a negative payment row.
+  refunded_amount?: number | string | null;
+  net_paid_amount?: number | string | null;
+  balance_due?: number | string | null;
   [key: string]: unknown;
 }
 
@@ -110,6 +115,73 @@ export type StatusFilterValue = (typeof STATUS_FILTER_VALUES)[number];
 export function asNumber(value: unknown): number {
   const n = Number(value ?? 0);
   return Number.isFinite(n) ? n : 0;
+}
+
+/** Money at the API boundary: an exact decimal string like "1250.50". */
+export type Money = string;
+
+const DECIMAL_TEXT = /^[+-]?\d+(?:\.\d+)?$/;
+
+/**
+ * Parse an API money value into integer minor units (cents).
+ *
+ * Invoice responses send decimal strings (a JSON number is an IEEE-754 double
+ * in the browser, so summing amounts drifts by cents). Legacy rows and other
+ * modules still send numbers, which are accepted for compatibility. Returns
+ * null for blank/invalid input so callers can tell "missing" from a real zero.
+ */
+export function moneyToCents(value: unknown): number | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value === "number") {
+    return Number.isFinite(value) ? Math.round(value * 100) : null;
+  }
+  const text = String(value).trim();
+  if (!text || !DECIMAL_TEXT.test(text)) return null;
+  const negative = text.startsWith("-");
+  const [whole, fraction = ""] = text.replace(/^[+-]/, "").split(".");
+  const cents = Number(whole) * 100 + Number(fraction.slice(0, 2).padEnd(2, "0"));
+  const rounded = Number(fraction[2] ?? 0) >= 5 ? cents + 1 : cents;
+  return negative ? -rounded : rounded;
+}
+
+/** Render integer minor units back as the API's decimal string. */
+export function centsToMoney(cents: number): Money {
+  const rounded = Math.round(cents);
+  const sign = rounded < 0 ? "-" : "";
+  const abs = Math.abs(rounded);
+  return `${sign}${Math.floor(abs / 100)}.${String(abs % 100).padStart(2, "0")}`;
+}
+
+/** Display-only conversion; never use the result for money arithmetic. */
+export function moneyToNumber(value: unknown): number {
+  const cents = moneyToCents(value);
+  return cents === null ? 0 : cents / 100;
+}
+
+/** Exact sum of money values, in integer minor units. */
+export function addMoney(...values: unknown[]): Money {
+  return centsToMoney(
+    values.reduce<number>((sum, value) => sum + (moneyToCents(value) ?? 0), 0),
+  );
+}
+
+export function subtractMoney(minuend: unknown, subtrahend: unknown): Money {
+  return centsToMoney(
+    (moneyToCents(minuend) ?? 0) - (moneyToCents(subtrahend) ?? 0),
+  );
+}
+
+export function moneyIsPositive(value: unknown): boolean {
+  return (moneyToCents(value) ?? 0) > 0;
+}
+
+/** First parseable money value, normalised; "0.00" when none is valid. */
+function firstMoney(...values: unknown[]): Money {
+  for (const value of values) {
+    const cents = moneyToCents(value);
+    if (cents !== null) return centsToMoney(cents);
+  }
+  return "0.00";
 }
 
 export function formatCurrency(value: unknown): string {
@@ -224,26 +296,24 @@ export function invoiceStatusLabel(invoice: InvoiceRecord | null | undefined): s
   return i18n.t(`invoices:statuses.${key}`);
 }
 
-export function invoiceTotal(invoice: InvoiceRecord | null | undefined): number {
-  return asNumber(
-    invoice?.total_amount ??
-      invoice?.totalAmount ??
-      invoice?.total ??
-      invoice?.net_total ??
-      invoice?.netTotal,
+export function invoiceTotal(invoice: InvoiceRecord | null | undefined): Money {
+  return firstMoney(
+    invoice?.total_amount ?? invoice?.totalAmount,
+    invoice?.total,
+    invoice?.net_total ?? invoice?.netTotal,
   );
 }
 
-export function invoiceSubtotal(invoice: InvoiceRecord | null | undefined): number {
-  return asNumber(invoice?.subtotal_amount ?? invoice?.subtotalAmount);
+export function invoiceSubtotal(invoice: InvoiceRecord | null | undefined): Money {
+  return firstMoney(invoice?.subtotal_amount, invoice?.subtotalAmount);
 }
 
-export function invoiceDiscount(invoice: InvoiceRecord | null | undefined): number {
-  return asNumber(invoice?.discount_amount ?? invoice?.discountAmount);
+export function invoiceDiscount(invoice: InvoiceRecord | null | undefined): Money {
+  return firstMoney(invoice?.discount_amount, invoice?.discountAmount);
 }
 
-export function invoiceTaxAmount(invoice: InvoiceRecord | null | undefined): number {
-  return asNumber(invoice?.tax_amount ?? invoice?.taxAmount);
+export function invoiceTaxAmount(invoice: InvoiceRecord | null | undefined): Money {
+  return firstMoney(invoice?.tax_amount, invoice?.taxAmount);
 }
 
 export function invoiceTaxRate(invoice: InvoiceRecord | null | undefined): number {
@@ -298,22 +368,22 @@ export function itemQty(item: InvoiceLine | null | undefined): number {
   return asNumber(item?.quantity ?? item?.qty ?? 1) || 1;
 }
 
-export function itemTotal(item: InvoiceLine | null | undefined): number {
-  const unit = asNumber(
-    item?.unit_price ??
-      item?.unitPrice ??
-      item?.price ??
-      item?.total_price ??
-      item?.totalPrice,
+export function itemTotal(item: InvoiceLine | null | undefined): Money {
+  const direct = moneyToCents(item?.total_price ?? item?.totalPrice);
+  if (direct !== null) return centsToMoney(direct);
+  const unit = moneyToCents(
+    item?.unit_price ?? item?.unitPrice ?? item?.price,
   );
-  return asNumber(
-    item?.total_price ?? item?.totalPrice ?? unit * itemQty(item),
-  );
+  return centsToMoney((unit ?? 0) * Math.round(itemQty(item)));
 }
 
-export function itemUnitPrice(item: InvoiceLine | null | undefined): number {
-  return asNumber(
-    item?.unit_price ?? item?.unitPrice ?? item?.price ?? item?.total_price ?? item?.totalPrice,
+export function itemUnitPrice(item: InvoiceLine | null | undefined): Money {
+  return firstMoney(
+    item?.unit_price,
+    item?.unitPrice,
+    item?.price,
+    item?.total_price,
+    item?.totalPrice,
   );
 }
 
@@ -352,4 +422,50 @@ export function isInvoiceEditable(invoice: InvoiceRecord | null | undefined): bo
   const createdTime = new Date(createdAt).getTime();
   if (Number.isNaN(createdTime)) return false;
   return Date.now() - createdTime <= 60 * 60 * 1000;
+}
+
+/**
+ * Who may *request* an invoice adjustment (any type, including partial
+ * return). Mirrors the server write gate: cashier/manager/admin/owner.
+ * The accountant can read the ledger but not request money changes.
+ */
+export function canRequestInvoiceAdjustment(role: unknown): boolean {
+  const normalized = String(role ?? "").trim().toUpperCase();
+  const canonical =
+    normalized === "SUPER_ADMIN" || normalized === "SUPERADMIN"
+      ? "ADMIN"
+      : normalized;
+  return ["OWNER", "ADMIN", "MANAGER", "CASHIER"].includes(canonical);
+}
+
+/** Money already paid back by approved returns, from the cash ledger. */
+export function invoiceRefundedAmount(
+  invoice: InvoiceRecord | null | undefined,
+): Money {
+  return firstMoney(invoice?.refunded_amount);
+}
+
+/**
+ * What the customer has actually paid net of refunds.
+ *
+ * The serializer sends `net_paid_amount`; older cached rows may not have it,
+ * so fall back to payment rows minus refunds instead of trusting the invoice
+ * total (which shrank after a return and would overstate what is returnable).
+ */
+export function invoiceNetPaid(invoice: InvoiceRecord | null | undefined): Money {
+  if (invoice?.net_paid_amount !== undefined && invoice?.net_paid_amount !== null) {
+    return firstMoney(invoice.net_paid_amount);
+  }
+  const paid = invoicePaymentRows(invoice).reduce(
+    (sum, row) => sum + (moneyToCents(row?.amount) ?? 0),
+    0,
+  );
+  return centsToMoney(paid - (moneyToCents(invoiceRefundedAmount(invoice)) ?? 0));
+}
+
+/** Upper bound for a new partial return: paid minus already refunded. */
+export function invoiceReturnableAmount(
+  invoice: InvoiceRecord | null | undefined,
+): Money {
+  return centsToMoney(Math.max(moneyToCents(invoiceNetPaid(invoice)) ?? 0, 0));
 }

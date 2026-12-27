@@ -19,7 +19,8 @@ import { toast } from "react-hot-toast";
 import type { TFunction } from "i18next";
 
 import { formatCurrency, formatNumber } from "@/lib/core/utils";
-import { buildA4Sheet, escapeHtml, printA4Document } from "@/lib/print/a4";
+import { escapeHtml } from "@/lib/print/a4";
+import { buildAndPrintSheet, reportMeta } from "@/lib/reporting/printSheet";
 import type { FinancialsState } from "@/types/reports";
 
 import { paymentLabel } from "./utils";
@@ -181,20 +182,15 @@ export function printFinancialReport(t: TFunction, input: FinancialPrintInput): 
   </div>
 </div>`;
 
-  const html = buildA4Sheet({
+  const result = buildAndPrintSheet({
     header: "SALONPRO — FINANCE",
     title: t("finRep.print.title"),
-    meta: `${rangeLabel} · ${t("finRep.print.compare", { range: compareLabel })} · ${generatedAt}`,
+    meta: reportMeta([rangeLabel, t("finRep.print.compare", { range: compareLabel }), generatedAt]),
     body,
     locale,
     direction,
     extraCss: SHEET_CSS,
     footer: t("finRep.print.footer"),
   });
-
-  try {
-    printA4Document(html);
-  } catch {
-    toast.error(t("finRep.print.failed"));
-  }
+  if (!result.ok) toast.error(t("finRep.print.failed"));
 }

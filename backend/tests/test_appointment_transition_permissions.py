@@ -126,6 +126,37 @@ def test_early_to_done_needs_elevation_but_completed_is_open(client, db_session)
     assert done_by_manager.status_code == 200, done_by_manager.text
 
 
+def test_completed_hands_back_to_cashier_but_does_not_reopen_service(client, db_session):
+    """REC-01: the financial-review column is not a dead end.
+
+    `completed` means "service finished, awaiting payment", so the desk can
+    hand it to the cashier. Reopening the service itself stays refused.
+    """
+    headers, customer, barber, service = _setup(client, db_session)
+    appt = _create_with_status(client, db_session, headers, customer, barber, service, "completed")
+
+    to_cashier = client.patch(
+        f"/api/v1/appointments/{appt.id}/status",
+        json={"status": "ready_for_payment"},
+        headers=headers,
+    )
+    assert to_cashier.status_code == 200, to_cashier.text
+
+    back_to_review = client.patch(
+        f"/api/v1/appointments/{appt.id}/status",
+        json={"status": "completed"},
+        headers=headers,
+    )
+    assert back_to_review.status_code == 200, back_to_review.text
+
+    reopen = client.patch(
+        f"/api/v1/appointments/{appt.id}/status",
+        json={"status": "in_progress"},
+        headers=headers,
+    )
+    assert reopen.status_code == 409, reopen.text
+
+
 def test_barber_cannot_reactivate_but_cashier_can(client, db_session):
     headers, customer, barber, service = _setup(client, db_session)
     appt = _create_with_status(client, db_session, headers, customer, barber, service, "cancelled")

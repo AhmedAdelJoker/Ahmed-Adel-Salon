@@ -10,6 +10,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useTranslation } from "react-i18next";
+import { getToday } from "@/lib/format/date";
 import type { BarberOption } from "@/features/reception/types";
 
 export default function ReceptionToolbar({
@@ -48,12 +49,9 @@ export default function ReceptionToolbar({
     onDateChange(iso);
   };
 
-  const todayIso = (() => {
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(
-      now.getDate(),
-    ).padStart(2, "0")}`;
-  })();
+  // Salon-clock today (Africa/Cairo): the date input's max and the "today"
+  // jump must match the day the server books, not the browser's UTC date.
+  const todayIso = getToday();
 
   return (
     <div className="surface-toolbar flex flex-wrap items-center gap-2">
@@ -124,7 +122,10 @@ export default function ReceptionToolbar({
 
         <div className="flex items-center gap-3 flex-wrap w-full lg:w-auto">
           <Select value={barberFilter} onValueChange={onBarberFilter}>
-            <SelectTrigger className="h-11 flex-1 lg:flex-none lg:w-52 bg-sunken border-line rounded-xl font-bold text-xs">
+            <SelectTrigger
+              aria-label={t("board.toolbar_barber_filter")}
+              className="h-11 flex-1 lg:flex-none lg:w-52 bg-sunken border-line rounded-xl font-bold text-xs"
+            >
               <SelectValue placeholder={t("board.toolbar_all_barbers")} />
             </SelectTrigger>
             <SelectContent>

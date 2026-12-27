@@ -1,6 +1,4 @@
-import i18n from "@/i18n";
-import { formatNumber } from "@/lib/core/utils";
-import { getIntlLocale } from "@/lib/format/locale";
+import { formatCurrency, formatNumber } from "@/lib/core/utils";
 
 export type TrendVariant = "positive" | "negative" | "neutral";
 
@@ -15,7 +13,9 @@ export function formatStatValue(key: string, value: unknown): string {
   const isPercent = key === "occupancy";
   if (isPercent) return `${value}%`;
   if (isMoney) {
-    return new Intl.NumberFormat(getIntlLocale(i18n.language), { style: "currency", currency: "EGP", maximumFractionDigits: 0 }).format(Number(value) || 0);
+    // The app's one money formatter: it follows the active language's currency
+    // and digit conventions instead of a hardcoded EGP Intl format.
+    return formatCurrency(Number(value));
   }
   return formatNumber(value);
 }
@@ -23,6 +23,31 @@ export function formatStatValue(key: string, value: unknown): string {
 export function getTrendVariant(trendValue: number | null | undefined): TrendVariant {
   if (trendValue === undefined || trendValue === null) return "neutral";
   return trendValue >= 0 ? "positive" : "negative";
+}
+
+/**
+ * Localized weekday label for one row of the weekly series.
+ *
+ * The backend used to be the only place naming the days (Arabic), so an
+ * English UI showed Arabic ticks and a mixed CSV. It now sends the ISO `date`
+ * beside the legacy `name`: format the date in the active locale and keep
+ * `name` only as a fallback for older payloads.
+ */
+export function weeklyDayLabel(
+  row: { date?: string | null; name?: string | null },
+  locale: string,
+): string {
+  const iso = row.date;
+  if (iso) {
+    const [year, month, day] = iso.split("-").map(Number);
+    if (year && month && day) {
+      return new Intl.DateTimeFormat(locale, {
+        weekday: "short",
+        timeZone: "UTC",
+      }).format(new Date(Date.UTC(year, month - 1, day)));
+    }
+  }
+  return row.name ?? "";
 }
 
 export interface DashboardActivityInput {

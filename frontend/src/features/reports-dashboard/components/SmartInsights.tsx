@@ -8,7 +8,7 @@ import { InsightCard } from "@/features/reports-dashboard";
 import type { CancellationStats, DailyPoint } from "@/features/reports-dashboard";
 
 export interface SmartInsightsProps {
-  newCustomersThisWeek: number | undefined;
+  newCustomersThisWeek: number | null | undefined;
   onNavigate: (to: string) => void;
   cancellations?: CancellationStats | null;
   daily?: DailyPoint[] | null;
@@ -92,9 +92,11 @@ export function SmartInsights({
           icon={Users}
           iconColor="info"
           title={t("smartInsights.newCustomersTitle")}
-          description={t("smartInsights.newCustomersBody", {
-            count: newCustomersThisWeek ?? 0,
-          })}
+          description={
+            newCustomersThisWeek == null
+              ? t("reports.couldNotCalculate")
+              : t("smartInsights.newCustomersBody", { count: newCustomersThisWeek })
+          }
           actionLabel={t("smartInsights.viewCustomers")}
           onAction={() => onNavigate("/customers")}
         />

@@ -6,10 +6,9 @@ are always written together with the status change itself, in the same
 transaction the caller commits.
 """
 
-from datetime import datetime, timezone
-
 from sqlalchemy.orm import Session
 
+from app.core.clock import utc_now_naive
 from app.models.appointment import Appointment
 from app.models.appointment_status_history import AppointmentStatusHistory
 
@@ -31,7 +30,10 @@ def record_status_change(
     if (from_status or "") == to_status:
         return None
 
-    now = datetime.now(timezone.utc)
+    # Naive UTC, the storage convention of every other timestamp writer
+    # (`utc_now_naive`). Mixing an aware value in here broke naive-vs-aware
+    # comparisons on SQLite and shifted the salon's wall clock on read.
+    now = utc_now_naive()
     if to_status == "waiting" and appointment.checked_in_at is None:
         appointment.checked_in_at = now
     if to_status == "in_progress" and appointment.started_at is None:

@@ -2,16 +2,13 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
-from app.api.deps import require_owner_or_manager
+from app.api.deps import require_owner_manager_or_accountant
 from app.models.user import User
 from app.models.employee import Employee
 from app.models.employee_working_hour import EmployeeWorkingHour
-from app.models.employee_time_off import EmployeeTimeOff
 from app.schemas.availability import (
     BarberWorkingHourCreate,
     BarberWorkingHourRead,
-    BarberTimeOffCreate,
-    BarberTimeOffRead,
 )
 
 router = APIRouter(prefix="/barber-availability", tags=["Barber Availability"])
@@ -27,7 +24,7 @@ def _ensure_employee(db: Session, employee_id: int) -> None:
 def list_working_hours(
     barber_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     # Phase 2: single Employee lookup. The old `Barber` fallback is gone — it
     # was an alias of Employee, so it could never find a row the first query
@@ -49,7 +46,7 @@ def list_working_hours(
 def create_working_hour(
     payload: BarberWorkingHourCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     _ensure_employee(db, payload.barber_id)
     data = payload.model_dump()
@@ -79,48 +76,8 @@ def create_working_hour(
     return row
 
 
-@router.get("/{barber_id}/time-off", response_model=list[BarberTimeOffRead])
-def list_time_off(
-    barber_id: int,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
-):
-    _ensure_employee(db, barber_id)
-    return (
-        db.query(EmployeeTimeOff)
-        .filter(EmployeeTimeOff.employee_id == barber_id)
-        .order_by(EmployeeTimeOff.off_date.asc())
-        .all()
-    )
-
-
-@router.post(
-    "/time-off",
-    response_model=BarberTimeOffRead,
-    status_code=status.HTTP_201_CREATED,
-)
-def create_time_off(
-    payload: BarberTimeOffCreate,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
-):
-    _ensure_employee(db, payload.barber_id)
-    data = payload.model_dump()
-    data["employee_id"] = data.pop("barber_id")
-    # Idempotent create: one day off per employee per date (unique index) —
-    # a repeat post returns the existing row instead of a constraint 500.
-    existing = (
-        db.query(EmployeeTimeOff)
-        .filter(
-            EmployeeTimeOff.employee_id == data["employee_id"],
-            EmployeeTimeOff.off_date == data["off_date"],
-        )
-        .first()
-    )
-    if existing:
-        return existing
-    row = EmployeeTimeOff(**data)
-    db.add(row)
-    db.commit()
-    db.refresh(row)
-    return row
+# Reading legacy time-offs here was retired with the legacy leave surface:
+# managers
+# now record days off as approved leave requests (POST /barber-presence/leaves
+# with a manager decision), which the attendance and scheduler engines read.
+# The GET above stays so historical legacy rows remain visible until drained.

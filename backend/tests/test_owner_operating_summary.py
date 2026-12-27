@@ -19,6 +19,7 @@ import pytest
 
 from app.core.clock import salon_now, utc_now_naive
 from app.models.customer import Customer
+from app.models.daily_rollup import DailyRollup
 from app.models.employee import Employee
 from app.models.invoice import Invoice
 from app.models.invoice_item import InvoiceItem
@@ -283,4 +284,113 @@ def test_a_manager_may_read_it_but_it_is_not_public(client, db_session):
 
     assert client.get(SUMMARY, headers=headers).status_code == 200
 
+    # The manager login above left its session in this client's cookie jar,
+    # and the staff API now accepts the session cookie as a credential. Drop
+    # it so the request below is truly anonymous -- not the manager passing
+    # the endpoint's own gate.
+    client.cookies.clear()
     assert client.get(SUMMARY).status_code in (401, 403)
+
+
+def test_uncounted_closing_cash_is_null_not_zero(client, db_session):
+    """OWNER-14: a closed drawer that was never counted is unknown, not 0."""
+    headers = _owner(client, db_session, username="ops_cash_owner")
+    user = db_session.query(User).filter(User.username == "ops_cash_owner").first()
+
+    db_session.add(
+        PosShift(
+            user_id=user.id,
+            status="closed",
+            opened_at=utc_now_naive() - timedelta(hours=3),
+            closed_at=utc_now_naive() - timedelta(hours=1),
+            opening_cash=Decimal("100"),
+            actual_closing_cash=None,
+        )
+    )
+    db_session.commit()
+
+    status = client.get(SUMMARY, headers=headers).json()["day_status"]
+
+    # `_num(None)` used to answer 0.0 and the cockpit printed "0 ج.م".
+    assert status["last_closing_cash"] is None
+
+
+def test_counted_closing_cash_is_reported(client, db_session):
+    headers = _owner(client, db_session, username="ops_cash_counted")
+    user = db_session.query(User).filter(User.username == "ops_cash_counted").first()
+
+    db_session.add(
+        PosShift(
+            user_id=user.id,
+            status="closed",
+            opened_at=utc_now_naive() - timedelta(hours=3),
+            closed_at=utc_now_naive() - timedelta(hours=1),
+            opening_cash=Decimal("100"),
+            actual_closing_cash=Decimal("250.50"),
+        )
+    )
+    db_session.commit()
+
+    status = client.get(SUMMARY, headers=headers).json()["day_status"]
+
+    assert status["last_closing_cash"] == 250.5
+
+
+def test_operating_summary_does_not_write_rollups(client, db_session):
+    """OWNER-09: the GET must not backfill/commit rollup rows.
+
+    `list_daily_rollups` upserts and commits missing (or stale) days, so a
+    first cockpit poll used to perform up to 13 writes on a read path. The
+    endpoint now serves fresh rows read-only and computes the rest live.
+    """
+    headers = _owner(client, db_session, username="ops_readonly")
+    now = _defaults_today()
+    target_day = (now - timedelta(days=2)).date()
+    _invoice(
+        db_session,
+        number="RO-DAY",
+        total=Decimal("120"),
+        created_at=now - timedelta(days=2),
+    )
+    db_session.commit()
+
+    before = db_session.query(DailyRollup).count()
+
+    resp = client.get(SUMMARY, headers=headers)
+
+    assert resp.status_code == 200, resp.text
+    db_session.expire_all()
+    assert db_session.query(DailyRollup).count() == before, (
+        "a GET must not backfill or commit rollup rows"
+    )
+
+    # ... while the day still reports the live revenue it holds.
+    row = next(r for r in resp.json()["daily"] if r["date"] == target_day.isoformat())
+    assert row["revenue"] == 120.0
+
+
+def test_etag_is_revalidated_on_the_operating_summary(client, db_session):
+    """OWNER-20: If-None-Match on this endpoint answers 304, not a second body."""
+    headers = _owner(client, db_session, username="ops_etag")
+
+    first = client.get(SUMMARY, headers=headers)
+    assert first.status_code == 200
+    etag = first.headers["ETag"]
+
+    not_modified = client.get(SUMMARY, headers={**headers, "If-None-Match": etag})
+    assert not_modified.status_code == 304
+    assert not_modified.headers["ETag"] == etag
+    assert not_modified.content == b""
+
+
+def test_operating_summary_is_rate_limited(client, db_session, monkeypatch):
+    """OWNER-31: the costly aggregate carries a quota."""
+    headers = _owner(client, db_session, username="ops_rate")
+    from app.core import limiter
+
+    monkeypatch.setattr(limiter, "hit", lambda *args, **kwargs: 3)
+
+    resp = client.get(SUMMARY, headers=headers)
+
+    assert resp.status_code == 429
+    assert resp.headers.get("Retry-After") == "3"

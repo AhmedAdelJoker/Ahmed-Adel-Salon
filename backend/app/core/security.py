@@ -378,6 +378,7 @@ def create_manager_approval_token(
     *,
     purpose: str,
     requester_id: int,
+    binding: str | None = None,
     expires_minutes: int = MANAGER_APPROVAL_TOKEN_TTL_MINUTES,
 ) -> str:
     """Mint a short-lived, single-purpose manager approval capability.
@@ -387,17 +388,24 @@ def create_manager_approval_token(
     hash and, for offline sales, in localStorage). It is bound to the
     purpose and to the signed-in requester, expires in minutes, and is
     revoked on first use via the jti denylist.
+
+    `binding` optionally pins it to one operation (the POS passes the sale's
+    Idempotency-Key): a token approved for one sale cannot then authorise a
+    different one.
     """
+    claims = {
+        "approver_id": int(getattr(approver, "id")),
+        "approver_role": str(getattr(approver, "role") or "").strip().lower(),
+        "purpose": str(purpose),
+        "requester_id": int(requester_id),
+    }
+    if binding:
+        claims["binding"] = str(binding)
     return _encode_token(
         str(getattr(approver, "id")),
         MANAGER_APPROVAL_TOKEN_TYPE,
         int(expires_minutes),
-        {
-            "approver_id": int(getattr(approver, "id")),
-            "approver_role": str(getattr(approver, "role") or "").strip().lower(),
-            "purpose": str(purpose),
-            "requester_id": int(requester_id),
-        },
+        claims,
     )
 
 

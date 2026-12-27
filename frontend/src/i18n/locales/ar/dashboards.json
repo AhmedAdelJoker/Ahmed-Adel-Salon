@@ -115,8 +115,10 @@
     "presenceNotCheckedIn": "لم يُسجّل حضور اليوم",
     "tabs": {
       "queue": "قائمة الانتظار",
-      "performance": "الأداء",
-      "schedule": "الجدول"
+      "performance": "الأداء"
+    },
+    "actions": {
+      "myBookings": "حجوزاتي"
     },
     "stats": {
       "todayCommission": "عمولة اليوم",
@@ -140,7 +142,45 @@
       "salonService": "خدمة صالون",
       "emptyTitle": "لا توجد حجوزات",
       "emptyDesc": "لم يتم إسناد أي عملاء لقائمتك حالياً",
-      "refresh": "تحديث القائمة"
+      "refresh": "تحديث القائمة",
+      "startService": "ابدأ الخدمة"
+    },
+    "currentJob": {
+      "inService": "قيد الخدمة الآن",
+      "paused": "موقوف مؤقتًا",
+      "openWorkstation": "فتح محطة العمل"
+    },
+    "premium": {
+      "currentService": "الخدمة الجارية الآن",
+      "noActiveService": "لا توجد خدمة جارية",
+      "since": "بدأت {{time}}",
+      "elapsed": "منذ البداية",
+      "progress": "{{percent}}% من الوقت المتوقع",
+      "stats": {
+        "today": "اليوم",
+        "todayHint": "عمولة اليوم",
+        "week": "الأسبوع",
+        "weekHint": "إنتاجية الأسبوع",
+        "pending": "المستحق",
+        "pendingHint": "يُسوَّى مع رواتب الشهر",
+        "queue": "الطابور",
+        "queueUnit": "عملاء",
+        "nearest": "أقرب موعد {{time}}",
+        "queueEmpty": "لا عملاء في الانتظار"
+      },
+      "nextInQueue": "التالي في الطابور",
+      "start": "ابدأ",
+      "queueEmpty": "الطابور فارغ حالياً",
+      "monthOverview": "نظرة الشهر",
+      "monthlyRevenue": "الإيرادات اليومية"
+    },
+    "homeStyle": {
+      "title": "نمط واجهة الحلاق",
+      "description": "اختر التصميم المستخدم في الصفحة الرئيسية للحلاق. يُحفظ على هذا الجهاز.",
+      "enterprise": "الواجهة المؤسسية",
+      "enterpriseHint": "كثافة تشغيلية مع تبويبات",
+      "premium": "الواجهة المميزة",
+      "premiumHint": "هرمية بصرية حديثة وأقل كثافة"
     },
     "performance": {
       "weekRevenue": "إيرادات الأسبوع",

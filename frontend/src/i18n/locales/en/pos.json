@@ -411,6 +411,7 @@
     "resume": "Resume",
     "discard": "Discard",
     "held_toast": "Sale held",
+    "auto_held_toast": "The sale in progress was held automatically before starting a new one",
     "resumed_toast": "Held sale resumed",
     "discarded_toast": "Held sale discarded"
   },
@@ -426,20 +427,26 @@
     "confirm_discard": "Confirm permanent discard",
     "cancel": "Cancel",
     "replayed": "{{count}} pending invoice(s) sent",
+    "replay_success_one": "The pending invoice was sent to the server",
+    "replay_success_many": "{{count}} pending invoices were sent to the server",
+    "replay_rejected": "{{count}} pending invoice(s) were rejected by the server — review them before re-selling",
     "needs_attention": "Review this invoice before re-selling — it may need a fresh manager approval or an edit."
   },
   "recent": {
     "title": "Today's invoices",
+    "description": "{{count}} invoice(s) today — reprint, or request a void/return for manager review",
     "empty": "No invoices yet today",
     "reprint": "Reprint",
     "request_void": "Request void",
     "void_reason_ph": "Reason for the void request (at least 3 characters)",
     "void_submit": "Send request",
     "void_sent": "Void request sent for manager review",
+    "void_failed": "Could not send the void request — try again",
     "voided_badge": "Voided",
     "partial_return": "Partial return",
     "return_submit": "Send return request",
     "return_sent": "Partial return request sent for manager review",
+    "return_failed": "Could not send the return request — try again",
     "return_pick_item": "Pick at least one item quantity to return"
   }
 }

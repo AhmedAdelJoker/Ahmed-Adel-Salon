@@ -7,7 +7,6 @@ import type {
 import { useTranslation } from "react-i18next";
 import { motion } from "framer-motion";
 import {
-  Clock3,
   GripVertical,
   Globe,
   Home,
@@ -17,7 +16,10 @@ import {
 import { useDraggable } from "@dnd-kit/core";
 import { cn, formatTime12h } from "@/lib/core/utils";
 import { getStatusConfig, getStatusLabel, getAppointmentDuration } from "@/pages/cashier/schedule/scheduleUtils";
-import { Badge } from "@/components/ui/badge";
+import {
+  AppointmentStatusBadge,
+  AppointmentTimeChip,
+} from "@/components/shared/appointment/AppointmentCardKit";
 
 function getServiceSummary(appointment: BookingRecord) {
   if (Array.isArray(appointment.services) && appointment.services.length > 0) {
@@ -147,36 +149,22 @@ const AppointmentCard = memo(function AppointmentCard({
       )}
 
       <div className="relative z-10 flex items-center justify-between gap-2 min-w-0">
-        <Badge
+        <AppointmentStatusBadge
+          status={appointment.status}
+          label={getStatusLabel(appointment.status)}
+          className={cn("shadow-sm", ultraCompact ? "px-1.5 h-4" : "px-2.5 h-5")}
+        />
+        <AppointmentTimeChip
+          time={String(
+            appointment.appointment_time || appointment.appointmentTime || "",
+          ).slice(0, 5)}
+          duration={ultraCompact ? null : duration}
+          durationLabel={t("listView.minuteShort")}
           className={cn(
-            "font-black rounded-lg shadow-sm border-none shrink-0 min-w-0",
-            ultraCompact ? "text-label-sm px-1.5 h-4" : "text-label-sm px-2.5 h-5",
-            status.color,
-            status.bg,
+            "bg-raised/80 backdrop-blur-md shadow-sm",
+            ultraCompact ? "px-1.5 py-0.5" : "px-2.5 py-1",
           )}
-        >
-          {getStatusLabel(appointment.status)}
-        </Badge>
-        <div
-          className={cn(
-            "flex items-center gap-1.5 font-black text-content bg-raised/80 backdrop-blur-md rounded-lg border border-line/40 tabular-nums shadow-sm shrink-0",
-            ultraCompact
-              ? "text-label-sm px-1.5 py-0.5"
-              : "text-label-sm px-2.5 py-1",
-          )}
-        >
-          <Clock3 size={11} className="text-accent shrink-0" />
-          {formatTime12h(
-            String(
-              appointment.appointment_time || appointment.appointmentTime || "",
-            ).slice(0, 5),
-          )}
-          {!ultraCompact && duration != null && (
-            <span className="text-label-sm text-content-secondary font-bold">
-              ({duration} {t("listView.minuteShort")})
-            </span>
-          )}
-        </div>
+        />
       </div>
 
       <div className="relative z-10 mt-1.5 min-w-0">

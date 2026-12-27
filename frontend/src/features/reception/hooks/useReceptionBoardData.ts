@@ -36,7 +36,14 @@ export function useReceptionBoardData(boardDate?: string) {
     const handleMessage = (event: MessageEvent) => {
       try {
         const msg = JSON.parse(event.data);
-        if (msg.event?.startsWith("appointment_")) {
+        // Walk-in tickets live in the same board payload (`queue`) but are
+        // published under `walkin_updated`, which the appointment prefix
+        // never matched -- the queue stayed stale until the poll. Both
+        // families invalidate the same nested query.
+        if (
+          msg.event?.startsWith("appointment_") ||
+          msg.event?.startsWith("walkin_")
+        ) {
           queryClient.invalidateQueries({ queryKey: QUERY_KEYS.appointments });
         }
       } catch {

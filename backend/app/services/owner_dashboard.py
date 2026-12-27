@@ -28,6 +28,7 @@ from typing import Any
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.core.booking_status import holds_barber_time
 from app.core.clock import salon_day_bounds_utc, salon_now, utc_to_salon_naive
 from app.core.employee_rules import SERVICE_PROVIDER_JOB_TITLES
 from app.core.working_hours import day_key as working_day_key
@@ -196,10 +197,16 @@ def build_dashboard_stats(
     # 3. Net profit
     net_profit = today_revenue - today_expenses
 
-    # 4. Appointments scheduled in this period
+    # 4. Appointments scheduled in this period. Cancelled / auto-cancelled /
+    # no-show rows no longer own the barber's slot (`holds_barber_time`), so
+    # counting them inflated both this figure and the occupancy built from it:
+    # ten cancelled bookings read as a busy chair. The same predicate backs the
+    # partial unique index, so the report and the scheduler agree on what an
+    # appointment is.
     app_query = db.query(func.count(Appointment.id)).filter(
         Appointment.appointment_date >= start_day,
         Appointment.appointment_date <= end_day,
+        holds_barber_time(),
     )
     if employee_id:
         app_query = app_query.filter(Appointment.barber_id == employee_id)
@@ -322,6 +329,7 @@ def build_dashboard_stats(
         ).filter(
             Appointment.appointment_date >= week_first,
             Appointment.appointment_date <= today,
+            holds_barber_time(),
         )
         if employee_id:
             app_rows = app_rows.filter(Appointment.barber_id == employee_id)
@@ -334,7 +342,11 @@ def build_dashboard_stats(
             day_date = today - timedelta(days=i)
             day_key = day_date.isoformat()
             weekly_data.append({
+                # `name` stays for older clients; `date` is what lets the
+                # frontend localize the day instead of showing Arabic in an
+                # English UI (the weekday is a UI concern, not server data).
                 "name": weekday_map[day_date.weekday()],
+                "date": day_key,
                 "revenue": rev_by_day.get(day_key, 0.0),
                 "appointments": app_by_day.get(day_key, 0),
             })
@@ -350,12 +362,14 @@ def build_dashboard_stats(
                 day_rev_query = day_rev_query.filter(Invoice.barber_id == employee_id)
             day_revenue = float(day_rev_query.scalar() or 0)
             day_app_query = db.query(func.count(Appointment.id)).filter(
-                Appointment.appointment_date == day_date
+                Appointment.appointment_date == day_date,
+                holds_barber_time(),
             )
             if employee_id:
                 day_app_query = day_app_query.filter(Appointment.barber_id == employee_id)
             weekly_data.append({
                 "name": weekday_map[day_date.weekday()],
+                "date": day_date.isoformat(),
                 "revenue": day_revenue,
                 "appointments": day_app_query.scalar() or 0,
             })
@@ -384,7 +398,10 @@ def build_dashboard_stats(
         for r in svc_rows:
             pct = int(round(float(r.total or 0) / total_svc * 100))
             if pct > 0:
-                service_distribution.append({"name": r.service_name or "خدمة", "value": pct})
+                # A stable code, not Arabic display text: the fallback used to
+                # be the literal "خدمة", which leaked into an English UI and
+                # into CSV exports. The frontend owns localization.
+                service_distribution.append({"name": r.service_name or "unknown", "value": pct})
         if service_distribution:
             s_sum = sum(d["value"] for d in service_distribution)
             if s_sum != 100 and s_sum > 0:
@@ -416,6 +433,7 @@ def build_dashboard_stats(
         prev_app_query = db.query(func.count(Appointment.id)).filter(
             Appointment.appointment_date >= prev_start_day,
             Appointment.appointment_date <= prev_end_day,
+            holds_barber_time(),
         )
         if employee_id:
             prev_app_query = prev_app_query.filter(Appointment.barber_id == employee_id)
@@ -454,6 +472,10 @@ def build_dashboard_stats(
         ) = avgInvoiceTrend = occupancyTrend = None
 
     # 10. New customers this week (last 7 salon days, stored-clock bounds).
+    # `None` on failure, never 0: "no new customers" is a measurement this
+    # query did not make when it failed, and the UI renders None as an em
+    # dash ("—") while 0 renders as a real zero.
+    newCustomersThisWeek: int | None
     try:
         week_start_dt = salon_day_bounds_utc(today - timedelta(days=6))[0]
         new_cust_q = db.query(func.count(Customer.customer_id)).filter(
@@ -464,7 +486,7 @@ def build_dashboard_stats(
         newCustomersThisWeek = int(new_cust_q.scalar() or 0)
     except Exception:
         logger.exception("dashboard-stats: new-customers count unavailable")
-        newCustomersThisWeek = 0
+        newCustomersThisWeek = None
 
     return {
         "stats": {

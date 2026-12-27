@@ -6,6 +6,7 @@ import {
   BadgeCheck,
   Check,
   Coins,
+  Loader2,
   RotateCcw,
   ShieldCheck,
   X,
@@ -32,6 +33,7 @@ import {
   formatDurationShort,
 } from "@/features/daily-summary/utils";
 import { cn, formatMoneyExact, getInitials } from "@/lib/core/utils";
+import { useCashSettlementShiftDetail } from "@/hooks/useApi";
 import { salonTime } from "@/lib/format/salonTime";
 
 
@@ -259,7 +261,7 @@ function MovementList({
 }
 
 export function ShiftDetails({
-  shift,
+  shift: lightShift,
   labels,
   typeLabel,
   paymentLabel,
@@ -287,6 +289,12 @@ export function ShiftDetails({
   onClose?: () => void;
   mobile?: boolean;
 }) {
+  // The desk list ships the light summary; ledgers load on demand and
+  // fall back to the light row while in flight (meta fields are identical).
+  const detailQuery = useCashSettlementShiftDetail(lightShift.id);
+  const shift = detailQuery.data ?? lightShift;
+  const detailLoading = detailQuery.isLoading;
+
   const status = getSettlementStatus(shift);
   const counted = isShiftCounted(shift);
   const duration = calcShiftDurationMinutes(shift.opened_at, shift.closed_at);
@@ -441,21 +449,39 @@ export function ShiftDetails({
           </TabsContent>
 
           <TabsContent value="movements" className="mt-0">
-            <p className="mb-3 text-[11px] font-bold leading-relaxed text-content-secondary">
-              {labels.settlementMovementsHint}
-            </p>
-            <MovementList
-              shiftId={shift.id}
-              movements={shift.movements}
-              labels={labels}
-              typeLabel={typeLabel}
-              paymentLabel={paymentLabel}
-            />
+            {detailLoading && !detailQuery.data ? (
+              <div role="status" className="flex items-center gap-2 py-8 text-xs font-bold text-content-secondary">
+                <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+                {labels.archiveLoading}
+              </div>
+            ) : (
+              <>
+                <p className="mb-3 text-[11px] font-bold leading-relaxed text-content-secondary">
+                  {labels.settlementMovementsHint}
+                </p>
+                    <MovementList
+                  shiftId={shift.id}
+                  movements={shift.movements}
+                  labels={labels}
+                  typeLabel={typeLabel}
+                  paymentLabel={paymentLabel}
+                />
+              </>
+            )}
           </TabsContent>
 
           <TabsContent value="ledgers" className="mt-0 space-y-5">
-            <InvoiceList shift={shift} labels={labels} paymentLabel={paymentLabel} />
-            <ExpenseList shift={shift} labels={labels} />
+            {detailLoading && !detailQuery.data ? (
+              <div role="status" className="flex items-center gap-2 py-8 text-xs font-bold text-content-secondary">
+                <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+                {labels.archiveLoading}
+              </div>
+            ) : (
+              <>
+                <InvoiceList shift={shift} labels={labels} paymentLabel={paymentLabel} />
+                <ExpenseList shift={shift} labels={labels} />
+              </>
+            )}
           </TabsContent>
 
           <TabsContent value="audit" className="mt-0">

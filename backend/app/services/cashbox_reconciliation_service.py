@@ -130,7 +130,37 @@ def aggregates_usable(db: Session) -> bool:
     ledger_count = (
         db.query(func.count(CashTransaction.id)).filter(CashTransaction.is_voided == 0).scalar() or 0
     )
-    return int(agg_count) == int(ledger_count)
+    if int(agg_count) != int(ledger_count):
+        return False
+    # Equal counts are not enough: an aggregate with the right count and a
+    # wrong amount would feed the monthly rail a total that disagrees with the
+    # statement (which sums the ledger directly). Compare the signed totals
+    # per direction as well.
+    agg_in = (
+        db.query(func.coalesce(func.sum(CashboxDailyAggregate.total_amount), 0))
+        .filter(CashboxDailyAggregate.direction == "in")
+        .scalar()
+        or 0
+    )
+    agg_out = (
+        db.query(func.coalesce(func.sum(CashboxDailyAggregate.total_amount), 0))
+        .filter(CashboxDailyAggregate.direction == "out")
+        .scalar()
+        or 0
+    )
+    ledger_in = (
+        db.query(func.coalesce(func.sum(CashTransaction.amount), 0))
+        .filter(CashTransaction.is_voided == 0, CashTransaction.direction == "in")
+        .scalar()
+        or 0
+    )
+    ledger_out = (
+        db.query(func.coalesce(func.sum(CashTransaction.amount), 0))
+        .filter(CashTransaction.is_voided == 0, CashTransaction.direction == "out")
+        .scalar()
+        or 0
+    )
+    return _money(agg_in) - _money(agg_out) == _money(ledger_in) - _money(ledger_out)
 
 
 def reconcile_cashbox(db: Session) -> dict:

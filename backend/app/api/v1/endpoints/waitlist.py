@@ -3,9 +3,17 @@ from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status, Query, Response
 from pydantic import BaseModel
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.db.session import get_db
+from app.core.employee_rules import is_service_provider_job_title
+from app.core.rate_limit import rate_limit
+from app.services.appointments.slot_rules import (
+    coerce_slot_time,
+    ensure_available_slot,
+    translate_slot_integrity_error,
+)
 from app.models.waitlist_entry import WaitlistEntry
 from app.models.customer import Customer
 from app.models.employee import Employee
@@ -16,9 +24,13 @@ from app.schemas.waitlist_entry import (
     WaitlistEntryRead,
     WaitlistEntryUpdate,
 )
-from app.api.deps import require_cashier_manager_owner
+from app.api.deps import require_cashier_manager_owner, require_cashier_manager_owner_write
 
 router = APIRouter(prefix="/waitlist", tags=["Waitlist"])
+
+# Writes are throttled and gated by the explicit write role set: the read
+# alias admits accountants, who are read/audit only.
+WAITLIST_WRITE_LIMIT = rate_limit("waitlist-write", max_requests=120, window_seconds=60)
 
 
 def waitlist_eager_options() -> tuple:
@@ -123,11 +135,16 @@ def list_waitlist_entries(
     return [_waitlist_to_read(db, entry) for entry in query.offset(eff_offset).limit(eff_limit).all()]
 
 
-@router.post("", response_model=WaitlistEntryRead, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    response_model=WaitlistEntryRead,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(WAITLIST_WRITE_LIMIT)],
+)
 def create_waitlist_entry(
     payload: WaitlistEntryCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_cashier_manager_owner),
+    current_user: User = Depends(require_cashier_manager_owner_write),
 ):
     # Validate customer exists
     customer = db.query(Customer).filter(Customer.customer_id == payload.customer_id).first()
@@ -139,6 +156,11 @@ def create_waitlist_entry(
         barber = db.query(Employee).filter(Employee.id == payload.barber_id).first()
         if not barber:
             raise HTTPException(status_code=404, detail="الخبير غير موجود")
+        if not barber.is_active or not is_service_provider_job_title(barber.job_title):
+            raise HTTPException(
+                status_code=400,
+                detail="الموظف المحدد ليس مقدّم خدمة نشطًا",
+            )
 
     # Validate services if provided
     if payload.service_ids:
@@ -178,12 +200,16 @@ def get_waitlist_entry(
     return _waitlist_to_read(db, entry)
 
 
-@router.patch("/{entry_id}", response_model=WaitlistEntryRead)
+@router.patch(
+    "/{entry_id}",
+    response_model=WaitlistEntryRead,
+    dependencies=[Depends(WAITLIST_WRITE_LIMIT)],
+)
 def update_waitlist_entry(
     entry_id: int,
     payload: WaitlistEntryUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_cashier_manager_owner),
+    current_user: User = Depends(require_cashier_manager_owner_write),
 ):
     entry = db.query(WaitlistEntry).options(*waitlist_eager_options()).filter(WaitlistEntry.id == entry_id).first()
     if not entry:
@@ -196,6 +222,14 @@ def update_waitlist_entry(
     if payload.notes is not None:
         entry.notes = payload.notes
     if payload.barber_id is not None:
+        barber = db.query(Employee).filter(Employee.id == payload.barber_id).first()
+        if not barber:
+            raise HTTPException(status_code=404, detail="الخبير غير موجود")
+        if not barber.is_active or not is_service_provider_job_title(barber.job_title):
+            raise HTTPException(
+                status_code=400,
+                detail="الموظف المحدد ليس مقدّم خدمة نشطًا",
+            )
         entry.barber_id = payload.barber_id
 
     db.commit()
@@ -204,11 +238,15 @@ def update_waitlist_entry(
     return _waitlist_to_read(db, entry)
 
 
-@router.delete("/{entry_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{entry_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(WAITLIST_WRITE_LIMIT)],
+)
 def delete_waitlist_entry(
     entry_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_cashier_manager_owner),
+    current_user: User = Depends(require_cashier_manager_owner_write),
 ):
     entry = db.query(WaitlistEntry).options(*waitlist_eager_options()).filter(WaitlistEntry.id == entry_id).first()
     if not entry:
@@ -224,12 +262,16 @@ class ConvertToAppointmentPayload(BaseModel):
     appointment_time: str
 
 
-@router.post("/{entry_id}/convert", response_model=dict)
+@router.post(
+    "/{entry_id}/convert",
+    response_model=dict,
+    dependencies=[Depends(WAITLIST_WRITE_LIMIT)],
+)
 def convert_waitlist_to_appointment(
     entry_id: int,
     payload: ConvertToAppointmentPayload,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_cashier_manager_owner),
+    current_user: User = Depends(require_cashier_manager_owner_write),
 ):
     """Convert a waitlist entry to an actual appointment."""
     entry = db.query(WaitlistEntry).options(*waitlist_eager_options()).filter(WaitlistEntry.id == entry_id).first()
@@ -249,7 +291,8 @@ def convert_waitlist_to_appointment(
     # (`RecurrencePattern` in booking_enums.py is referenced by no code); when it
     # is built it belongs here, after `db.flush()` and alongside the
     # AppointmentService rows below.
-    from app.models.appointment import Appointment, AppointmentService
+    from app.models.appointment import Appointment
+    from app.models.appointment_service import AppointmentService
     
     import json
     service_ids = json.loads(entry.service_ids) if entry.service_ids else []
@@ -268,11 +311,35 @@ def convert_waitlist_to_appointment(
     if total_duration == 0:
         total_duration = 30
 
+    # The entry only says "wants these services": the chair, the slot and the
+    # shop hours were never checked on conversion, so a waiting ticket could
+    # land on top of a busy barber or outside opening hours (and a race
+    # surfaced as a 500). Same rules as every other booking write path.
+    barber = db.query(Employee).filter(Employee.id == payload.barber_id).first()
+    if barber is None:
+        raise HTTPException(status_code=404, detail="الخبير غير موجود")
+    if not barber.is_active or not (
+        is_service_provider_job_title(barber.job_title)
+        or str(barber.job_title or "").strip().lower() == "barber_assistant"
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="الموظف المحدد ليس مقدّم خدمة نشطًا ولا يمكن إسناد الموعد إليه",
+        )
+    appointment_time = coerce_slot_time(payload.appointment_time)
+    ensure_available_slot(
+        db,
+        barber_id=barber.id,
+        appointment_date=payload.appointment_date,
+        appointment_time=appointment_time,
+        duration_minutes=total_duration,
+    )
+
     appointment = Appointment(
         customer_id=entry.customer_id,
         barber_id=payload.barber_id,
         appointment_date=payload.appointment_date,
-        appointment_time=payload.appointment_time,
+        appointment_time=appointment_time,
         status="pending",
         notes=entry.notes,
         booking_source="shop",
@@ -301,7 +368,10 @@ def convert_waitlist_to_appointment(
     entry.status = "booked"
     entry.converted_to_appointment_id = appointment.id
 
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        translate_slot_integrity_error(db, exc)
 
     return {
         "message": "تم تحويل القيد إلى حجز بنجاح",

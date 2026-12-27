@@ -56,6 +56,25 @@ interface BarberQueueResponse {
   [key: string]: unknown;
 }
 
+/**
+ * Flatten the two queue buckets into the rows the board renders, marking
+ * which half of the day each row belongs to.
+ *
+ * A pure function so the dashboard and the workstation's picker derive the
+ * same rows from the same payload — the picker keeps its own filtering on
+ * top, but the base shape is not spelled out twice.
+ */
+export function deriveQueueRows(
+  data: BarberQueueResponse | undefined | null,
+): BarberQueueRow[] {
+  const waiting = Array.isArray(data?.waiting) ? data!.waiting! : [];
+  const completed = Array.isArray(data?.completed) ? data!.completed! : [];
+  return [
+    ...waiting.map((item) => ({ ...item, isWaiting: true })),
+    ...completed.map((item) => ({ ...item, isWaiting: false })),
+  ];
+}
+
 interface BarberDashboardData {
   stats: {
     todayCommission: number;
@@ -67,7 +86,6 @@ interface BarberDashboardData {
     presenceStatus: string | null;
     isCheckedIn: boolean;
   };
-  queue: BarberQueueRow[];
   projectedSalary: ProjectedSalary | null;
   performanceData: PerformanceDatum[];
 }
@@ -92,22 +110,42 @@ export const useBarberDashboard = () => {
   const [activeTab, setActiveTab] = useState("queue");
 
   /**
-   * Five calls, all independent. `earnings-summary` is what makes the weekly
+   * The queue, in its own query with a SHARED key (BRD-07).
+   *
+   * The workstation's customer picker reads the same `/barber/queue` — one
+   * live endpoint, two surfaces. Under one key with a live stale window, the
+   * second reader is served from cache instead of firing a second request in
+   * the same navigation; a socket event or an explicit refresh invalidates
+   * the shared entry and both surfaces move together.
+   */
+  const queueQuery = useQuery<BarberQueueResponse>({
+    queryKey: dashboardQueryKeys.barberQueue,
+    staleTime: LIVE_STALE_MS,
+    refetchInterval: 30_000,
+    queryFn: async () => {
+      const res = await barberService.getQueue();
+      return adaptObject<BarberQueueResponse>(res, {}) ?? {};
+    },
+  });
+
+  /**
+   * The rest of the dashboard, in one query as before.
+   *
+   * Four calls, all independent. `earnings-summary` is what makes the weekly
    * figure real; the two that are decorative (payroll projection, performance
    * history) keep their own fallbacks so a failure in one does not blank the
-   * queue the barber actually works from. `stats` and `queue` remain fatal —
-   * the page has an error state for those, which React Query surfaces through
-   * `query.error` while retaining any previous data on background failures.
+   * numbers. `stats` remains fatal — the page has an error state for it,
+   * which React Query surfaces through `query.error` while retaining any
+   * previous data on background failures.
    */
   const query = useQuery<BarberDashboardData>({
     queryKey: dashboardQueryKeys.barberDashboard,
     staleTime: LIVE_STALE_MS,
     refetchInterval: 30_000,
     queryFn: async () => {
-      const [statsRes, queueRes, projectedRes, performanceRes, weeklySummary] =
+      const [statsRes, projectedRes, performanceRes, weeklySummary] =
         await Promise.all([
           barberService.getStats(),
-          barberService.getQueue(),
           payrollService.expectedNet({}).catch(() => null),
           barberService.getPerformance().catch(() => ({ data: [] })),
           barberService
@@ -134,21 +172,8 @@ export const useBarberDashboard = () => {
         isCheckedIn: statsData.is_checked_in ?? false,
       };
 
-      const queueData = adaptObject<BarberQueueResponse>(queueRes, {}) ?? {};
-      const waitingQueue = Array.isArray(queueData?.waiting)
-        ? queueData.waiting
-        : [];
-      const completedQueue = Array.isArray(queueData?.completed)
-        ? queueData.completed
-        : [];
-      const barberQueue = [
-        ...waitingQueue.map((item) => ({ ...item, isWaiting: true })),
-        ...completedQueue.map((item) => ({ ...item, isWaiting: false })),
-      ];
-
       return {
         stats,
-        queue: barberQueue,
         projectedSalary: adaptObject<ProjectedSalary>(projectedRes, {}),
         performanceData: ((performanceRes?.data ?? []) as PerformanceDatum[]),
       };
@@ -161,17 +186,25 @@ export const useBarberDashboard = () => {
    * silently receives a `MouseEvent` there instead.
    */
   const fetchDashboardData = useCallback(async () => {
-    await queryClient.refetchQueries({
-      queryKey: dashboardQueryKeys.barberDashboard,
-      exact: true,
-    });
+    await Promise.all([
+      queryClient.refetchQueries({
+        queryKey: dashboardQueryKeys.barberDashboard,
+        exact: true,
+      }),
+      // The queue lives under its own (shared) key now — refresh it too or
+      // the board would keep showing the pre-refresh rows.
+      queryClient.refetchQueries({
+        queryKey: dashboardQueryKeys.barberQueue,
+        exact: true,
+      }),
+    ]);
   }, [queryClient]);
 
   /** Background refresh: React Query keeps the current data on screen while
    *  refetching, so unlike the old manual loader this never blanks the queue. */
   const refreshSilently = useCallback(() => {
     void queryClient.invalidateQueries({
-      queryKey: dashboardQueryKeys.barberDashboard,
+      queryKey: dashboardQueryKeys.root,
     });
   }, [queryClient]);
 
@@ -225,7 +258,9 @@ export const useBarberDashboard = () => {
   };
 
   const stats = query.data?.stats ?? EMPTY_STATS;
-  const queue = query.data?.queue ?? [];
+  // The queue is read from its own query so the workstation's picker shares
+  // the same cache entry (BRD-07).
+  const queue = deriveQueueRows(queueQuery.data);
   const projectedSalary = query.data?.projectedSalary ?? null;
   const performanceData = query.data?.performanceData ?? [];
 
@@ -250,10 +285,16 @@ export const useBarberDashboard = () => {
     stats,
     projectedSalary,
     performanceData,
-    loading: query.isLoading,
-    loadError: query.error
-      ? loadErrorMessage(query.error, "بيانات اللوحة")
-      : null,
+    // Both queries feed the board: the queue is the part the barber works
+    // from, so its failure is the page's failure.
+    loading: query.isLoading || queueQuery.isLoading,
+    loadError:
+      query.error || queueQuery.error
+        ? loadErrorMessage(
+            query.error ?? queueQuery.error,
+            "بيانات اللوحة",
+          )
+        : null,
     activeTab,
     setActiveTab,
     fetchDashboardData,

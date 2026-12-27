@@ -7,6 +7,7 @@ from pydantic.alias_generators import to_camel
 from pydantic import AliasChoices
 
 from app.core import employee_rules
+from app.core.clock import utc_to_salon_naive
 
 # Helper to accept both snake_case and camelCase
 def _camel_alias(field_name: str) -> str:
@@ -111,7 +112,7 @@ class EmployeeBase(BaseModel):
         the kind that quietly excludes them from renewal reminders forever."""
         if self.contract_end_date and self.hire_date:
             hired = (
-                self.hire_date.date()
+                utc_to_salon_naive(self.hire_date).date()
                 if isinstance(self.hire_date, datetime)
                 else self.hire_date
             )
@@ -350,7 +351,7 @@ class EmployeeUpdate(BaseModel):
         # stored value stands and the comparison only runs when both are given.
         if self.contract_end_date and self.hire_date:
             hired = (
-                self.hire_date.date()
+                utc_to_salon_naive(self.hire_date).date()
                 if isinstance(self.hire_date, datetime)
                 else self.hire_date
             )
@@ -415,6 +416,21 @@ class EmployeeListItem(BaseModel):
         populate_by_name=True,
         alias_generator=to_camel,
     )
+
+
+class EmployeeStaffPicker(EmployeeListItem):
+    """The `/barbers` row: staff-picker data without payroll or contact.
+
+    `/barbers` is open to every staff role, so a colleague's base salary and
+    personal phone must not ride along; owners and managers read the full
+    roster from `GET /employees`, which keeps the manage-employees gate.
+    Field-level ``exclude`` is used deliberately: this FastAPI/Pydantic
+    combination ignores ``response_model_exclude`` on list responses
+    (verified with a minimal app), while field exclusion survives aliasing.
+    """
+
+    phone_primary: Optional[str] = Field(default=None, exclude=True)
+    base_salary: Decimal = Field(default=Decimal("0"), exclude=True)
 
 
 class EmployeeArchiveRequest(BaseModel):

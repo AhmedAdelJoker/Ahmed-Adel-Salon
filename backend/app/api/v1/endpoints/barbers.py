@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Query, UploadFile, File
 from sqlalchemy.orm import Session, joinedload
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
+from decimal import Decimal
 from typing import Optional
 
 from app.db.session import get_db
@@ -12,7 +13,7 @@ from app.core.employee_rules import SERVICE_PROVIDER_JOB_TITLES
 from app.core.upload_security import delete_replaced_upload, validate_image
 from app.models.user import User
 from app.models.employee import Employee
-from app.schemas.employee import EmployeeListItem, EmployeeRead
+from app.schemas.employee import EmployeeStaffPicker
 from app.utils.media import process_image_content, get_upload_path
 
 router = APIRouter(prefix="/barbers", tags=["Barbers"])
@@ -31,7 +32,76 @@ class BarberProfileUpdate(BaseModel):
     commission_rate: Optional[float] = None
     avatar_url: Optional[str] = None
 
-@router.get("", response_model=list[EmployeeListItem])
+
+# Roles allowed to set payroll-editable fields on an employee record.
+_SUPERVISOR_ROLES = frozenset({"manager", "admin", "owner"})
+
+# What a barber may edit on their OWN record. `commission_rate` is absent on
+# purpose: it is a payroll input, so it stays behind manage-employees. A barber
+# who could set their own rate would inflate the commission rows, the earnings
+# summary and their payslip at once -- the sellotape fix is the mapping below,
+# not a hidden UI field.
+_BARBER_SELF_EDIT_FIELDS = frozenset(
+    {"full_name", "phone", "address", "bio", "avatar_url"}
+)
+
+# Columns a barber-self edit maps to. Kept separate from the supervisor
+# mapping so the two paths cannot be silently merged by a future edit.
+_BARBER_SELF_MAPPING = {
+    "full_name": "full_name",
+    "phone": "phone_primary",
+    "address": "detailed_address",
+    "bio": "bio_ar",
+    "avatar_url": "profile_image_url",
+}
+
+_SUPERVISOR_MAPPING = {
+    "full_name": "full_name",
+    "phone": "phone_primary",
+    "address": "detailed_address",
+    "bio": "bio_ar",
+    "commission_rate": "commission_rate",
+    "avatar_url": "profile_image_url",
+}
+
+_COMMISSION_RATE_MAX = Decimal("100")
+
+
+class BarberProfileRead(BaseModel):
+    """Contact-level profile for `GET /barbers/{id}`.
+
+    `EmployeeRead` is a payroll record -- base_salary, bank_account,
+    national_id. This route admits every staff role, so a non-supervisor
+    caller receives this reduced shape instead. Same reasoning as
+    `EmployeeStaffPicker` on the list route, applied to the detail route.
+    """
+
+    id: int
+    full_name: str
+    display_name: Optional[str] = None
+    phone_primary: Optional[str] = None
+    email: Optional[str] = None
+    bio_ar: Optional[str] = None
+    detailed_address: Optional[str] = None
+    profile_image_url: Optional[str] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class BarberSelfProfileRead(BarberProfileRead):
+    """A barber's own row: the profile page shows the commission rate.
+
+    Read-only on the client and write-locked on the server -- the fact of the
+    rate is theirs to see, the number is the shop's to set.
+    """
+
+    commission_rate: Optional[Decimal] = None
+
+# Staff picker, not a payroll surface: any staff member may call this, so the
+# salary and personal phone of every colleague must not ride along.
+# EmployeeStaffPicker excludes them at the field level; owners and managers
+# read the full roster from GET /employees behind the manage-employees gate.
+@router.get("", response_model=list[EmployeeStaffPicker])
 def list_barbers(
     limit: int = Query(100, ge=1, le=2000),
     offset: int = Query(0, ge=0),
@@ -55,39 +125,88 @@ def list_barbers(
         
     return barbers
 
-@router.get("/{barber_id}", response_model=EmployeeRead)
+@router.get("/{barber_id}")
 def get_barber(
     barber_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_any_staff),
 ):
+    """
+    Employee detail, shaped by who is asking.
+
+    This used to answer with the full `EmployeeRead` for every staff role:
+    `require_any_staff` admits cashiers and accountants too, so any of them
+    could read any colleague's base_salary, bank_account and national_id by
+    looping the id. The list route had already solved this with
+    `EmployeeStaffPicker`; the detail route was the remaining hole.
+
+    - owner/manager/admin: the full record (they run payroll/HR).
+    - a barber: their own row only, with the commission rate they must see
+      on their profile page (display-only; the PUT below refuses it).
+    - everyone else: the contact-level `BarberProfileRead`.
+    """
     barber = db.query(Employee).options(joinedload(Employee.services)).filter(Employee.id == barber_id).first()
     if not barber:
         raise HTTPException(status_code=404, detail="الموظف غير موجود")
-    return barber
 
-@router.put("/{barber_id}", response_model=EmployeeRead)
+    role = getattr(current_user, "role", None)
+    resolved = current_user.barber_id or current_user.employee_id
+    if role in _SUPERVISOR_ROLES:
+        return barber
+
+    if role == "barber":
+        if resolved != barber_id:
+            # Same ownership rule the PUT enforces: a barber reads exactly
+            # their own record.
+            raise HTTPException(status_code=403, detail="غير مصرح لك بعرض هذا الملف")
+        return BarberSelfProfileRead.model_validate(barber)
+
+    return BarberProfileRead.model_validate(barber)
+
+@router.put("/{barber_id}")
 def update_barber_profile(
     barber_id: int,
     payload: BarberProfileUpdate,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_barber_or_manager),
 ):
+    """
+    Update an employee's contact profile.
+
+    A barber may edit their own row, but never its payroll inputs: the old
+    mapping applied every payload field to the employee, so a barber could
+    set their own `commission_rate` and print commission that no supervisor
+    approved. Payroll fields are now supervisor-only, and a supervisor's
+    rate is range-checked instead of being trusted to the UI.
+    """
     barber = db.query(Employee).filter(Employee.id == barber_id).first()
     if not barber:
         raise HTTPException(status_code=404, detail="الموظف غير موجود")
-    if current_user.role == "barber":
+
+    role = getattr(current_user, "role", None)
+    if role == "barber":
         resolved = current_user.barber_id or current_user.employee_id
         if resolved != barber_id:
             raise HTTPException(status_code=403, detail="غير مصرح لك بتعديل هذا الملف")
-    mapping = {
-        "full_name": "full_name",
-        "phone": "phone_primary",
-        "address": "detailed_address",
-        "bio": "bio_ar",
-        "commission_rate": "commission_rate",
-        "avatar_url": "profile_image_url",
-    }
+        if payload.commission_rate is not None:
+            raise HTTPException(
+                status_code=403,
+                detail="معدل العمولة يُحدد من إدارة الموارد البشرية فقط",
+            )
+        mapping = _BARBER_SELF_MAPPING
+    else:
+        mapping = _SUPERVISOR_MAPPING
+        if payload.commission_rate is not None:
+            try:
+                rate = Decimal(str(payload.commission_rate))
+            except Exception:
+                rate = None
+            if rate is None or not (Decimal("0") <= rate <= _COMMISSION_RATE_MAX):
+                raise HTTPException(
+                    status_code=422,
+                    detail="معدل العمولة يجب أن يكون بين 0 و 100",
+                )
+
     previous_image_url = barber.profile_image_url
     for field, col in mapping.items():
         value = getattr(payload, field, None)
@@ -95,6 +214,10 @@ def update_barber_profile(
             setattr(barber, col, value)
     db.commit()
     db.refresh(barber)
+
+    if role == "barber":
+        # Do not hand a barber back their own payroll record as a "success".
+        return BarberSelfProfileRead.model_validate(barber)
 
     # Same replaced-photo cleanup as the upload and HR-update routes: only
     # when the avatar actually changed and nothing else references the file.

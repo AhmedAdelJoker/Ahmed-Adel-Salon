@@ -3,7 +3,8 @@
 All aggregation logic lives in `app.services.owner_dashboard` so it can be
 tested without HTTP. This router owns only what is HTTP-shaped: period /
 employee validation, the short-TTL report cache (keyed on the settings
-version because the payload embeds the monthly target), and the ETag.
+version because the payload embeds the monthly target), the ETag and its
+conditional revalidation, and a light read quota.
 """
 
 import logging
@@ -12,8 +13,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy.orm import Session
 
 from app.core.clock import salon_now
+from app.core.rate_limit import rate_limit
 from app.db.session import get_db
-from app.api.deps import require_owner_or_manager
+from app.api.deps import ensure_page_access, require_owner_manager_or_accountant
 from app.models.business_settings import BusinessSettings
 from app.models.employee import Employee
 from app.models.user import User
@@ -28,7 +30,32 @@ logger = logging.getLogger(__name__)
 ALLOWED_PERIODS = ("today", "yesterday", "week", "month", "year")
 
 
-@router.get("/dashboard-stats", response_model=OwnerDashboardStatsRead)
+def _with_etag(request: Request, response: Response, payload):
+    """Return `payload` with an ETag, or 304 when the client already has it.
+
+    The header used to be attached and never read. A 304 is only sent to a
+    client that opted in with `If-None-Match`; the React app never sends it, so
+    its axios layer cannot receive one (a browser's own HTTP cache handles
+    conditional requests transparently when it adds the header itself).
+    """
+    etag = report_cache.etag_for(payload)
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=304, headers={"ETag": etag})
+    response.headers["ETag"] = etag
+    return payload
+
+
+@router.get(
+    "/dashboard-stats",
+    response_model=OwnerDashboardStatsRead,
+    # The full financial summary of the salon is expensive to compute and polled
+    # by every owner/manager screen; a light per-client quota keeps a scripted
+    # hot loop from turning that into CPU exhaustion. 60/min is far above real
+    # use (the page polls twice a minute at most).
+    dependencies=[
+        Depends(rate_limit("owner-dashboard-stats", max_requests=60, window_seconds=60))
+    ],
+)
 def get_dashboard_stats(
     request: Request,
     response: Response,
@@ -36,8 +63,13 @@ def get_dashboard_stats(
     period: str | None = Query(None),
     employee_id: int | None = Query(None),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
+    # The role gate is not enough: a per-user revocation of `/owner` (which the
+    # React router already honours) must also stop direct API reads of the
+    # salon's full financial figures.
+    ensure_page_access(current_user, "/owner")
+
     # Compat: the frontend sends ?period=week, legacy clients ?scope=today.
     raw_scope = scope or period
     effective_scope = (raw_scope or "today").lower()
@@ -76,8 +108,7 @@ def get_dashboard_stats(
     )
     cached = report_cache.get(cache_key)
     if cached is not None:
-        response.headers["ETag"] = report_cache.etag_for(cached)
-        return cached
+        return _with_etag(request, response, cached)
 
     payload = build_dashboard_stats(db, effective_scope, employee_id, today=today)
 
@@ -86,5 +117,4 @@ def get_dashboard_stats(
     # sale -- it only lets an unchanged period be answered from cache
     # between polls.
     report_cache.set(cache_key, payload, ttl_seconds=50)
-    response.headers["ETag"] = report_cache.etag_for(payload)
-    return payload
+    return _with_etag(request, response, payload)

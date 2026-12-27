@@ -4,6 +4,7 @@ import {
   Check,
   Contrast,
   Gauge,
+  LayoutDashboard,
   MonitorSmartphone,
   Palette,
   RotateCcw,
@@ -23,9 +24,10 @@ import {
 } from "@/context/AppearanceContext";
 import {
   usePreferences,
+  type BarberHomeStyle,
   type ThemePreference,
 } from "@/context/PreferencesContext";
-import { SettingsSection } from "@/features/settings/components/SettingsSection";
+import { SettingsSection } from "@/features/settings";
 import { cn } from "@/lib/core/utils";
 
 /**
@@ -181,8 +183,17 @@ function Segmented<T extends string>({
   );
 }
 
+/** Local-only barber home variants (no backend schema entry for these). */
+const BARBER_HOME_STYLE_OPTIONS: readonly BarberHomeStyle[] = [
+  "enterprise",
+  "premium",
+];
+
 export function AppearanceTab() {
   const { t } = useTranslation("appearance");
+  // Labels live in the dashboards namespace so this control adds no new
+  // locale file and stays beside the keys the barber home itself uses.
+  const { t: td } = useTranslation("dashboards");
   const {
     accent,
     density,
@@ -195,8 +206,14 @@ export function AppearanceTab() {
     reset,
     prefersReducedMotion,
   } = useAppearance();
-  const { theme, resolvedTheme, loading: preferencesLoading, setTheme } =
-    usePreferences();
+  const {
+    theme,
+    resolvedTheme,
+    loading: preferencesLoading,
+    setTheme,
+    barberHomeStyle,
+    setBarberHomeStyle,
+  } = usePreferences();
 
   const [themeSaving, setThemeSaving] = useState(false);
   const [themeSaveFailed, setThemeSaveFailed] = useState(false);
@@ -322,6 +339,27 @@ export function AppearanceTab() {
             {t("saveFailed")}
           </p>
         ) : null}
+      </SettingsSection>
+
+      {/* Design B (premium) is a local-only layout choice: the labels live in
+          the dashboards namespace because they describe the barber home, and
+          the value never leaves this device (no `/preferences` field). */}
+      <SettingsSection
+        id="appearance-barber-home"
+        icon={LayoutDashboard}
+        title={td("barber.homeStyle.title")}
+        subtitle={td("barber.homeStyle.description")}
+      >
+        <Segmented
+          label={td("barber.homeStyle.title")}
+          options={BARBER_HOME_STYLE_OPTIONS}
+          value={barberHomeStyle}
+          onChange={setBarberHomeStyle}
+          describe={(option) => ({
+            label: td(`barber.homeStyle.${option}`),
+            hint: td(`barber.homeStyle.${option}Hint`),
+          })}
+        />
       </SettingsSection>
 
       <SettingsSection

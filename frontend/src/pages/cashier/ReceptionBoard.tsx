@@ -4,58 +4,74 @@ import { toast } from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { PageShell } from "@/components/shared/PageShell";
+import InlineNotice from "@/components/shared/InlineNotice";
 import { showUndoToast } from "@/lib/core/undoToast";
+import { getApiErrorMessage } from "@/lib/core/utils";
+import { getToday } from "@/lib/format/date";
+import { useAuth } from "@/context/AuthContext";
+import { canAssignBarber, canMoveTo } from "@/features/reception/utils/actionGuard";
+import { isServiceProviderJobTitle } from "@/features/hr/utils/helpers";
 import {
   useEmployees,
   useUpdateAppointmentStatus,
   useAssignBarber,
+  useServices,
 } from "@/hooks/useAppointments";
 import {
+  CLOSING_STATUSES,
   COLUMNS,
   useReceptionBoard,
   useReceptionBoardData,
-  useFastClientForm,
   ReceptionHeader,
   ReceptionKpis,
   ReceptionToolbar,
   DonePanel,
   ReceptionKanbanBoard,
-  FastClientDialog,
   ReceptionActionDialogs,
   ReceptionDetailsDrawer,
+  WalkInQueuePanel,
+  WalkInTicketDialog,
 } from "@/features/reception";
 import type {
   BarberOption,
   BoardColumnKey,
   BoardStageKey,
   ReceptionAppointment,
+  ServiceOption,
+  WalkInQueueEntry,
 } from "@/features/reception/types";
-
-/** Local (salon-device) today as YYYY-MM-DD for the board date picker. */
-function todayIso(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(
-    now.getDate(),
-  ).padStart(2, "0")}`;
-}
+import {
+  assignWalkInTicket,
+  callWalkInTicket,
+  cancelWalkInTicket,
+  convertWalkInTicket,
+  createWalkInTicket,
+  startWalkInService,
+} from "@/features/reception/api";
+import type { WalkInTicketPayload } from "@/features/reception/api";
 
 /**
  * Reception board page — composition only.
  *
- * Data/socket/polling: useReceptionBoardData. Fast-client form:
- * useFastClientForm. Filtering/grouping: useReceptionBoard. This file keeps
- * only dialog state and the status-change handlers (with undo).
+ * Data/socket/polling: useReceptionBoardData. Walk-in entry: the queue ticket
+ * dialog (the single walk-in front door; the old fast-client form duplicated
+ * it and bypassed the queue). Filtering/grouping: useReceptionBoard. This file
+ * keeps only dialog state and the status-change handlers (with undo).
  */
 export default function ReceptionBoard() {
   const { t } = useTranslation("reception");
+  const { user } = useAuth();
   const navigate = useNavigate();
-  const [boardDate, setBoardDate] = useState<string>(todayIso);
+  // Salon-clock today, not the browser's UTC date: a device on another
+  // timezone must open the same day the server books (REC-19).
+  const [boardDate, setBoardDate] = useState<string>(getToday);
   const [activeColumn, setActiveColumn] = useState<BoardColumnKey>("waiting");
   const [assigningAppt, setAssigningAppt] = useState<ReceptionAppointment | null>(null);
   const [cancelAppt, setCancelAppt] = useState<ReceptionAppointment | null>(null);
   const [detailsAppt, setDetailsAppt] = useState<ReceptionAppointment | null>(null);
 
   const {
+    boardData,
     counts,
     appointments,
     walkInQueue,
@@ -67,16 +83,26 @@ export default function ReceptionBoard() {
     refresh,
   } = useReceptionBoardData(boardDate);
 
-  const fastClient = useFastClientForm();
-
   const { data: barbersRaw = [] } = useEmployees();
-  // Unnamed roster rows cannot label a picker or a card; keep one filtered
-  // list for the toolbar, fast-client and reassign dialogs alike.
+  // Unnamed roster rows cannot label a picker or a card, and non-provider
+  // staff can no longer be assigned by the server: keep one filtered list
+  // for the toolbar, queue and reassign dialogs alike (REC-10).
   const barbers = useMemo<BarberOption[]>(
     () =>
-      (barbersRaw as BarberOption[]).filter(
-        (b) => typeof b.display_name === "string" && b.display_name.trim(),
-      ),
+      (
+        barbersRaw as unknown as Array<
+          BarberOption & { displayName?: string | null; jobTitle?: string | null }
+        >
+      )
+        .map((b) => ({
+          ...b,
+          display_name: b.display_name ?? b.displayName ?? null,
+          job_title: b.job_title ?? b.jobTitle ?? null,
+        }))
+        .filter(
+          (b) => typeof b.display_name === "string" && b.display_name.trim(),
+        )
+        .filter((b) => !b.job_title || isServiceProviderJobTitle(b.job_title)),
     [barbersRaw],
   );
 
@@ -117,6 +143,36 @@ export default function ReceptionBoard() {
     };
   }, [counts, kpis]);
 
+  // Column headers show the filtered list; the server count rides alongside
+  // only when a filter hides rows, so "3 / 8" is never mistaken for a total
+  // that disagrees with the KPI strip (REC-22).
+  const serverCounts = useMemo(
+    () =>
+      counts
+        ? {
+            waiting: counts.waiting,
+            in_service: counts.in_service,
+            review: counts.review,
+            cashier: counts.cashier,
+          }
+        : undefined,
+    [counts],
+  );
+
+  // Done panel revenue follows the done list it renders (the server total
+  // described the unfiltered day while the list was filtered).
+  const doneRevenue = useMemo(
+    () =>
+      doneList.reduce(
+        (sum, item) => sum + Number(item.total_estimated_price || 0),
+        0,
+      ),
+    [doneList],
+  );
+
+  const hasCachedBoard =
+    Boolean(boardData) || appointments.length > 0 || walkInQueue.length > 0;
+
   const handleEdit = useCallback(
     (appt: ReceptionAppointment) => {
       navigate("/appointments?view=list", { state: { editAppointmentId: appt.id } });
@@ -124,37 +180,75 @@ export default function ReceptionBoard() {
     [navigate],
   );
 
+  // Hand the appointment to the till: POS reads `bookingId` from location
+  // state (lib/navigation handoff contract) and preloads the cart. Issuing an
+  // invoice from the board itself would skip payment, discounts, shift and
+  // printing, so the board only opens the POS surface.
+  const handleOpenPOS = useCallback(
+    (appt: ReceptionAppointment) => {
+      setDetailsAppt(null);
+      navigate("/pos", {
+        state: {
+          bookingId: appt.id,
+          customerId: appt.customer_id,
+          barberId: appt.barber_id,
+          services: appt.services,
+        },
+      });
+    },
+    [navigate],
+  );
+
   const handleUpdateStatus = useCallback(
     async (apptId: number, newStatus: string) => {
+      // One request at a time: a rapid double click must not fire twice.
+      if (statusMutation.isPending) return;
       const previous = appointments.find((a) => Number(a.id) === Number(apptId));
       const previousStatus = previous
         ? String(previous.status || "").toLowerCase()
         : "";
       try {
-        await statusMutation.mutateAsync({ id: apptId, status: newStatus });
-        if (previousStatus && previousStatus !== String(newStatus).toLowerCase()) {
-          showUndoToast(t("board.refresh"), async () => {
+        await statusMutation.mutateAsync({
+          id: apptId,
+          status: newStatus,
+          // The version the board rendered: a concurrent edit of the same
+          // appointment becomes a 409 instead of silently overwriting it.
+          version: previous?.version,
+        });
+        const nextStatus = String(newStatus).toLowerCase();
+        // Undo is only promised when the reverse move is guaranteed to be
+        // accepted: from open states the transition table allows any status,
+        // but a closing move (finished/released) is one-way. Showing Undo
+        // there was a toast that could only fail (REC-02).
+        if (
+          previousStatus &&
+          previousStatus !== nextStatus &&
+          !CLOSING_STATUSES.has(nextStatus)
+        ) {
+          showUndoToast(t("board.status_updated_undo"), async () => {
             try {
               await statusMutation.mutateAsync({
                 id: apptId,
                 status: previousStatus,
               });
             } catch {
-              toast.error(t("board.error_message"));
+              toast.error(t("board.status_failed"));
             }
           });
         } else {
-          toast.success(t("board.refresh"));
+          toast.success(t("board.status_updated"));
         }
         setDetailsAppt(null);
       } catch (error) {
-        const apiErr = error as { response?: { data?: { detail?: unknown } } };
-        toast.error(
-          (apiErr?.response?.data?.detail as string) || t("board.error_message"),
-        );
+        toast.error(getApiErrorMessage(error, t("board.status_failed")));
+        // A version conflict means this screen is stale: reload so the next
+        // attempt carries the current version.
+        if ((error as { code?: string })?.code === "APPOINTMENT_VERSION_CONFLICT") {
+          refresh();
+        }
       }
     },
-    [appointments, statusMutation, t],
+    [appointments, statusMutation, t, refresh],
   );
 
   const handleDrop = useCallback(
@@ -164,26 +258,38 @@ export default function ReceptionBoard() {
       if (!apptId) return;
       const col = COLUMNS.find((c) => c.key === columnKey);
       if (!col) return;
+      const appt = appointments.find((a) => Number(a.id) === Number(apptId));
+      // Same guards the card/menu use: a drop the server would refuse is
+      // refused here with a reason, instead of a 403/409 toast after the fact.
+      if (appt && !canMoveTo(user?.role, appt.status, col.targetStatus)) {
+        toast.error(t("board.move_blocked"));
+        return;
+      }
       handleUpdateStatus(Number(apptId), col.targetStatus);
     },
-    [handleUpdateStatus, setDropCol, setDraggingId],
+    [appointments, handleUpdateStatus, setDropCol, setDraggingId, t, user?.role],
   );
 
   const handleReassignBarber = async (apptId: number, barberId: number | string) => {
+    if (assignMutation.isPending) return;
     try {
       await assignMutation.mutateAsync({
         appointmentId: apptId,
         employeeId: Number(barberId),
+        version: assigningAppt?.version,
       });
       toast.success(t("board.reassigned_success"));
       setAssigningAppt(null);
-    } catch {
-      toast.error(t("board.reassigned_failed"));
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, t("board.reassigned_failed")));
+      if ((error as { code?: string })?.code === "APPOINTMENT_VERSION_CONFLICT") {
+        refresh();
+      }
     }
   };
 
   const confirmCancel = async () => {
-    if (!cancelAppt) return;
+    if (!cancelAppt || statusMutation.isPending) return;
     try {
       await statusMutation.mutateAsync({
         id: cancelAppt.id,
@@ -198,21 +304,118 @@ export default function ReceptionBoard() {
 
   const handleSelectStage = useCallback(
     (stage: BoardStageKey) => {
+      const reduceMotion =
+        typeof window !== "undefined" &&
+        window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      const behavior: ScrollBehavior = reduceMotion ? "auto" : "smooth";
       if (stage === "done") {
         setShowDone(true);
         requestAnimationFrame(() =>
           document
             .getElementById("done-panel")
-            ?.scrollIntoView({ behavior: "smooth", block: "nearest" }),
+            ?.scrollIntoView({ behavior, block: "nearest" }),
         );
         return;
       }
       setActiveColumn(stage);
       document
         .getElementById(`board-col-${stage}`)
-        ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        ?.scrollIntoView({ behavior, block: "nearest" });
     },
     [setShowDone],
+  );
+
+  const [walkInBusyId, setWalkInBusyId] = useState<number | null>(null);
+  const [ticketOpen, setTicketOpen] = useState(false);
+  const [ticketSaving, setTicketSaving] = useState(false);
+  const { data: services = [] } = useServices();
+
+  const runWalkInAction = useCallback(
+    async (entryId: number, action: () => Promise<unknown>, successKey: string) => {
+      setWalkInBusyId(entryId);
+      try {
+        await action();
+        toast.success(t(successKey));
+        refresh();
+      } catch (error) {
+        toast.error(getApiErrorMessage(error, t("board.walkin_failed")));
+      } finally {
+        setWalkInBusyId(null);
+      }
+    },
+    [refresh, t],
+  );
+
+  const handleWalkInCall = useCallback(
+    (entry: WalkInQueueEntry) => {
+      void runWalkInAction(
+        entry.id,
+        () => callWalkInTicket(entry.id),
+        "board.walkin_called",
+      );
+    },
+    [runWalkInAction],
+  );
+
+  const handleWalkInAssign = useCallback(
+    (entry: WalkInQueueEntry, barberId: number) => {
+      void runWalkInAction(
+        entry.id,
+        () => assignWalkInTicket(entry.id, barberId),
+        "board.walkin_assigned",
+      );
+    },
+    [runWalkInAction],
+  );
+
+  const handleWalkInStart = useCallback(
+    (entry: WalkInQueueEntry) => {
+      void runWalkInAction(
+        entry.id,
+        () => startWalkInService(entry.id),
+        "board.walkin_started",
+      );
+    },
+    [runWalkInAction],
+  );
+
+  const handleWalkInConvert = useCallback(
+    (entry: WalkInQueueEntry) => {
+      void runWalkInAction(
+        entry.id,
+        () => convertWalkInTicket(entry.id),
+        "board.walkin_converted",
+      );
+    },
+    [runWalkInAction],
+  );
+
+  const handleWalkInCancel = useCallback(
+    (entry: WalkInQueueEntry) => {
+      void runWalkInAction(
+        entry.id,
+        () => cancelWalkInTicket(entry.id),
+        "board.walkin_cancelled",
+      );
+    },
+    [runWalkInAction],
+  );
+
+  const handleCreateTicket = useCallback(
+    async (payload: WalkInTicketPayload) => {
+      setTicketSaving(true);
+      try {
+        await createWalkInTicket(payload);
+        toast.success(t("board.walkin_created"));
+        setTicketOpen(false);
+        refresh();
+      } catch (error) {
+        toast.error(getApiErrorMessage(error, t("board.walkin_failed")));
+      } finally {
+        setTicketSaving(false);
+      }
+    },
+    [refresh, t],
   );
 
   const columnLists = {
@@ -223,14 +426,16 @@ export default function ReceptionBoard() {
   };
 
   // ---- Error UI ----
-  if (errorMessage) {
+  // A transient query error with cached rows must not wipe the board: keep
+  // the last good data on screen and surface a retry banner instead (REC-08).
+  if (errorMessage && !hasCachedBoard) {
     return (
       <PageShell className="relative">
         <ReceptionHeader
           connected={connected}
           appointmentsFetching={false}
           onRefresh={refresh}
-          onNewClient={() => fastClient.setOpen(true)}
+          onNewTicket={() => setTicketOpen(true)}
           updatedAt={updatedAt}
         />
         <div className="flex flex-col items-center justify-center min-h-[60vh] text-center p-6 sm:p-12">
@@ -262,39 +467,39 @@ export default function ReceptionBoard() {
         connected={connected}
         appointmentsFetching={isFetching}
         onRefresh={refresh}
-        onNewClient={() => fastClient.setOpen(true)}
+        onNewTicket={() => setTicketOpen(true)}
         updatedAt={updatedAt}
       />
 
-      <ReceptionKpis kpis={kpisDisplay} onSelectStage={handleSelectStage} />
-
-      {walkInQueue.length > 0 && (
-        <section
-          aria-label={t("board.walkin_title", { count: walkInQueue.length })}
-          className="rounded-2xl border border-line/60 bg-raised p-3 shadow-sm"
-        >
-          <h3 className="mb-2 text-xs font-black text-content">
-            {t("board.walkin_title", { count: walkInQueue.length })}
-          </h3>
-          <div className="flex flex-wrap gap-2">
-            {walkInQueue.map((entry) => (
-              <span
-                key={entry.id}
-                className="inline-flex items-center gap-2 rounded-xl border border-line/50 bg-sunken px-2.5 py-1.5 text-[11px] font-bold text-content-secondary"
-              >
-                <span className="font-black tabular-nums text-content" dir="ltr">
-                  {entry.ticket_no}
-                </span>
-                <span className="text-content">{entry.customer_name || "—"}</span>
-                {entry.service_name && <span>· {entry.service_name}</span>}
-                <span className="text-accent">
-                  {t(`board.queue_${entry.status}`, { defaultValue: entry.status })}
-                </span>
-              </span>
-            ))}
+      {errorMessage && (
+        <InlineNotice tone="error">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="min-w-0">
+              {t("board.stale_banner")}
+            </span>
+            <button
+              type="button"
+              onClick={refresh}
+              className="h-9 shrink-0 rounded-lg border border-danger/30 bg-raised px-3 text-label-sm font-black text-danger transition-colors hover:bg-danger/10"
+            >
+              {t("board.error_retry")}
+            </button>
           </div>
-        </section>
+        </InlineNotice>
       )}
+
+      <ReceptionKpis kpis={kpisDisplay} onSelectStage={handleSelectStage} />
+      <WalkInQueuePanel
+        entries={walkInQueue}
+        barbers={barbers}
+        canManage={canAssignBarber(user?.role)}
+        busyId={walkInBusyId}
+        onCall={handleWalkInCall}
+        onAssign={handleWalkInAssign}
+        onStart={handleWalkInStart}
+        onConvert={handleWalkInConvert}
+        onCancel={handleWalkInCancel}
+      />
 
       <ReceptionToolbar
         searchTerm={searchTerm}
@@ -324,35 +529,15 @@ export default function ReceptionBoard() {
         onReassign={setAssigningAppt}
         onUpdateStatus={handleUpdateStatus}
         onOpenDetails={setDetailsAppt}
+        onOpenPOS={handleOpenPOS}
         activeColumn={activeColumn}
         onColumnChange={setActiveColumn}
+        serverCounts={serverCounts}
       />
 
-      <DonePanel show={showDone} list={doneList} revenue={kpisDisplay.revenue} />
+      <DonePanel show={showDone} list={doneList} revenue={doneRevenue} />
 
       {/* ── MODALS ── */}
-      <FastClientDialog
-        open={fastClient.open}
-        onOpenChange={fastClient.setOpen}
-        fastClientData={fastClient.data}
-        setFastClientData={fastClient.setData}
-        foundCustomer={fastClient.foundCustomer}
-        isSearchingCustomer={fastClient.isSearchingCustomer}
-        activeCategory={fastClient.activeCategory}
-        setActiveCategory={fastClient.setActiveCategory}
-        categories={fastClient.categories}
-        filteredServices={fastClient.filteredServices}
-        toggleService={fastClient.toggleService}
-        totalPrice={fastClient.totalPrice}
-        totalDuration={fastClient.totalDuration}
-        barbers={barbers}
-        appointmentTime={fastClient.data.appointmentTime}
-        onTimeChange={fastClient.handleTimeChange}
-        onSubmit={fastClient.handleSubmit}
-        saving={fastClient.saving}
-        t={t}
-      />
-
       <ReceptionActionDialogs
         assigningAppt={assigningAppt}
         setAssigningAppt={setAssigningAppt}
@@ -361,7 +546,8 @@ export default function ReceptionBoard() {
         cancelAppt={cancelAppt}
         setCancelAppt={setCancelAppt}
         onConfirmCancel={confirmCancel}
-        t={t}
+        assigning={assignMutation.isPending}
+        cancelling={statusMutation.isPending}
       />
 
       <ReceptionDetailsDrawer
@@ -378,6 +564,16 @@ export default function ReceptionBoard() {
           setAssigningAppt(appt);
         }}
         onUpdateStatus={handleUpdateStatus}
+        onOpenPOS={handleOpenPOS}
+      />
+
+      <WalkInTicketDialog
+        open={ticketOpen}
+        onOpenChange={setTicketOpen}
+        barbers={barbers}
+        services={services as ServiceOption[]}
+        onSubmit={(payload) => void handleCreateTicket(payload)}
+        saving={ticketSaving}
       />
     </PageShell>
   );

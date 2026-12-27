@@ -16,6 +16,11 @@ class ProfileRead(BaseModel):
     profile_image_url: Optional[str] = None
     display_name: Optional[str] = None
     bio_ar: Optional[str] = None
+    address: Optional[str] = None
+    # Read-only on this surface: the commission rate is a payroll input owned
+    # by HR, shown to the barber for information only. Writable paths are the
+    # manage-employees routes, never /profile.
+    commission_rate: Optional[float] = None
     totp_enabled: bool = False
     # Per-user page-access overrides consumed by the route guard, sidebar and
     # command palette. Absent/None means "role defaults apply".
@@ -29,6 +34,7 @@ class ProfileUpdate(BaseModel):
     email: Optional[EmailStr] = Field(default=None)
     display_name: Optional[str] = Field(default=None, max_length=255)
     bio_ar: Optional[str] = Field(default=None)
+    address: Optional[str] = Field(default=None, max_length=500)
 
     @field_validator("email", mode="before")
     @classmethod

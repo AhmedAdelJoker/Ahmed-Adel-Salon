@@ -1,0 +1,11 @@
+{
+  "hr": {
+    "salaryHidden": "Hidden",
+    "salaryHiddenHint": "Salary hidden by privacy setting"
+  },
+  "settings": {
+    "hideSalariesInHr": "Hide salaries in HR tables",
+    "hideSalariesInHrHint": "When on, managers and accountants see \"Hidden\" instead of the salary and commission in the employee table and cards; owners and admins always see real values.",
+    "hideSalariesInHrSaveFailed": "Could not save the privacy setting"
+  }
+}

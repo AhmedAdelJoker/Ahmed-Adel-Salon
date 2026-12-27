@@ -6,6 +6,7 @@ import {
   Percent,
   Printer,
   Receipt,
+  RotateCcw,
   ShieldCheck,
   User,
   Wallet,
@@ -43,6 +44,7 @@ import {
   invoiceNo,
   invoicePaymentLabel,
   invoicePaymentRows,
+  invoiceReturnableAmount,
   invoiceSubtotal,
   invoiceTaxAmount,
   invoiceTaxRate,
@@ -51,9 +53,15 @@ import {
   itemQty,
   itemTotal,
   itemUnitPrice,
+  moneyIsPositive,
+  moneyToCents,
+  centsToMoney,
   paymentMethodLabel,
+  returnQuantitiesToLines,
   rowsFromInvoice,
+  validatePartialReturn,
   type InvoiceRecord,
+  type InvoiceReturnSummary,
 } from "@/features/invoices";
 
 const ADJUSTMENT_PAYMENTS = PAYMENT_METHOD_VALUES.filter((value) =>
@@ -67,6 +75,8 @@ export interface AdjustmentDialogState {
   reason: string;
   new_value: string;
   notes: string;
+  /** Item id -> quantity for a partial return. */
+  return_quantities: Record<string, number>;
 }
 
 export interface InvoiceDetailsDialogProps {
@@ -85,9 +95,9 @@ export function InvoiceDetailsDialog({
   const { t } = useTranslation("invoices");
   const closed = invoiceIsClosed(selectedInvoice);
   const items = selectedInvoice ? rowsFromInvoice(selectedInvoice) : [];
-  const discount = selectedInvoice ? invoiceDiscount(selectedInvoice) : 0;
-  const subtotal = selectedInvoice ? invoiceSubtotal(selectedInvoice) : 0;
-  const taxAmount = selectedInvoice ? invoiceTaxAmount(selectedInvoice) : 0;
+  const discount = selectedInvoice ? invoiceDiscount(selectedInvoice) : "0.00";
+  const subtotal = selectedInvoice ? invoiceSubtotal(selectedInvoice) : "0.00";
+  const taxAmount = selectedInvoice ? invoiceTaxAmount(selectedInvoice) : "0.00";
   const taxRate = selectedInvoice ? invoiceTaxRate(selectedInvoice) : 0;
   const paymentRows = selectedInvoice ? invoicePaymentRows(selectedInvoice) : [];
   const hasPaymentSplit =
@@ -134,7 +144,7 @@ export function InvoiceDetailsDialog({
             <p className="mt-1 text-3xl font-black tabular-nums text-accent">
               {selectedInvoice ? formatCurrency(invoiceTotal(selectedInvoice)) : "—"}
             </p>
-            {discount > 0 && (
+            {moneyIsPositive(discount) && (
               <p className="mt-1 text-[10px] font-bold text-content-secondary">
                 {t("details.beforeDiscount", {
                   subtotal: formatCurrency(subtotal),
@@ -170,15 +180,15 @@ export function InvoiceDetailsDialog({
               />
             </div>
 
-            {(discount > 0 || taxAmount > 0) && (
+            {(moneyIsPositive(discount) || moneyIsPositive(taxAmount)) && (
               <div className="mt-4 space-y-1 rounded-2xl border border-line/60 bg-sunken/40 p-3 text-[10px] font-bold text-content-secondary">
-                {discount > 0 && (
+                {moneyIsPositive(discount) && (
                   <div className="flex items-center justify-between">
                     <span>{t("details.discount")}</span>
                     <span className="tabular-nums text-content">-{formatCurrency(discount)}</span>
                   </div>
                 )}
-                {taxAmount > 0 && (
+                {moneyIsPositive(taxAmount) && (
                   <div className="flex items-center justify-between">
                     <span>{taxRate > 0 ? t("details.taxRateLabel", { rate: taxRate }) : t("details.tax")}</span>
                     <span className="tabular-nums text-content">{formatCurrency(taxAmount)}</span>
@@ -301,12 +311,17 @@ export interface AdjustmentRequestDialogProps {
   ) => void;
   adjustmentSubmitting: boolean;
   onSubmit: () => void;
+  /** Server-side per-line return eligibility, loaded when the return type opens. */
+  returnSummary?: InvoiceReturnSummary | null;
+  returnSummaryLoading?: boolean;
+  returnSummaryError?: string | null;
 }
 
 const ADJUSTMENT_TYPES = [
   { value: "discount", labelKey: "discount", descriptionKey: "discountDesc", icon: Percent },
   { value: "payment_method", labelKey: "paymentMethod", descriptionKey: "paymentMethodDesc", icon: CreditCard },
   { value: "void", labelKey: "void", descriptionKey: "voidDesc", icon: Ban },
+  { value: "partial_return", labelKey: "partialReturn", descriptionKey: "partialReturnDesc", icon: RotateCcw },
 ];
 
 export function AdjustmentRequestDialog({
@@ -314,34 +329,82 @@ export function AdjustmentRequestDialog({
   onAdjustmentDialogChange,
   adjustmentSubmitting,
   onSubmit,
+  returnSummary,
+  returnSummaryLoading = false,
+  returnSummaryError,
 }: AdjustmentRequestDialogProps) {
   const { t } = useTranslation("invoices");
   const invoice = adjustmentDialog.invoice;
   const type = adjustmentDialog.type;
   const paymentValue = String(adjustmentDialog.new_value || "");
-  const discountValue = Number(adjustmentDialog.new_value);
-  const subtotal = invoice ? invoiceSubtotal(invoice) : 0;
+  const discountCents = moneyToCents(adjustmentDialog.new_value);
+  const subtotal = invoice ? invoiceSubtotal(invoice) : "0.00";
+  const subtotalCents = moneyToCents(subtotal) ?? 0;
   const currencySuffix = currencyLabel(getCurrency());
+
+  const returnableItems = invoice
+    ? rowsFromInvoice(invoice).filter(
+        (item) => item.id !== undefined && item.id !== null,
+      )
+    : [];
+  const summaryLines = new Map(
+    (returnSummary?.lines ?? []).map(
+      (line) => [String(line.invoice_item_id), line] as const,
+    ),
+  );
+  const requestedReturnLines = returnQuantitiesToLines(
+    adjustmentDialog.return_quantities,
+  );
+  const returnCheck = validatePartialReturn(
+    invoice,
+    requestedReturnLines,
+    returnSummary,
+  );
+  // Wait for the summary before allowing a return submit: without it the
+  // per-line cap is only the original quantity and the request would be built
+  // on a number the server may reject. A failed summary falls back to the
+  // invoice's own refundable balance, and the server re-checks anyway.
+  const invalidReturn =
+    type === "partial_return" &&
+    (returnSummaryLoading || returnCheck.issue !== null);
 
   const invalidDiscount =
     type === "discount" &&
     (!adjustmentDialog.new_value ||
-      !Number.isFinite(discountValue) ||
-      discountValue < 0 ||
-      discountValue > subtotal);
+      discountCents === null ||
+      discountCents < 0 ||
+      discountCents > subtotalCents);
   const invalidPayment = type === "payment_method" && !paymentValue;
   const canSubmit =
     Boolean(adjustmentDialog.reason.trim()) &&
     !invalidDiscount &&
     !invalidPayment &&
+    !invalidReturn &&
     !adjustmentSubmitting;
+
+  const returnIssueMessage = (() => {
+    if (type !== "partial_return") return null;
+    switch (returnCheck.issue) {
+      case "lineQuantity":
+        return t("adjustment.returnQtyExceeds");
+      case "nothingToReturn":
+        return t("adjustment.returnNothing");
+      case "exceedsReturnable":
+        return t("adjustment.returnAmountExceeds", {
+          refund: formatCurrency(returnCheck.refundTotal),
+          max: formatCurrency(returnCheck.returnable),
+        });
+      default:
+        return null;
+    }
+  })();
 
   return (
     <Dialog
       open={adjustmentDialog.open}
       onOpenChange={(open) => onAdjustmentDialogChange((prev) => ({ ...prev, open }))}
     >
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-h-[92dvh] max-w-md overflow-y-auto">
         <DialogHeader>
           <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-warning-soft text-warning">
             <ShieldCheck size={20} />
@@ -368,7 +431,7 @@ export function AdjustmentRequestDialog({
             <label className="mb-1.5 block text-[10px] font-black text-content-secondary">
               {t("adjustment.typeLabel")}
             </label>
-            <div className="grid grid-cols-3 gap-1.5">
+            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
               {ADJUSTMENT_TYPES.map((option) => {
                 const Icon = option.icon;
                 const active = type === option.value;
@@ -457,7 +520,10 @@ export function AdjustmentRequestDialog({
                   }))
                 }
               >
-                <SelectTrigger className="h-10 rounded-xl font-bold">
+                <SelectTrigger
+                  className="h-10 rounded-xl font-bold"
+                  aria-label={t("adjustment.paymentMethod")}
+                >
                   <SelectValue placeholder={t("adjustment.choosePaymentMethod")} />
                 </SelectTrigger>
                 <SelectContent>
@@ -479,6 +545,155 @@ export function AdjustmentRequestDialog({
           {type === "void" && (
             <div className="rounded-xl border border-danger/20 bg-danger-soft p-3 text-[10px] font-bold leading-relaxed text-danger">
               {t("adjustment.voidWarning")}
+            </div>
+          )}
+
+          {type === "partial_return" && (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-sunken/70 px-3 py-2 text-[10px] font-bold">
+                <span className="text-content">
+                  {t("adjustment.returnableAmount", {
+                    amount: formatCurrency(returnCheck.returnable),
+                  })}
+                </span>
+                {returnSummary &&
+                  returnSummary.refunded_amount !== undefined && (
+                    <span className="text-content-secondary">
+                      {t("adjustment.returnPaidRefunded", {
+                        paid: formatCurrency(returnSummary.paid_amount),
+                        refunded: formatCurrency(returnSummary.refunded_amount),
+                      })}
+                    </span>
+                  )}
+              </div>
+
+              {returnSummary?.has_pending_request && (
+                <div className="rounded-xl border border-warning/30 bg-warning-soft p-2.5 text-[10px] font-bold text-warning">
+                  {t("adjustment.returnPendingRequest")}
+                </div>
+              )}
+
+              {returnSummaryLoading && (
+                <p className="text-[10px] font-bold text-content-secondary" role="status">
+                  {t("adjustment.returnSummaryLoading")}
+                </p>
+              )}
+              {returnSummaryError && !returnSummaryLoading && (
+                <p className="text-[10px] font-bold text-danger">
+                  {returnSummaryError}
+                </p>
+              )}
+
+              <div>
+                <p className="mb-1.5 text-[10px] font-black text-content-secondary">
+                  {t("adjustment.returnLinesTitle")}
+                </p>
+                <div className="divide-y divide-border/60 rounded-xl border border-line/60">
+                  {returnableItems.length === 0 && (
+                    <p className="p-3 text-center text-[10px] font-bold text-content-secondary">
+                      {t("details.noItems")}
+                    </p>
+                  )}
+                  {returnableItems.map((item) => {
+                    const key = String(item.id);
+                    const summaryLine = summaryLines.get(key);
+                    const original = summaryLine?.quantity ?? itemQty(item);
+                    const returned = summaryLine?.returned_quantity ?? 0;
+                    const remaining =
+                      summaryLine?.remaining_quantity ??
+                      Math.max(original - returned, 0);
+                    const value =
+                      adjustmentDialog.return_quantities?.[key] ?? 0;
+                    return (
+                      <div
+                        key={key}
+                        className="flex items-center justify-between gap-3 px-3 py-2"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-black text-content">
+                            {itemName(item)}
+                          </p>
+                          <p className="mt-0.5 text-[9px] font-bold text-content-secondary">
+                            {t("adjustment.returnLineMeta", {
+                              quantity: original,
+                              returned,
+                              remaining,
+                            })}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <span className="text-[10px] font-bold tabular-nums text-content-secondary">
+                            {formatCurrency(itemUnitPrice(item))}
+                          </span>
+                          <Input
+                            type="number"
+                            min={0}
+                            max={remaining}
+                            step={1}
+                            inputMode="numeric"
+                            disabled={remaining <= 0}
+                            aria-label={t("adjustment.returnQtyLabel", {
+                              name: itemName(item),
+                            })}
+                            value={value > 0 ? value : ""}
+                            placeholder="0"
+                            onChange={(event) => {
+                              const parsed = Math.max(
+                                0,
+                                Math.floor(Number(event.target.value) || 0),
+                              );
+                              onAdjustmentDialogChange((prev) => ({
+                                ...prev,
+                                return_quantities: {
+                                  ...(prev.return_quantities ?? {}),
+                                  [key]: parsed,
+                                },
+                              }));
+                            }}
+                            className="h-9 w-16 text-center font-black tabular-nums"
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                {returnCheck.issue === "noLines" && (
+                  <p className="mt-1 text-[9px] font-bold text-content-secondary">
+                    {t("adjustment.returnNoLines")}
+                  </p>
+                )}
+                {returnIssueMessage && (
+                  <p className="mt-1 text-[9px] font-bold text-danger">
+                    {returnIssueMessage}
+                  </p>
+                )}
+              </div>
+
+              <div className="rounded-xl border border-accent/25 bg-accent-soft/60 p-3 text-[11px] font-bold">
+                <div className="flex items-center justify-between">
+                  <span className="text-content-secondary">
+                    {t("adjustment.returnRefundPreview")}
+                  </span>
+                  <span className="tabular-nums text-accent">
+                    {formatCurrency(returnCheck.refundTotal)}
+                  </span>
+                </div>
+                <div className="mt-1 flex items-center justify-between">
+                  <span className="text-content-secondary">
+                    {t("adjustment.returnRemainingAfter", {
+                      amount: formatCurrency(
+                        centsToMoney(
+                          Math.max(moneyToCents(returnCheck.remainingAfter) ?? 0, 0),
+                        ),
+                      ),
+                    })}
+                  </span>
+                </div>
+              </div>
+
+              <p className="text-[9px] font-bold leading-relaxed text-content-secondary">
+                {t("adjustment.returnServerNote")}
+              </p>
             </div>
           )}
 

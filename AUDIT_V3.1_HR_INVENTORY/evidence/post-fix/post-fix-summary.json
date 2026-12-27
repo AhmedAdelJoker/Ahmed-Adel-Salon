@@ -1,0 +1,76 @@
+{
+  "owner-customers-archive": {
+    "rawKeysFound": [],
+    "consoleErrors": [
+      "WebSocket connection to 'ws://localhost:5174/api/v1/notifications/ws/1' failed: Error during WebSocket handshake: Unexpected response code: 403",
+      "WebSocket connection to 'ws://localhost:5174/api/v1/notifications/ws/1' failed: Error during WebSocket handshake: Unexpected response code: 403",
+      "WebSocket connection to 'ws://localhost:5174/api/v1/notifications/ws/1' failed: Error during WebSocket handshake: Unexpected response code: 403"
+    ],
+    "axe": {
+      "violations": [],
+      "passes": 20
+    }
+  },
+  "invoices-archive": {
+    "rawKeysFound": [],
+    "consoleErrors": [
+      "WebSocket connection to 'ws://localhost:5174/api/v1/notifications/ws/1' failed: Error during WebSocket handshake: Unexpected response code: 403",
+      "WebSocket connection to 'ws://localhost:5174/api/v1/notifications/ws/1' failed: Error during WebSocket handshake: Unexpected response code: 403"
+    ],
+    "axe": {
+      "violations": [],
+      "passes": 21
+    }
+  },
+  "manager-hr": {
+    "rawKeysFound": [],
+    "consoleErrors": [
+      "WebSocket connection to 'ws://localhost:5174/api/v1/notifications/ws/1' failed: Error during WebSocket handshake: Unexpected response code: 403",
+      "WebSocket connection to 'ws://localhost:5174/api/v1/notifications/ws/1' failed: Error during WebSocket handshake: Unexpected response code: 403"
+    ],
+    "axe": {
+      "violations": [],
+      "passes": 25
+    }
+  },
+  "manager-hr-archive": {
+    "rawKeysFound": [],
+    "consoleErrors": [
+      "WebSocket connection to 'ws://localhost:5174/api/v1/notifications/ws/1' failed: Error during WebSocket handshake: Unexpected response code: 403",
+      "WebSocket connection to 'ws://localhost:5174/api/v1/notifications/ws/1' failed: Error during WebSocket handshake: Unexpected response code: 403"
+    ],
+    "axe": {
+      "violations": [],
+      "passes": 24
+    }
+  },
+  "attendance": {
+    "rawKeysFound": [],
+    "consoleErrors": [
+      "WebSocket connection to 'ws://localhost:5174/api/v1/notifications/ws/1' failed: Error during WebSocket handshake: Unexpected response code: 403",
+      "WebSocket connection to 'ws://localhost:5174/api/v1/notifications/ws/1' failed: Error during WebSocket handshake: Unexpected response code: 403"
+    ],
+    "axe": {
+      "violations": [],
+      "passes": 26
+    }
+  },
+  "inventory": {
+    "rawKeysFound": [],
+    "consoleErrors": [
+      "WebSocket connection to 'ws://localhost:5174/api/v1/notifications/ws/1' failed: Error during WebSocket handshake: Unexpected response code: 403",
+      "WebSocket connection to 'ws://localhost:5174/api/v1/notifications/ws/1' failed: Error during WebSocket handshake: Unexpected response code: 403"
+    ],
+    "axe": {
+      "violations": [],
+      "passes": 33
+    }
+  },
+  "invoices-archive-english": {
+    "hasEnglishStrings": true,
+    "arabicCharsInMain": 28,
+    "englishMonthFound": "November 2026",
+    "arabicMonthFound": null,
+    "sample": "Financial archiveInvoice archiveThe register of closed months — review invoices, lock a month, or reopen it for review.Current invoicesPrint / PDFFinancial archiveTotal archive sales17,628 ج.م36 final invoices5 months2 u"
+  }
+}

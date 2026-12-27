@@ -191,7 +191,7 @@ def test_the_unique_violation_is_translated_to_a_409(client, db_session, monkeyp
     """
     import inspect
 
-    from app.api.v1.endpoints import appointments as endpoint
+    from app.api.v1.endpoints import appointments_invoicing as endpoint
 
     source = inspect.getsource(endpoint.issue_invoice_from_appointment)
 
@@ -392,5 +392,14 @@ def test_public_booking_does_not_overwrite_existing_customer_identity(
     )
 
     assert response.status_code == 201, response.text
+    from app.models.appointment import Appointment
+
+    created = (
+        db_session.query(Appointment)
+        .filter(Appointment.customer_id == customer.customer_id)
+        .order_by(Appointment.id.desc())
+        .first()
+    )
+    assert created.booking_source == "online"
     db_session.refresh(customer)
     assert customer.first_name == "Sara"

@@ -13,7 +13,7 @@ import shutil
 from app.db.session import get_db
 from app.api.deps import require_manage_employees, require_any_staff, require_view_employees
 from app.core.booking_status import holds_barber_time
-from app.core.clock import salon_now, utc_to_salon_naive
+from app.core.clock import salon_day_bounds_utc, salon_now, utc_to_salon_naive
 from app.models.appointment import Appointment
 from app.models.employee import Employee
 from app.models.onboarding import EmployeeOnboardingStep
@@ -192,7 +192,7 @@ def list_archived_employees(
     A suspended employee is NOT archived: the salon keeps them in the team
     list with a "suspended" badge, one tap away from coming back. Suspended
     is an administrative state, not a leave — approved leave lives in
-    `leave_requests` / `employee_time_off`. The archive is for people who
+    `leave_requests`. The archive is for people who
     left (`resigned`).
 
     Most recent departure first. Rows that left before the archive kept a date
@@ -295,6 +295,106 @@ def list_expiring_contracts(
         }
         for employee in rows
     ]
+
+
+# The panel is a glance, not a report: the 25 most recent hires are what fits
+# above the fold on the HR page, and a salon rarely hires more than that in a
+# month. Bounded so the query and the page both stay cheap.
+_ONBOARDING_SUMMARY_LIMIT = 25
+
+
+@router.get("/onboarding-summary")
+def onboarding_summary(
+    within_days: int = Query(30, ge=1, le=365),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_view_employees),
+):
+    """Onboarding progress for recent hires — the HR page's "new starters" panel.
+
+    One row per *active* employee hired within the last `within_days` days,
+    newest hire first, capped at the `_ONBOARDING_SUMMARY_LIMIT` most recent.
+    Each row carries the checklist counters (`steps_done` / `steps_total`)
+    plus the still-pending steps in both languages, so the panel can say
+    "Omar: 4 of 6 done, health certificate missing" without opening a single
+    profile. Same view gate as the roster and the archive: the accountant may
+    watch onboarding progress; only managers may move a step.
+
+    Registered before the `/{employee_id}` routes on purpose. FastAPI matches
+    in registration order, and `GET /{employee_id}` — though its parameter is
+    int-typed — matches this literal path at the routing level and only fails
+    later as a 422, so a route declared after it would be unreachable.
+
+    Two deliberate exclusions/inclusions:
+
+    * Employees with NULL `hire_date` are excluded — without a hire date
+      nobody can say they are recent, and the column's `server_default` means
+      such rows are data accidents, not people.
+    * Employees with zero checklist rows are INCLUDED with zeroes. The
+      checklist is created lazily (on profile open or at hire), so a legacy
+      row or a hire whose profile was never opened still has none; the panel
+      must show them as "0 of 0" (which it renders as "checklist not
+      started") rather than hide exactly the people who need attention.
+    """
+    today = salon_now().date()
+    # hire_date stores naive UTC, so the cutoff must be the naive-UTC instant of
+    # local midnight — combining a LOCAL midnight with the UTC column would shift
+    # the window boundary by the salon offset (see salon_day_bounds_utc).
+    cutoff = salon_day_bounds_utc(today - timedelta(days=within_days))[0]
+    employees = (
+        db.query(Employee)
+        .filter(
+            Employee.status == "active",
+            Employee.hire_date.isnot(None),
+            Employee.hire_date >= cutoff,
+        )
+        .order_by(Employee.hire_date.desc(), Employee.id.desc())
+        .limit(_ONBOARDING_SUMMARY_LIMIT)
+        .all()
+    )
+    if not employees:
+        return []
+
+    # One fetch for every checklist row of the capped roster, aggregated here:
+    # a per-employee query would be 25 round-trips behind a panel that loads
+    # with the HR page.
+    steps_by_employee: dict[int, list[EmployeeOnboardingStep]] = {}
+    rows = (
+        db.query(EmployeeOnboardingStep)
+        .filter(EmployeeOnboardingStep.employee_id.in_([emp.id for emp in employees]))
+        .order_by(
+            EmployeeOnboardingStep.employee_id.asc(),
+            EmployeeOnboardingStep.position.asc(),
+            EmployeeOnboardingStep.id.asc(),
+        )
+        .all()
+    )
+    for row in rows:
+        steps_by_employee.setdefault(row.employee_id, []).append(row)
+
+    summary = []
+    for emp in employees:
+        steps = steps_by_employee.get(emp.id, [])
+        summary.append(
+            {
+                "employee_id": emp.id,
+                "full_name": emp.full_name or emp.display_name or "",
+                "hire_date": utc_to_salon_naive(emp.hire_date).date().isoformat() if emp.hire_date else None,
+                "steps_done": sum(1 for step in steps if step.status == "done"),
+                "steps_total": len(steps),
+                "pending_steps": [
+                    {
+                        "id": step.id,
+                        "step_key": step.step_key,
+                        "position": step.position,
+                        "title_ar": step.title_ar,
+                        "title_en": step.title_en,
+                    }
+                    for step in steps
+                    if step.status == "pending"
+                ],
+            }
+        )
+    return summary
 
 
 @router.get("/{employee_id}/activity")
@@ -405,7 +505,7 @@ def export_employees(
                 employee.phone_primary or "",
                 employee.status or "",
                 employee.employment_type or "",
-                employee.hire_date.date().isoformat() if employee.hire_date else "",
+                utc_to_salon_naive(employee.hire_date).date().isoformat() if employee.hire_date else "",
                 employee.contract_end_date.isoformat() if employee.contract_end_date else "",
                 str(employee.base_salary or 0),
                 str(employee.commission_rate or 0),

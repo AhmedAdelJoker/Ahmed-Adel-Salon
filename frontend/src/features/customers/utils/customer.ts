@@ -28,24 +28,52 @@ export function secondPhone(customer: CustomerRecordLike | null | undefined) {
     return customer?.second_phone || null;
   }
 
+/** Longest phone string the form accepts (space for "+20 100 000 0000"). */
+export const PHONE_MAX_LENGTH = 20;
+
+/** Keep only characters a phone number may contain and cap the length. */
+export function sanitizePhoneInput(value: unknown): string {
+  return String(value ?? "")
+    .replace(/[^\d+\s\-()]/g, "")
+    .slice(0, PHONE_MAX_LENGTH);
+}
+
+/**
+ * Same rule as the backend schema (PHONE_PATTERN + E.164 digit bounds):
+ * 5–15 digits with an optional leading + and spaces/dashes/parentheses.
+ * Local Egyptian numbers and international "+20…" both pass, so the form no
+ * longer truncates every number to 11 digits (CUST-16).
+ */
+export function isValidPhone(value: unknown): boolean {
+  const raw = String(value ?? "").trim();
+  if (!/^\+?[0-9\s\-()]{5,30}$/.test(raw)) return false;
+  const digits = raw.replace(/\D/g, "");
+  return digits.length >= 5 && digits.length <= 15;
+}
+
 export const TIER_CONFIG = {
   gold: {
     label: "tier.gold",
-    color: "text-warning",
+    // --content of --status-warning-content: amber-800 on amber-50 in light
+    // (6.84:1) and amber-300 on the dark amber tint (10.19:1) → WCAG AA.
+    color: "text-warning-content",
     bg: "bg-warning-bg",
     border: "border-warning-line",
     icon: Crown,
   },
   silver: {
     label: "tier.silver",
-    color: "text-slate-400",
+    // slate-600 on slate-400/10 = 6.99:1 (light); slate-300 in dark = 10.81:1.
+    // Plain slate-400 was 2.37:1 in light mode (CUST-23).
+    color: "text-slate-600 dark:text-slate-300",
     bg: "bg-slate-400/10",
     border: "border-slate-400",
     icon: Award,
   },
   bronze: {
     label: "tier.bronze",
-    color: "text-orange-600",
+    // orange-700 on orange-600/10 = 4.58:1 (light); orange-300 in dark = 9.93:1.
+    color: "text-orange-700 dark:text-orange-300",
     bg: "bg-orange-600/10",
     border: "border-orange-500",
     icon: Star,
@@ -59,17 +87,37 @@ export const TIER_CONFIG = {
  * misses the lowercase key and renders the raw key to the user.
  */
 export function normalizeTier(tier: unknown): "bronze" | "silver" | "gold" {
-  const key = String(tier ?? "").trim().toLowerCase();
-  if (key.includes("gold") || key.includes("ذهبي")) return "gold";
-  if (key.includes("silver") || key.includes("فضي")) return "silver";
-  return "bronze";
+  return matchTier(tier) ?? "bronze";
 }
 
+/**
+ * Neutral badge for an owner-defined tier the built-in ladder does not know.
+ * `label` is the stored name itself; rendering it through `t()` returns the
+ * name unchanged (there is no key for it), which is the honest display.
+ */
+const CUSTOM_TIER_CONFIG = {
+  color: "text-content-secondary",
+  bg: "bg-sunken",
+  border: "border-line",
+  icon: Star,
+};
+
 export function getTierInfo(tier: unknown) {
-  const key = normalizeTier(tier);
-  if (key === "gold") return TIER_CONFIG.gold;
-  if (key === "silver") return TIER_CONFIG.silver;
+  const key = matchTier(tier);
+  if (key) return TIER_CONFIG[key];
+  const raw = String(tier ?? "").trim();
+  // A custom tier must never be shown as "Bronze" (CUST-13).
+  if (raw) return { ...CUSTOM_TIER_CONFIG, label: raw };
   return TIER_CONFIG.bronze;
+}
+
+function matchTier(tier: unknown): "bronze" | "silver" | "gold" | null {
+  const key = String(tier ?? "").trim().toLowerCase();
+  if (!key) return null;
+  if (key.includes("gold") || key.includes("ذهبي")) return "gold";
+  if (key.includes("silver") || key.includes("فضي")) return "silver";
+  if (key.includes("bronze") || key.includes("برونزي")) return "bronze";
+  return null;
 }
 
 const normalizeStatus = (status?: string | null) =>

@@ -2,9 +2,13 @@
 from __future__ import annotations
 
 import re
+import threading
+import time
 from difflib import SequenceMatcher
 
 from fastapi import APIRouter, Depends, Query
+from sqlalchemy import event
+from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 from sqlalchemy.sql import func
 
@@ -23,6 +27,57 @@ _PHONE_PLACEHOLDER = "0000000000"
 
 
 FUZZY_NAME_THRESHOLD = 0.88
+
+
+# A duplicate scan walks every active customer, groups them and runs bounded
+# fuzzy matching. The page stats and the merge dialog need the same result, and
+# the dialog reloads after every merge, so scanning again on each request is
+# pure waste. Cache the grouped result briefly and drop it whenever a statement
+# writes to `customers` (listener below): create, merge, archive, restore,
+# bulk edit and import all invalidate immediately, without each module having
+# to remember to call us. The TTL only bounds staleness for writes made by
+# another worker process.
+DUPLICATE_SCAN_CACHE_TTL_SECONDS = 20.0
+
+_WRITE_STATEMENT_HEADS = ("INSERT", "UPDATE", "DELETE")
+_scan_cache_lock = threading.Lock()
+_scan_cache_generation = 0
+_scan_cache: dict = {
+    "database": "",
+    "generation": -1,
+    "expires_at": 0.0,
+    "groups": [],
+    "scan_truncated": False,
+}
+
+
+@event.listens_for(Engine, "after_cursor_execute")
+def _drop_scan_cache_on_customer_write(
+    conn, cursor, statement, parameters, context, executemany
+):
+    """Invalidate the cached scan on any write touching the customers table.
+
+    Statement-level (not ORM-level) on purpose: merges, bulk archive, imports
+    and raw maintenance SQL reach the driver the same way, so none of them can
+    leave a stale duplicate list behind.
+    """
+    global _scan_cache_generation
+    if not statement:
+        return
+    if statement.lstrip()[:6].upper() not in _WRITE_STATEMENT_HEADS:
+        return
+    if "customers" not in statement.lower():
+        return
+    with _scan_cache_lock:
+        _scan_cache_generation += 1
+
+
+def invalidate_duplicate_scan_cache() -> None:
+    """Force the next scan to recompute (also used by tests)."""
+    global _scan_cache_generation
+    with _scan_cache_lock:
+        _scan_cache_generation += 1
+        _scan_cache["expires_at"] = 0.0
 
 
 def normalize_customer_name(first_name, last_name) -> str:
@@ -188,6 +243,40 @@ def group_duplicate_customers(rows) -> list[tuple[str, str, list[int]]]:
     return groups
 
 
+def _cached_duplicate_groups(db: Session):
+    """(all groups, scan truncated) shared by /stats and /duplicates.
+
+    The scan has no filters, so the cache key is the database plus the write
+    generation; a short TTL covers writes from another process.
+    """
+    now = time.monotonic()
+    database = str(db.get_bind().url)
+    with _scan_cache_lock:
+        if (
+            _scan_cache["database"] == database
+            and _scan_cache["generation"] == _scan_cache_generation
+            and now < _scan_cache["expires_at"]
+        ):
+            return list(_scan_cache["groups"]), bool(_scan_cache["scan_truncated"])
+        generation = _scan_cache_generation
+
+    identity_rows, scan_truncated = _customer_identity_rows(db)
+    groups = group_duplicate_customers(identity_rows)
+
+    with _scan_cache_lock:
+        # A write that landed while scanning must not be cached as if the
+        # result included it; the next request rescans instead.
+        if generation == _scan_cache_generation:
+            _scan_cache.update(
+                database=database,
+                generation=generation,
+                expires_at=time.monotonic() + DUPLICATE_SCAN_CACHE_TTL_SECONDS,
+                groups=groups,
+                scan_truncated=scan_truncated,
+            )
+    return groups, scan_truncated
+
+
 def _fuzzy_blocks(name: str) -> set[str]:
     """Cheap inverted-index keys; candidates still need `fuzzy_name_match`."""
     tokens = name.split()
@@ -235,8 +324,7 @@ def customers_stats(
 
     # Duplicate counts must use the same grouping the merge dialog shows,
     # otherwise the alert says "0" and the dialog is unreachable.
-    identity_rows, scan_truncated = _customer_identity_rows(db)
-    duplicate_groups = group_duplicate_customers(identity_rows)
+    duplicate_groups, scan_truncated = _cached_duplicate_groups(db)
 
     return {
         "total": total,
@@ -262,8 +350,7 @@ def duplicate_customer_groups(
     Matching is by normalized phone, phone tail or exact normalized name;
     every group carries the reason so the user reviews before merging.
     """
-    identity_rows, scan_truncated = _customer_identity_rows(db)
-    all_groups = group_duplicate_customers(identity_rows)
+    all_groups, scan_truncated = _cached_duplicate_groups(db)
     shown = all_groups[:max_groups]
 
     wanted_ids = [
@@ -313,5 +400,9 @@ def duplicate_customer_groups(
 
     return {
         "groups": groups,
+        # Additive field: consumers that only know `truncated` keep working,
+        # while the dialog can say "showing X of Y" instead of hiding groups
+        # behind an unshown cap.
+        "total_groups": len(all_groups),
         "truncated": scan_truncated or len(all_groups) > max_groups,
     }

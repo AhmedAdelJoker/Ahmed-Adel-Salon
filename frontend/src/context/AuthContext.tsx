@@ -7,7 +7,14 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import api from "@/services/api";
+import api, { isFileOrigin } from "@/services/api";
+import {
+  clearTokens,
+  getAccessToken,
+  getRefreshToken,
+  loadElectronTokens,
+  saveTokens,
+} from "@/lib/auth/electronTokenStore";
 import { needsTwoFactorEnrollment } from "@/lib/auth/twoFactorEnrollment";
 import { toast } from "react-hot-toast";
 import type { ID } from "@/types/common";
@@ -79,32 +86,46 @@ const readStoredUser = (): AuthUser | null => {
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<AuthUser | null>(() => readStoredUser());
   const [loading, setLoading] = useState<boolean>(() => {
-    // Always start loading when a token exists — the stored user may be stale,
-    // and we must complete the server round-trip before rendering protected UI.
-    // This prevents a flash of stale data followed by a re-render.
-    return Boolean(localStorage.getItem("token"));
+    // Both modes must verify before rendering protected UI. In file:// mode the
+    // session may live in the main process's encrypted store, which is only
+    // readable asynchronously -- loading starts true and the mount effect ends
+    // it after loadElectronTokens() settles.
+    return true;
   });
 
   const logout = useCallback(({ silent = false, redirect = true }: LogoutOptions = {}) => {
     // Phase 3: revoke server-side tokens (best-effort) so a stolen token
     // cannot be reused after logout. Local cleanup always runs.
+    let cookieLogout: Promise<unknown> | null = null;
     try {
-      const token = localStorage.getItem("token");
-      const refreshToken = localStorage.getItem("refresh_token");
-      if (token) {
-        void api
-          .post(
-            "/auth/logout",
-            { refresh_token: refreshToken ?? undefined },
-            { headers: { Authorization: `Bearer ${token}` } },
-          )
+      if (isFileOrigin) {
+        const token = getAccessToken();
+        const refreshToken = getRefreshToken();
+        if (token) {
+          void api
+            .post(
+              "/auth/logout",
+              { refresh_token: refreshToken ?? undefined },
+              { headers: { Authorization: `Bearer ${token}` } },
+            )
+            .catch(() => undefined);
+        }
+      } else {
+        // Web mode: the httpOnly cookies are the session, so the server has to
+        // clear them -- always, regardless of what the UI remembers locally.
+        // Kept as a promise because the redirect below waits for it: a page
+        // unload aborts the request, and the still-valid cookie would sign the
+        // user straight back in on the next /auth/me probe.
+        cookieLogout = api
+          .post("/auth/logout", undefined, { timeout: 4000 })
           .catch(() => undefined);
       }
     } catch {
       /* storage/network unavailable — still clear local state below */
     }
-    localStorage.removeItem("token");
-    localStorage.removeItem("refresh_token");
+    if (isFileOrigin) {
+      clearTokens();
+    }
     localStorage.removeItem("user");
     setUser(null);
 
@@ -112,16 +133,26 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       toast.success("تم تسجيل الخروج بنجاح");
     }
 
-    if (redirect && window.location.pathname !== "/login") {
-      window.location.href = "/login";
+    if (!redirect) return;
+    const goToLogin = () => {
+      if (window.location.pathname !== "/login") {
+        window.location.href = "/login";
+      }
+    };
+    if (cookieLogout) {
+      void cookieLogout.finally(goToLogin);
+    } else {
+      goToLogin();
     }
   }, []);
 
   const fetchUserProfile = useCallback(async (): Promise<AuthUser | null> => {
-    const token = localStorage.getItem("token");
-    if (!token) {
-      setUser(null);
-      return null;
+    if (isFileOrigin) {
+      const token = getAccessToken();
+      if (!token) {
+        setUser(null);
+        return null;
+      }
     }
 
     try {
@@ -149,16 +180,39 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           return stored;
         }
       }
+      const status = (err as AxiosLikeError)?.response?.status;
+      if (!isFileOrigin && status !== 401 && status !== 403) {
+        // Network hiccup or a 5xx from a restarting backend: the cookie session
+        // is still whatever it was. Dropping it here would log every connected
+        // till out mid-shift for a transient failure.
+        console.error("Failed to fetch user profile", err);
+        const stored = readStoredUser();
+        setUser(stored);
+        return stored;
+      }
       console.error("Failed to fetch user profile", err);
-      logout({ silent: true });
+      if (isFileOrigin) {
+        logout({ silent: true });
+      } else {
+        // The cookie session was rejected (the response interceptor already
+        // cleared it after a failed refresh). Keep the local state in step.
+        localStorage.removeItem("user");
+        setUser(null);
+        if (window.location.pathname !== "/login") {
+          window.location.href = "/login";
+        }
+      }
       return null;
     }
   }, [logout, needsTwoFactorEnrollment]);
 
   useEffect(() => {
     const handleStorageChange = (event: StorageEvent) => {
-      if (event.key !== "token") return;
-
+      // `user` is the only auth artifact in localStorage in either mode: web
+      // keeps the session in httpOnly cookies, file:// keeps the tokens in the
+      // encrypted store. Another tab removing it means its logout already
+      // ended the shared session, so this tab must drop it too.
+      if (event.key !== "user") return;
       if (!event.newValue) {
         setUser(null);
         if (window.location.pathname !== "/login") {
@@ -174,25 +228,46 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, [fetchUserProfile]);
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
-    if (!token) {
-      setUser(null);
-      setLoading(false);
+    if (!isFileOrigin) {
+      // Web mode: verify the cookie session on every mount, even with no
+      // stored user -- a fresh browser may still hold a valid session cookie,
+      // and a stale stored user must not outrank the server's answer.
+      fetchUserProfile().finally(() => setLoading(false));
       return;
     }
-    // The restricted session cannot read /auth/me, so the refresh at mount is
-    // a guaranteed 403 that used to trigger logout and bounce the user to
-    // /login. The stored user is authoritative enough to render the enrolment
-    // tab, and the real refresh happens after they enroll.
-    if (needsTwoFactorEnrollment()) {
-      const stored = readStoredUser();
-      if (stored) {
-        setUser(stored);
+
+    // file://: the session may be in the main process's encrypted store, so the
+    // token check has to wait for the async load before deciding anything.
+    // Loading stays true for that whole window to avoid a signed-out flash.
+    let cancelled = false;
+    const boot = async () => {
+      await loadElectronTokens();
+      if (cancelled) return;
+      const token = getAccessToken();
+      if (!token) {
+        setUser(null);
         setLoading(false);
         return;
       }
-    }
-    fetchUserProfile().finally(() => setLoading(false));
+      // The restricted session cannot read /auth/me, so the refresh at mount is
+      // a guaranteed 403 that used to trigger logout and bounce the user to
+      // /login. The stored user is authoritative enough to render the enrolment
+      // tab, and the real refresh happens after they enroll.
+      if (needsTwoFactorEnrollment()) {
+        const stored = readStoredUser();
+        if (stored) {
+          setUser(stored);
+          setLoading(false);
+          return;
+        }
+      }
+      await fetchUserProfile();
+      if (!cancelled) setLoading(false);
+    };
+    void boot();
+    return () => {
+      cancelled = true;
+    };
   }, [fetchUserProfile, needsTwoFactorEnrollment]);
 
   const login = useCallback(
@@ -224,10 +299,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           "2fa_enrollment_required"?: boolean;
           "2fa_enrollment_due"?: string | null;
         };
-        localStorage.setItem("token", access_token);
-
-        if (refresh_token) {
-          localStorage.setItem("refresh_token", refresh_token);
+        // Web mode: the backend set httpOnly session cookies on this very
+        // response -- writing the tokens to localStorage would undo the whole
+        // point of the cookie transport. file:// keeps the legacy storage.
+        if (isFileOrigin) {
+          saveTokens({
+            accessToken: access_token,
+            refreshToken: refresh_token ?? getRefreshToken(),
+          });
         }
 
         // Mandatory 2FA.
@@ -309,7 +388,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     () => ({
       user,
       currentUser: user,
-      isAuthenticated: Boolean(user && localStorage.getItem("token")),
+      isAuthenticated: isFileOrigin
+        ? Boolean(user && getAccessToken())
+        : Boolean(user),
       loading,
       login,
       logout,

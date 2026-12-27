@@ -186,16 +186,26 @@ def get_customer_active_bookings(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_any_staff),
 ):
-    bookings = (
+    query = (
         db.query(Appointment)
         .options(joinedload(Appointment.services))
         .filter(
             Appointment.customer_id == customer_id,
             Appointment.status.in_(["pending", "confirmed", "in_progress"])
         )
-        .order_by(Appointment.appointment_date.desc(), Appointment.appointment_time.desc())
-        .all()
     )
+    # Same chair scoping as GET /bookings/{id}: a barber must not read another
+    # barber's customer bookings through the customer-id probe (APPT-20).
+    if current_user.role == "barber":
+        barber_id = getattr(current_user, "barber_id", None) or getattr(
+            current_user, "employee_id", None
+        )
+        if not barber_id:
+            return []
+        query = query.filter(Appointment.barber_id == barber_id)
+    bookings = query.order_by(
+        Appointment.appointment_date.desc(), Appointment.appointment_time.desc()
+    ).all()
     return [appointment_to_read(db, b) for b in bookings]
 
 

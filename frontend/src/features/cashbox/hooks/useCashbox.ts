@@ -6,6 +6,9 @@ import { useCashboxLedger } from "@/features/cashbox/hooks/useCashboxLedger";
 
 export type CashDirectionTab = "all" | "in" | "out" | "voided";
 
+/** Ledger page size (rows per server page) - the journal's row cap (CBX-011). */
+export const CASHBOX_PAGE_SIZE = 20;
+
 interface UseCashboxOptions {
   pageSize?: number;
   /** Anchor month for the month/year scope presets. */
@@ -30,7 +33,7 @@ interface UseCashboxOptions {
  * possibly the month statement at once.
  */
 export function useCashbox(options: UseCashboxOptions = {}) {
-  const pageSize = options.pageSize ?? 20;
+  const pageSize = options.pageSize ?? CASHBOX_PAGE_SIZE;
   const ledgerMonth = options.ledgerMonth ?? { year: new Date().getFullYear(), month: new Date().getMonth() + 1 };
 
   const [searchTerm, setSearchTerm] = useState("");

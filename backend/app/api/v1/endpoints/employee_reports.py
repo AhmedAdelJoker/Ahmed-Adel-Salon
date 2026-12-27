@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import inspect, text
 from sqlalchemy.orm import Session
 
-from app.api.deps import require_owner_or_manager
+from app.api.deps import require_owner_manager_or_accountant
 from app.db.session import get_db
 from app.models.user import User
 
@@ -45,7 +45,7 @@ def get_employee_report_summary(
     month: int | None = Query(default=None, ge=1, le=12),
     year: int | None = Query(default=None, ge=2000, le=2100),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     employee = db.execute(
         text("""

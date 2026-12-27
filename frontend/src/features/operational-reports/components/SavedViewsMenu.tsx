@@ -48,7 +48,14 @@ export function SavedViewsMenu({
   const submitSave = async () => {
     const trimmed = name.trim();
     if (!trimmed) return;
-    await saveView(trimmed, current);
+    try {
+      await saveView(trimmed, current);
+    } catch {
+      // `useSavedViews` already toasts the failure. Swallow the rejection so it
+      // is not an unhandled promise, and keep the dialog open with the typed
+      // name instead of closing on an error that never saved anything.
+      return;
+    }
     setSaveOpen(false);
     setName("");
   };
@@ -151,7 +158,13 @@ export function SavedViewsMenu({
         title={t("opRep.savedViews.deleteTitle")}
         description={t("opRep.savedViews.deleteDesc")}
         onConfirm={async () => {
-          if (deleting) await deleteView(deleting.id);
+          if (!deleting) return;
+          try {
+            await deleteView(deleting.id);
+          } catch {
+            // Same policy as saving: the hook toasts, the dialog stays open.
+            return;
+          }
           setDeleting(null);
         }}
       />

@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<title>Personal Settings — Design A/B preview</title>
+<style>
+  :root{
+    --canvas:#08080a; --sunken:#0d0d10; --raised:#131317;
+    --content:#fafafa; --secondary:#a1a1aa; --tertiary:#71717a;
+    --line:rgba(255,255,255,.11); --accent:#818cf8; --accent-soft:rgba(99,102,241,.14);
+    --success:#34d399; --success-soft:rgba(52,211,153,.12);
+    --warning:#fbbf24; --warning-soft:rgba(251,191,36,.12);
+    --danger:#f87171; --danger-soft:rgba(248,113,113,.12);
+    --info:#60a5fa; --info-soft:rgba(96,165,250,.12);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;padding:28px;background:#050506;color:var(--content);
+       font-family:"IBM Plex Sans Arabic","Segoe UI",Tahoma,Arial,sans-serif;font-size:14px}
+  .frame{width:1440px;margin:0 auto 44px;background:var(--canvas);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+  .cap{display:flex;align-items:center;justify-content:space-between;padding:12px 22px;background:var(--raised);
+       border-bottom:1px solid var(--line);font-size:12px;color:var(--secondary)}
+  .cap b{color:var(--content);font-size:13px}
+  .tag{font-size:10px;font-weight:700;letter-spacing:.04em;padding:3px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent)}
+  .inner{padding:26px 30px 30px}
+  .logo{width:26px;height:26px;border-radius:8px;background:linear-gradient(135deg,#6366f1,#a855f7);display:inline-block}
+  .row{display:flex;align-items:center;gap:10px}
+  .between{justify-content:space-between}
+  .h1{font-size:24px;font-weight:800;margin:0}
+  .sub{margin:4px 0 0;color:var(--secondary);font-size:12px}
+  .btn{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:10px;
+       border:1px solid var(--line);background:transparent;color:var(--content);font-size:12px;font-weight:700}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#0b0b12}
+  .btn.sm{height:28px;padding:0 10px;font-size:11px}
+  .badge{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 9px;border-radius:999px;font-size:12px;font-weight:800}
+  .b-amber{background:var(--warning-soft);color:var(--warning)}
+  .b-indigo{background:var(--accent-soft);color:var(--accent)}
+  .b-gray{background:rgba(255,255,255,.07);color:var(--secondary)}
+  .b-green{background:var(--success-soft);color:var(--success)}
+  .muted{color:var(--secondary)} .tiny{font-size:11px}
+
+  /* A */
+  .a .search{display:flex;align-items:center;gap:8px;height:38px;border:1px solid var(--line);
+             border-radius:10px;background:var(--raised);padding:0 12px;color:var(--tertiary);font-size:12px;margin:18px 0}
+  .a .kbd{margin-right:auto;border:1px solid var(--line);border-radius:6px;padding:2px 6px;font-size:10px;color:var(--tertiary)}
+  .a .layout{display:grid;grid-template-columns:272px 1fr;gap:22px;align-items:start}
+  .a .rail{border:1px solid var(--line);border-radius:12px;background:var(--raised);padding:8px}
+  .a .grp{font-size:10px;font-weight:800;color:var(--tertiary);padding:12px 10px 6px;display:flex;align-items:center;gap:8px}
+  .a .grp:after{content:"";height:1px;flex:1;background:var(--line)}
+  .a .tab{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:9px;border:1px solid transparent;font-size:12px;font-weight:700;color:var(--secondary)}
+  .a .tab .ic{width:28px;height:28px;border-radius:8px;background:var(--sunken);display:flex;align-items:center;justify-content:center;font-size:12px}
+  .a .tab.on{background:var(--accent-soft);border-color:rgba(129,140,248,.3);color:var(--accent)}
+  .a .tab.on .ic{background:rgba(129,140,248,.18);color:var(--accent)}
+  .a .tab small{display:block;font-weight:600;font-size:9px;color:var(--tertiary);margin-top:2px}
+  .a .panel{border:1px solid var(--line);border-radius:12px;background:var(--raised)}
+  .a .panel-h{padding:16px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}
+  .a .sec{padding:18px}
+  .a .sec-title{font-size:13px;font-weight:800;margin-bottom:2px}
+  .a .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+  .field label{display:block;font-size:11px;font-weight:700;color:var(--secondary);margin-bottom:6px}
+  .input{height:40px;border:1px solid var(--line);border-radius:9px;background:var(--sunken);display:flex;
+         align-items:center;padding:0 12px;font-size:12px;color:var(--content)}
+  .input.lock{color:var(--tertiary)}
+  .hint{font-size:10px;color:var(--tertiary);margin-top:5px}
+  .a .savebar{display:flex;align-items:center;justify-content:space-between;padding:12px 18px;
+              border-top:1px solid var(--line);background:var(--sunken);border-radius:0 0 12px 12px}
+
+  /* B */
+  .b .hero{display:flex;align-items:center;gap:18px;padding:22px;border:1px solid var(--line);border-radius:20px;
+           background:radial-gradient(90% 140% at 100% 0%,rgba(99,102,241,.18),rgba(19,19,23,1) 55%)}
+  .b .big-avatar{width:64px;height:64px;border-radius:20px;background:linear-gradient(135deg,#6366f1,#a855f7);
+                 display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:900;color:white}
+  .b .ring{width:64px;height:64px;border-radius:50%;background:conic-gradient(var(--success) 75%,rgba(255,255,255,.08) 0);
+           display:flex;align-items:center;justify-content:center;margin-right:auto}
+  .b .ring div{width:50px;height:50px;border-radius:50%;background:var(--raised);display:flex;flex-direction:column;
+               align-items:center;justify-content:center;font-size:11px;font-weight:800}
+  .b .pills{display:flex;gap:8px;margin:18px 0}
+  .b .pill{height:36px;padding:0 16px;border-radius:999px;border:1px solid var(--line);display:inline-flex;
+           align-items:center;font-size:12px;font-weight:700;color:var(--secondary);background:var(--raised)}
+  .b .pill.on{background:var(--accent);color:#0b0b12;border-color:var(--accent)}
+  .b .content{display:grid;grid-template-columns:1fr 300px;gap:18px;align-items:start}
+  .b .card{border:1px solid var(--line);border-radius:18px;background:var(--raised);box-shadow:0 14px 34px rgba(0,0,0,.25)}
+  .b .card-h{padding:16px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}
+  .b .card-b{padding:18px}
+  .b .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .b .side-card{padding:16px}
+  .b .theme{height:74px;border-radius:12px;border:1px solid var(--line);background:linear-gradient(135deg,#0d0d10,#1d1d2b);
+            display:flex;align-items:flex-end;padding:10px;font-size:10px;color:var(--secondary)}
+  .b .swatches{display:flex;gap:6px;margin-top:10px}
+  .b .sw{width:22px;height:22px;border-radius:7px;border:1px solid var(--line)}
+  .b .actionbar{position:sticky;bottom:16px;margin-top:18px;display:flex;align-items:center;justify-content:space-between;
+                padding:12px 18px;border:1px solid var(--line);border-radius:16px;background:rgba(19,19,23,.92);backdrop-filter:blur(8px)}
+</style>
+</head>
+<body>
+
+<!-- ============================= DESIGN A ============================= -->
+<div class="frame a" id="settings-a">
+  <div class="cap"><span class="row"><span class="logo"></span><b>Salon Pro</b><span style="color:var(--tertiary)">/ الإعدادات الشخصية</span></span><span class="tag">DESIGN A · ENTERPRISE PROFESSIONAL</span></div>
+  <div class="inner">
+    <div class="row between">
+      <div>
+        <div class="row" style="gap:8px"><h1 class="h1">الإعدادات الشخصية</h1><span class="badge b-amber">غير محفوظ · 1</span><span class="badge b-indigo">مدير</span></div>
+        <p class="sub">حسابك، أمانك، وتفضيلاتك في مكان واحد.</p>
+      </div>
+      <button class="btn">🏪 إعدادات المتجر</button>
+    </div>
+
+    <div class="search">🔎 ابحث في إعدادات الحساب…<span class="kbd">Ctrl K</span></div>
+
+    <div class="layout">
+      <aside>
+        <div class="rail">
+          <div class="grp">حسابي</div>
+          <div class="tab on"><span class="ic">👤</span><span>الملف الشخصي<small>الاسم والصورة والبريد</small></span></div>
+          <div class="tab"><span class="ic">🔒</span><span>الأمان<small>كلمة المرور والمصادقة الثنائية</small></span></div>
+          <div class="grp">التجربة</div>
+          <div class="tab"><span class="ic">🎨</span><span>المظهر<small>السمة والألوان والكثافة</small></span></div>
+          <div class="tab"><span class="ic">🔔</span><span>التفضيلات<small>اللغة والتنبيهات</small></span></div>
+        </div>
+      </aside>
+
+      <main class="panel">
+        <div class="panel-h">
+          <div><div class="sec-title">الملف الشخصي</div><div class="tiny muted">اسمك، بريدك، وصورتك — تُحفظ لكل حساب على حدة.</div></div>
+          <span class="badge b-gray">مطلوب الاسم</span>
+        </div>
+        <div class="sec">
+          <div class="grid2">
+            <div class="field"><label>الاسم الكامل</label><div class="input">محمد عادل</div></div>
+            <div class="field"><label>اسم المستخدم</label><div class="input lock">Ahmed120 🔒</div><div class="hint">يُدار من إدارة المستخدمين</div></div>
+            <div class="field" style="grid-column:1/-1"><label>البريد الإلكتروني</label><div class="input">ahmed@example.com</div></div>
+          </div>
+          <div class="row" style="margin-top:16px;gap:8px"><span class="dot" style="background:var(--success)"></span><span class="tiny muted">كل التعديلات محفوظة</span></div>
+        </div>
+        <div class="savebar">
+          <span class="tiny muted">آخر حفظ 09:32</span>
+          <div class="row"><button class="btn">تراجع</button><button class="btn primary">حفظ الملف الشخصي</button></div>
+        </div>
+      </main>
+    </div>
+  </div>
+</div>
+
+<!-- ============================= DESIGN B ============================= -->
+<div class="frame b" id="settings-b">
+  <div class="cap"><span class="row"><span class="logo"></span><b>Salon Pro</b><span style="color:var(--tertiary)">/ الإعدادات الشخصية</span></span><span class="tag">DESIGN B · MODERN PREMIUM 2026</span></div>
+  <div class="inner">
+    <div class="row between" style="margin-bottom:16px">
+      <div><h1 class="h1">الإعدادات الشخصية</h1><p class="sub">حسابك أولًا — ثم أمانك، مظهرك، وتفضيلاتك.</p></div>
+      <div class="row"><span class="badge b-amber">● غير محفوظ · 1</span><button class="btn">🏪 إعدادات المتجر</button></div>
+    </div>
+
+    <div class="hero">
+      <div class="big-avatar">م</div>
+      <div>
+        <div class="row" style="gap:8px"><span style="font-size:18px;font-weight:900">محمد عادل</span><span class="badge b-indigo">مدير</span></div>
+        <div class="tiny muted" style="margin-top:4px">@Ahmed120 · ahmed@example.com</div>
+        <button class="btn sm" style="margin-top:10px">تغيير الصورة</button>
+      </div>
+      <div class="ring"><div><span>3/4</span><span class="tiny muted">مكتمل</span></div></div>
+    </div>
+
+    <div class="pills">
+      <span class="pill on">الملف الشخصي</span><span class="pill">الأمان</span><span class="pill">المظهر</span><span class="pill">التفضيلات</span>
+    </div>
+
+    <div class="content">
+      <div class="card">
+        <div class="card-h"><div><div style="font-size:13px;font-weight:800">البيانات الأساسية</div><div class="tiny muted">تُحفظ لكل حساب على حدة</div></div><span class="badge b-green">✓ محفوظ</span></div>
+        <div class="card-b">
+          <div class="grid2">
+            <div class="field"><label>الاسم الكامل</label><div class="input">محمد عادل</div></div>
+            <div class="field"><label>اسم المستخدم</label><div class="input lock">Ahmed120 🔒</div><div class="hint">يُدار من إدارة المستخدمين</div></div>
+            <div class="field" style="grid-column:1/-1"><label>البريد الإلكتروني</label><div class="input">ahmed@example.com</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <div class="card side-card">
+          <div class="row between"><span style="font-size:12px;font-weight:800">المظهر الحالي</span><span class="tiny muted">داكن</span></div>
+          <div class="theme" style="margin-top:10px">معاينة السمة والكثافة</div>
+          <div class="swatches"><span class="sw" style="background:#818cf8"></span><span class="sw" style="background:#34d399"></span><span class="sw" style="background:#fbbf24"></span><span class="sw" style="background:#f87171"></span></div>
+          <button class="btn sm" style="margin-top:12px;width:100%;justify-content:center">تخصيص المظهر</button>
+        </div>
+        <div class="card side-card">
+          <div style="font-size:12px;font-weight:800">نصيحة أمان</div>
+          <div class="tiny muted" style="margin-top:6px;line-height:1.7">فعّل المصادقة الثنائية لحماية حسابك عند الدخول من جهاز جديد.</div>
+          <button class="btn sm" style="margin-top:10px;width:100%;justify-content:center">إعداد 2FA</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="actionbar">
+      <span class="tiny muted">لديك تعديل غير محفوظ في الملف الشخصي</span>
+      <div class="row"><button class="btn">تراجع</button><button class="btn primary">حفظ التعديلات</button></div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

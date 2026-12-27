@@ -2,7 +2,12 @@ import {
   isProductOnlyOffer,
   offerAvailableUnits,
 } from "@/features/pos/utils";
-import type { CartItem, POSRecord, SaleMode } from "@/features/pos/types";
+import type {
+  BarberRecord,
+  CartItem,
+  CatalogItemRecord,
+  SaleMode,
+} from "@/features/pos/types";
 
 /**
  * Pure cart mutations for the till.
@@ -31,22 +36,22 @@ export type AddToCartOutcome =
 
 export interface AddToCartInput {
   cart: CartItem[];
-  item: POSRecord;
+  item: CatalogItemRecord;
   type: string;
   quantity?: number;
   saleMode: SaleMode;
   selectedBarberId: string;
-  barbers: POSRecord[];
-  products: POSRecord[];
+  barbers: BarberRecord[];
+  products: CatalogItemRecord[];
   labels: CartLabels;
 }
 
-const barberDisplayName = (barber: POSRecord | undefined, fallback: string): string =>
-  (barber?.display_name ||
-    barber?.displayName ||
-    barber?.full_name ||
-    barber?.fullName ||
-    fallback) as string;
+const barberDisplayName = (barber: BarberRecord | undefined, fallback: string): string =>
+  barber?.display_name ||
+  barber?.displayName ||
+  barber?.full_name ||
+  barber?.fullName ||
+  fallback;
 
 export function addItemToCart(input: AddToCartInput): AddToCartOutcome {
   const { cart, item, type, saleMode, selectedBarberId, barbers, products, labels } = input;
@@ -64,7 +69,12 @@ export function addItemToCart(input: AddToCartInput): AddToCartOutcome {
   }
 
   const id =
-    item.id || item.service_id || item.productId || item.product_id || item.offer_id;
+    item.id ||
+    item.service_id ||
+    item.productId ||
+    item.product_id ||
+    item.offer_id ||
+    "";
 
   const stock = isProductOffer
     ? offerAvailableUnits(item, products)
@@ -173,7 +183,7 @@ export function updateCartItemQuantity(
 
 export function assignBarberToAll(
   cart: CartItem[],
-  barber: POSRecord,
+  barber: BarberRecord,
   barberId: CartItem["barberId"],
   labels: Pick<CartLabels, "store" | "expertFallback">,
 ): CartItem[] {

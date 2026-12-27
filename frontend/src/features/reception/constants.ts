@@ -2,6 +2,7 @@
 import { Clock, Scissors, Sparkles, Wallet } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { BoardColumnKey } from "@/features/reception/types";
+import { BOARD_COLUMNS } from "@/features/reception/generated/boardColumns";
 
 export interface BoardColumnTheme {
   text: string;
@@ -21,12 +22,34 @@ export interface BoardColumnTheme {
  */
 export const BOARD_VIRTUALIZE_THRESHOLD = 100;
 
+/**
+ * Statuses a move INTO which closes the appointment (finished or released).
+ * The status PATCH endpoint only guarantees a reverse move from open states,
+ * so the board must not promise Undo after one of these. Mirrors the
+ * done/released families in `app/services/appointments/status.py`; it gates a
+ * toast, not a permission.
+ */
+export const CLOSING_STATUSES = new Set([
+  "completed",
+  "done",
+  "paid",
+  "checked_out",
+  "cancelled",
+  "auto_cancelled",
+  "no_show",
+]);
+
 export interface BoardColumnDef {
   key: BoardColumnKey;
   /** Fallback title used when the i18n key has no translation. */
   title: string;
   desc: string;
   icon: LucideIcon;
+  /**
+   * Raw statuses grouped under this column. Generated from `BOARD_COLUMNS` in
+   * `backend/app/services/appointments/status.py` (the backend board groups by
+   * the same map); see `generated/boardColumns.ts`. Never edit by hand.
+   */
   statuses: string[];
   targetStatus: string;
   theme: BoardColumnTheme;
@@ -44,7 +67,7 @@ export const COLUMNS: BoardColumnDef[] = [
     title: "قائمة الانتظار",
     desc: "بانتظار دورهم أو تأكيد حضورهم",
     icon: Clock,
-    statuses: ["waiting", "pending", "confirmed"],
+    statuses: [...BOARD_COLUMNS.waiting],
     targetStatus: "waiting",
     theme: {
       text: "text-warning-content",
@@ -63,7 +86,7 @@ export const COLUMNS: BoardColumnDef[] = [
     title: "قيد الخدمة",
     desc: "عملاء يتلقون خدماتهم حالياً",
     icon: Scissors,
-    statuses: ["in_progress"],
+    statuses: [...BOARD_COLUMNS.in_service],
     targetStatus: "in_progress",
     theme: {
       text: "text-accent",
@@ -82,7 +105,7 @@ export const COLUMNS: BoardColumnDef[] = [
     title: "المراجعة المالية",
     desc: "بانتظار مراجعة الفاتورة النهائية",
     icon: Sparkles,
-    statuses: ["completed"],
+    statuses: [...BOARD_COLUMNS.review],
     targetStatus: "completed",
     theme: {
       text: "text-success-content",
@@ -101,7 +124,7 @@ export const COLUMNS: BoardColumnDef[] = [
     title: "صندوق الدفع",
     desc: "بانتظار العميل عند الكاشير",
     icon: Wallet,
-    statuses: ["ready_for_payment"],
+    statuses: [...BOARD_COLUMNS.cashier],
     targetStatus: "ready_for_payment",
     theme: {
       text: "text-info-content",

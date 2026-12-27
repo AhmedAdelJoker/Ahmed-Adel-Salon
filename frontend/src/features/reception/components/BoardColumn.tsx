@@ -16,6 +16,7 @@ import type { ReceptionAppointment } from "@/features/reception/types";
 export default function BoardColumn({
   col,
   items,
+  serverCount,
   loading,
   now,
   draggingId,
@@ -25,9 +26,12 @@ export default function BoardColumn({
   onReassign,
   onUpdateStatus,
   onOpenDetails,
+  onOpenPOS,
 }: {
   col: BoardColumnDef;
   items: ReceptionAppointment[];
+  /** Unfiltered server count for this stage (shown when it differs). */
+  serverCount?: number;
   loading: boolean;
   now: number;
   draggingId: number | null;
@@ -37,6 +41,7 @@ export default function BoardColumn({
   onReassign: (appt: ReceptionAppointment) => void;
   onUpdateStatus: (apptId: number, status: string) => void;
   onOpenDetails?: (appt: ReceptionAppointment) => void;
+  onOpenPOS?: (appt: ReceptionAppointment) => void;
 }) {
   const { t } = useTranslation("reception");
   const { setNodeRef, isOver: isDroppableOver } = useDroppable({ id: col.key });
@@ -72,6 +77,7 @@ export default function BoardColumn({
       onReassign={onReassign}
       onUpdateStatus={onUpdateStatus}
       onOpenDetails={onOpenDetails}
+      onOpenPOS={onOpenPOS}
     />
   );
 
@@ -121,8 +127,27 @@ export default function BoardColumn({
             "rounded-lg px-3 py-1 text-[11px] font-black shrink-0",
             col.theme.count,
           )}
+          aria-label={
+            serverCount != null && serverCount !== items.length
+              ? t("board.count_shown_of_total", {
+                  shown: items.length,
+                  total: serverCount,
+                })
+              : undefined
+          }
+          title={
+            serverCount != null && serverCount !== items.length
+              ? t("board.count_shown_of_total", {
+                  shown: items.length,
+                  total: serverCount,
+                })
+              : undefined
+          }
         >
           {items.length}
+          {serverCount != null && serverCount !== items.length && (
+            <span className="opacity-70"> / {serverCount}</span>
+          )}
         </Badge>
       </div>
 

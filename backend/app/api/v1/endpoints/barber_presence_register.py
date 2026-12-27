@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.core.clock import salon_now
 from app.core.rate_limit import rate_limit
 from app.db.session import get_db
-from app.api.deps import require_cashier_manager_owner, require_owner_or_manager
+from app.api.deps import require_cashier_manager_owner, require_owner_manager_or_accountant
 from app.models.user import User
 from app.schemas.attendance import CorrectPunchRequest
 from app.services.activity_log_service import log_activity
@@ -105,7 +105,7 @@ def correct_punch_endpoint(
     log_id: int,
     payload: CorrectPunchRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     """تصحيح بصمة مسجلة — نوع/وقت/سبب تأخير، مع إعادة حساب التأخير والجزاء.
 
@@ -157,7 +157,7 @@ def remove_punch_endpoint(
     log_id: int,
     reason: str = Query(..., min_length=5),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     """حذف بصمة نهائياً (لم تحدث) مع شفاء جزائها المرتبط وتسجيل السبب."""
     result = remove_punch(db, log_id, reason=reason)

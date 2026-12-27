@@ -1,6 +1,7 @@
 import { EmptyState } from "@/components/shared/EmptyState";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Archive,
   Search,
@@ -18,8 +19,14 @@ import {
   Check,
   ChevronRight,
   Eye,
+  SlidersHorizontal,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import type { Customer } from "@/features/customers/types";
 import {
@@ -31,6 +38,7 @@ import {
 import { SavedViewsMenu } from "@/features/operational-reports";
 import { exportService } from "@/services/exportService";
 import { cn, formatDateTime } from "@/lib/core/utils";
+import { roleTranslationKey, hasRoleAccess } from "@/lib/access/roles";
 import api from "@/services/api";
 import { normalizeListResponse } from "@/services/apiAdapter";
 import { toast } from "react-hot-toast";
@@ -44,24 +52,92 @@ import { useAuth } from "@/context/AuthContext";
 
 const ARCHIVE_PAGE_SIZE = 12;
 
+/**
+ * F-03: the column keys `/exports/customers/archive/excel` accepts in its
+ * optional `columns` param (comma-separated), in the backend's default order.
+ * Absent/empty `columns` = all 12 columns, so the one-click export keeps
+ * sending no param at all; unknown keys are ignored server-side.
+ */
+const EXPORT_COLUMNS = [
+  "id",
+  "name",
+  "phone",
+  "second_phone",
+  "email",
+  "loyalty_tier",
+  "loyalty_points",
+  "visits_count",
+  "total_spent",
+  "archived_at",
+  "archive_reason",
+  "deleted_by",
+] as const;
+
+type ExportColumnKey = (typeof EXPORT_COLUMNS)[number];
+
+const EXPORT_COLUMN_LABEL_KEYS: Record<ExportColumnKey, string> = {
+  id: "custArch.exportCol.id",
+  name: "custArch.exportCol.name",
+  phone: "custArch.exportCol.phone",
+  second_phone: "custArch.exportCol.secondPhone",
+  email: "custArch.exportCol.email",
+  loyalty_tier: "custArch.exportCol.loyaltyTier",
+  loyalty_points: "custArch.exportCol.loyaltyPoints",
+  visits_count: "custArch.exportCol.visitsCount",
+  total_spent: "custArch.exportCol.totalSpent",
+  archived_at: "custArch.exportCol.archivedAt",
+  archive_reason: "custArch.exportCol.archiveReason",
+  deleted_by: "custArch.exportCol.deletedBy",
+};
+
 const CustomerArchive = () => {
   const { t } = useTranslation("owner");
   const { t: tCustomers } = useTranslation("customers");
+  // Role labels live in `common` (roleTranslationKey → role.owner etc.),
+  // exactly like the Header/Sidebar chrome, so the deleted-by row reuses the
+  // same translations instead of carrying its own role map.
+  const { t: tCommon } = useTranslation("common");
   const navigate = useNavigate();
   const { user } = useAuth();
-  const role = user?.role ?? "";
   // The archive read endpoint admits owner/admin/manager/accountant; the
   // destructive actions are narrower still. Buttons follow the API gates
   // instead of showing every action to every viewer and letting it 403.
-  const canRestoreSingle = ["owner", "admin"].includes(role);
-  const canBulkRestore = ["owner", "admin", "manager", "cashier"].includes(role);
-  const canPermanentDelete = ["owner", "admin"].includes(role);
+  //
+  // Restore + bulk-restore are gated by `require_archive_manager`
+  // (owner/admin/manager) on the backend, so the UI must admit manager too —
+  // it used to hide restore from managers (who the API allows) while showing
+  // bulk-restore to cashiers (whom the API rejects with 403). Permanent delete
+  // is `require_owner` (owner/admin) and stays as-is.
+  //
+  // Role checks go through roles.ts so alias/uppercase roles are normalized
+  // (CUST-17).
+  const canRestoreSingle = hasRoleAccess(user, ["OWNER", "ADMIN", "MANAGER"]);
+  const canBulkRestore = hasRoleAccess(user, ["OWNER", "ADMIN", "MANAGER"]);
+  const canPermanentDelete = hasRoleAccess(user, ["OWNER", "ADMIN"]);
+
+  const queryClient = useQueryClient();
 
   const [searchParams, setSearchParams] = useSearchParams();
-  const [customers, setCustomers] = useState<Customer[]>([]);
-  const [loading, setLoading] = useState(true);
   const [isActionLoading, setIsActionLoading] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  // F-03 export column picker: open state + selected keys (all 12 checked by
+  // default, which keeps the export request identical to the one-click path).
+  const [columnsOpen, setColumnsOpen] = useState(false);
+  const [selectedExportColumns, setSelectedExportColumns] = useState<
+    ReadonlySet<ExportColumnKey>
+  >(() => new Set<ExportColumnKey>(EXPORT_COLUMNS));
+
+  const toggleExportColumn = (key: ExportColumnKey) => {
+    setSelectedExportColumns((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) {
+        next.delete(key);
+      } else {
+        next.add(key);
+      }
+      return next;
+    });
+  };
   const [searchTerm, setSearchTerm] = useState(
     () => searchParams.get("q") ?? "",
   );
@@ -72,16 +148,21 @@ const CustomerArchive = () => {
     const page = Number(searchParams.get("page"));
     return Number.isInteger(page) && page > 0 ? page : 1;
   });
-  const [totalCount, setTotalCount] = useState(0);
 
   const [confirmTarget, setConfirmTarget] = useState<Customer | null>(null);
   const [confirmAction, setConfirmAction] = useState<string | null>(null);
   const [detailsTarget, setDetailsTarget] = useState<Customer | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string | number>>(new Set());
 
-  const fetchArchive = useCallback(async () => {
-    try {
-      setLoading(true);
+  // The archive list via React Query (CA-06): the hand-rolled fetchArchive +
+  // effect refired on every StrictMode remount, and the useCallback closed
+  // over `t`, so a language switch re-fired the request too. useQuery
+  // dedupes: identical keys share one in-flight request and cached data
+  // serves remounts. Search is server-side (400ms debounce below), so the
+  // key carries debouncedSearch + currentPage.
+  const listQuery = useQuery({
+    queryKey: ["customers", "archive", "list", debouncedSearch, currentPage],
+    queryFn: async () => {
       const res = await api.get("/customers/archive", {
         params: {
           q: debouncedSearch.trim() || undefined,
@@ -89,25 +170,55 @@ const CustomerArchive = () => {
           offset: (currentPage - 1) * ARCHIVE_PAGE_SIZE,
         },
       });
-      const data = normalizeListResponse(res);
-      const items = data.items || data;
-      setCustomers(items);
+      const data = normalizeListResponse<Customer>(res);
+      const items = data.items;
       const rawTotal =
         res?.headers?.["x-total-count"] ?? res?.headers?.["X-Total-Count"];
       const parsed = Number(rawTotal);
-      setTotalCount(
-        Number.isFinite(parsed) && parsed >= 0 ? parsed : items.length,
-      );
-    } catch (err) {
-      toast.error(t("custArch.loadFailed"));
-    } finally {
-      setLoading(false);
-    }
-  }, [debouncedSearch, currentPage, t]);
+      return {
+        items,
+        total: Number.isFinite(parsed) && parsed >= 0 ? parsed : items.length,
+      };
+    },
+  });
 
+  // The stable (unfiltered) archive total for the "إجمالي الأرشيف" stat card,
+  // refreshed after any mutation that changes the archive size (restore /
+  // permanent delete). `totalCount` below is the SERVER total for the
+  // *current search*, so re-using it for "total archive" made both cards show
+  // the same (filtered) number while searching. This one-shot count
+  // (limit=1, no q) keeps "total" stable and honest (CA-04). Non-critical on
+  // failure: React Query retains the previous value for the card.
+  const totalQuery = useQuery({
+    queryKey: ["customers", "archive", "total"],
+    queryFn: async () => {
+      const res = await api.get("/customers/archive", {
+        params: { limit: 1, offset: 0 },
+      });
+      const rawTotal =
+        res?.headers?.["x-total-count"] ?? res?.headers?.["X-Total-Count"];
+      const parsed = Number(rawTotal);
+      return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+    },
+    staleTime: 30_000,
+  });
+
+  const customers = listQuery.data?.items ?? [];
+  const totalCount = listQuery.data?.total ?? 0;
+  // `isFetching` matches the old loading flag: skeletons show on first load
+  // AND while paging/searching, not only on the very first fetch.
+  const loading = listQuery.isFetching;
+  const archiveTotal = totalQuery.data ?? 0;
+
+  // The old catch toasted once per failed fetch; keep that, but fire once per
+  // failure (isError flips true only after React Query's retries exhaust) so
+  // re-renders never spam the toast.
+  const listErrored = listQuery.isError;
   useEffect(() => {
-    void fetchArchive();
-  }, [fetchArchive]);
+    if (listErrored) {
+      toast.error(t("custArch.loadFailed"));
+    }
+  }, [listErrored, t]);
 
   // Search runs on the server; debounce so every keystroke is not a request.
   useEffect(() => {
@@ -135,13 +246,18 @@ const CustomerArchive = () => {
       toast.success(t("custArch.restoreSuccess"));
       setConfirmTarget(null);
       setConfirmAction(null);
+      // One prefix sweep refreshes both the list and the unfiltered total
+      // (CA-06); the page adjustment below still applies when the last row
+      // of a page is removed.
+      void queryClient.invalidateQueries({ queryKey: ["customers", "archive"] });
       if (currentPage > 1 && customers.length === 1) {
         setCurrentPage((page) => page - 1);
-      } else {
-        fetchArchive();
       }
     } catch (err) {
-      toast.error(t("custArch.restoreFailed"));
+      // Surface the backend reason (e.g. the 409 phone-conflict message) instead
+      // of a generic failure — the other action paths already do (CA-05).
+      const msg = (err as any)?.response?.data?.detail || t("custArch.restoreFailed");
+      toast.error(msg, { duration: 5000 });
     } finally {
       setIsActionLoading(false);
     }
@@ -155,10 +271,9 @@ const CustomerArchive = () => {
       toast.success(t("custArch.deleteSuccess"));
       setConfirmTarget(null);
       setConfirmAction(null);
+      void queryClient.invalidateQueries({ queryKey: ["customers", "archive"] });
       if (currentPage > 1 && customers.length === 1) {
         setCurrentPage((page) => page - 1);
-      } else {
-        fetchArchive();
       }
     } catch (error) {
 
@@ -180,10 +295,9 @@ const CustomerArchive = () => {
       });
       toast.success(t("custArch.bulkRestoreSuccess", { count: selectedIds.size }));
       setSelectedIds(new Set());
+      void queryClient.invalidateQueries({ queryKey: ["customers", "archive"] });
       if (currentPage > 1 && selectedIds.size >= customers.length) {
         setCurrentPage((page) => page - 1);
-      } else {
-        fetchArchive();
       }
     } catch (err) {
       const msg = (err as any)?.response?.data?.detail || t("custArch.bulkRestoreFailed");
@@ -215,10 +329,9 @@ const CustomerArchive = () => {
         toast.success(t("custArch.bulkDeleteSuccess", { count: selectedIds.size }));
       }
       setSelectedIds(new Set());
+      void queryClient.invalidateQueries({ queryKey: ["customers", "archive"] });
       if (currentPage > 1 && selectedIds.size >= customers.length) {
         setCurrentPage((page) => page - 1);
-      } else {
-        fetchArchive();
       }
     } catch (error) {
 
@@ -229,23 +342,54 @@ const CustomerArchive = () => {
     }
   };
 
-  const handleExport = async () => {
+  // Shared by the one-click export (no `columns` param — byte-identical to
+  // the original request) and the F-03 column picker. `columns` is sent only
+  // when it actually narrows the default set: an all-selected picker keeps
+  // the original param shape, and an empty selection is never sent (the
+  // backend would silently fall back to every column).
+  const runArchiveExport = async (columns?: readonly ExportColumnKey[]) => {
     if (isExporting) return;
     try {
       setIsExporting(true);
       const filename = `customers_archive_${new Date().toISOString().split("T")[0]}`;
       // Dedicated archive export: the active-customers export hard-filters
       // `is_deleted == False`, so it never contained what this button promises.
+      const params: Record<string, unknown> = {
+        q: debouncedSearch.trim() || undefined,
+      };
+      if (
+        columns &&
+        columns.length > 0 &&
+        columns.length < EXPORT_COLUMNS.length
+      ) {
+        params.columns = columns.join(",");
+      }
       await exportService.downloadExcel(
         "/exports/customers/archive/excel",
         filename,
-        { q: debouncedSearch.trim() || undefined },
+        params,
       );
     } catch (err) {
       toast.error(t("custArch.exportFailed"));
     } finally {
       setIsExporting(false);
     }
+  };
+
+  const handleExport = () => {
+    void runArchiveExport();
+  };
+
+  const handleExportSelectedColumns = () => {
+    // Preserve the backend's default order, not click order.
+    const selected = EXPORT_COLUMNS.filter((key) =>
+      selectedExportColumns.has(key),
+    );
+    // Zero selected disables the button; this guard keeps the contract even
+    // if that disabled state is ever bypassed.
+    if (selected.length === 0) return;
+    setColumnsOpen(false);
+    void runArchiveExport(selected);
   };
 
   const openConfirm = (customer: Customer, action: string) => {
@@ -418,7 +562,7 @@ const CustomerArchive = () => {
       <div data-stats-grid="true">
         <StatCard
           label={t("custArch.statTotal")}
-          value={totalCount}
+          value={archiveTotal}
           icon={Archive}
           variant="primary"
           hint={t("custArch.statResigned")}
@@ -455,6 +599,85 @@ const CustomerArchive = () => {
           />
         </div>
         <div className="flex items-center gap-2">
+          {/* F-03: choose which columns the archive export carries. The
+              one-click export button keeps its original no-`columns` request;
+              this picker only narrows it. The Radix popover provides
+              outside-click + Esc dismissal and aria-expanded for free. */}
+          <Popover open={columnsOpen} onOpenChange={setColumnsOpen}>
+            <PopoverTrigger asChild>
+              <Button
+                variant="outline"
+                size="icon"
+                disabled={loading || totalCount === 0}
+                className="h-11 w-11 rounded-xl border-line/60 bg-sunken text-content-secondary shadow-sm hover:border-accent hover:bg-accent/10 hover:text-accent"
+                title={t("custArch.exportColumns")}
+                aria-label={t("custArch.exportColumns")}
+              >
+                <SlidersHorizontal size={16} />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent
+              align="end"
+              aria-label={t("custArch.exportColumns")}
+              className="w-64 rounded-xl border-line bg-raised p-3 shadow-soft"
+            >
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <span className="text-xs font-black text-content">
+                  {t("custArch.exportColumns")}
+                </span>
+                <span className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSelectedExportColumns(
+                        new Set<ExportColumnKey>(EXPORT_COLUMNS),
+                      )
+                    }
+                    className="rounded-md px-1.5 py-0.5 text-[10px] font-bold text-accent hover:bg-accent/10"
+                  >
+                    {t("custArch.exportColumnsSelectAll")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedExportColumns(new Set())}
+                    className="rounded-md px-1.5 py-0.5 text-[10px] font-bold text-content-secondary hover:bg-sunken"
+                  >
+                    {t("custArch.exportColumnsClear")}
+                  </button>
+                </span>
+              </div>
+              <div
+                role="group"
+                aria-label={t("custArch.exportColumns")}
+                className="max-h-56 space-y-0.5 overflow-y-auto"
+              >
+                {EXPORT_COLUMNS.map((key) => (
+                  <label
+                    key={key}
+                    className="flex cursor-pointer items-center gap-2 rounded-lg px-1.5 py-1 text-xs font-bold text-content-secondary hover:bg-sunken"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={selectedExportColumns.has(key)}
+                      onChange={() => toggleExportColumn(key)}
+                      className="size-3.5 shrink-0 cursor-pointer accent-[var(--accent-600)]"
+                    />
+                    {t(EXPORT_COLUMN_LABEL_KEYS[key])}
+                  </label>
+                ))}
+              </div>
+              <Button
+                variant="primary"
+                size="sm"
+                disabled={selectedExportColumns.size === 0 || isExporting}
+                loading={isExporting}
+                onClick={handleExportSelectedColumns}
+                className="mt-2 h-9 w-full rounded-lg text-[11px] font-black"
+              >
+                {t("custArch.exportColumnsConfirm")}
+              </Button>
+            </PopoverContent>
+          </Popover>
           <Button
             variant="outline"
             onClick={handleExport}
@@ -566,6 +789,40 @@ const CustomerArchive = () => {
           {customers.map((customer) => {
             const isSelected = selectedIds.has(customer.customer_id);
             const tier = getTierInfo(customer.current_tier);
+            // F-07: "deleted by" presentation. Every part degrades
+            // gracefully: no deleted_at drops the date clause of the tooltip,
+            // no role drops the parenthetical, and a missing actor shows
+            // "غير مسجل" (mirroring the archive_reason handling) instead of
+            // hiding the row.
+            const deleterName = customer.deleted_by
+              ? customer.deleted_by.full_name ||
+                customer.deleted_by.username ||
+                null
+              : null;
+            const deleterRole = customer.deleted_by?.role
+              ? tCommon(roleTranslationKey(customer.deleted_by.role))
+              : null;
+            const deletedByTooltipParts: string[] = [];
+            if (customer.deleted_at) {
+              deletedByTooltipParts.push(
+                t("custArch.deletedByOn", {
+                  date: formatDateTime(customer.deleted_at),
+                }),
+              );
+            }
+            if (customer.deleted_by) {
+              deletedByTooltipParts.push(
+                t("custArch.deletedByBy", {
+                  name: deleterName || t("custArch.deletedByUnknown"),
+                }),
+              );
+            }
+            if (deleterRole) {
+              deletedByTooltipParts.push(
+                t("custArch.deletedByRole", { role: deleterRole }),
+              );
+            }
+            const deletedByTooltip = deletedByTooltipParts.join(" ");
             return (
               <div
                 key={customer.customer_id}
@@ -637,12 +894,16 @@ const CustomerArchive = () => {
                       <span className="min-w-0 break-words">{customer.archive_reason}</span>
                     </div>
                   )}
-                  {customer.deleted_by && (
-                    <div className="flex items-center gap-2 text-xs font-bold text-content-secondary">
+                  {(customer.deleted_by || customer.deleted_at) && (
+                    <div
+                      className="flex items-center gap-2 text-xs font-bold text-content-secondary"
+                      title={deletedByTooltip || undefined}
+                    >
                       <User size={13} className="shrink-0" />
                       <span className="truncate">
                         {tCustomers("details.deletedBy")}:{" "}
-                        {customer.deleted_by.full_name || customer.deleted_by.username}
+                        {deleterName || t("custArch.deletedByUnknown")}
+                        {deleterRole ? ` (${deleterRole})` : null}
                       </span>
                     </div>
                   )}

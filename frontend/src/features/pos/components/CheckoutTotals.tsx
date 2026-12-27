@@ -274,9 +274,7 @@ const CheckoutTotalsInner = ({
         {taxRate > 0 && (
           <div className="flex items-center justify-between text-content-secondary">
             <span className="text-label-sm font-black">
-              {t("totals.tax", {
-                rate: taxRate > 1 ? taxRate : (taxRate * 100).toFixed(0),
-              })}
+              {t("totals.tax", { rate: taxRate })}
             </span>
             <span className="text-xs font-black tabular-nums">
               +{formatCurrency(taxAmount)}

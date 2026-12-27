@@ -1,11 +1,12 @@
 /** Reception done-today panel (moved from ReceptionBoard page). */
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { CheckCheck, CheckCircle2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { formatCurrency } from "@/lib/core/utils";
 import DoneCard from "@/features/reception/components/DoneCard";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { useTranslation } from "react-i18next";
+import type { ReceptionAppointment } from "@/features/reception/types";
 
 export default function DonePanel({
   show,
@@ -13,18 +14,20 @@ export default function DonePanel({
   revenue,
 }: {
   show: boolean;
-  list: any[];
+  list: ReceptionAppointment[];
   revenue: number | string;
 }) {
   const { t } = useTranslation("reception");
+  const reduceMotion = useReducedMotion();
   return (
     <AnimatePresence>
       {show && (
         <motion.section
           id="done-panel"
-          initial={{ opacity: 0, y: 12 }}
+          initial={reduceMotion ? false : { opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: 12 }}
+          exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
+          transition={reduceMotion ? { duration: 0 } : undefined}
           className="rounded-[2rem] border border-line/60 bg-raised/60 backdrop-blur-xl p-5 sm:p-6"
         >
           <div className="flex items-center justify-between mb-4">
@@ -54,7 +57,7 @@ export default function DonePanel({
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
               {list.map((a) => (
-                <DoneCard key={a.id} appt={a} t={t} />
+                <DoneCard key={a.id} appt={a} />
               ))}
             </div>
           )}

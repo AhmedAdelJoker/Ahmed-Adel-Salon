@@ -97,7 +97,7 @@
   "settlementMovementType": "Type",
   "settlementMovementAmount": "Amount",
   "settlementMovementTime": "Time",
-  "settlementExport": "Export CSV",
+  "settlementExport": "Export Excel",
   "settlementEyebrow": "Financial center · Drawer reconciliation",
   "settlementPrint": "Print report",
   "settlementDaySummary": "Reconciliation summary",

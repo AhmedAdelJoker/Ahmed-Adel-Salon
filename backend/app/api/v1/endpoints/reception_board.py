@@ -14,8 +14,9 @@ from decimal import Decimal
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session, joinedload, selectinload
 
-from app.api.deps import require_any_staff
+from app.api.deps import ensure_page_access, require_any_staff
 from app.services.appointments.serialization import appointment_to_read
+from app.services.appointments.status import BOARD_COLUMNS, CANCELLED_STATUSES
 from app.core.booking_enums import AppointmentStatus
 from app.core.clock import salon_day_bounds_utc, salon_now
 from app.db.session import get_db
@@ -26,25 +27,14 @@ from app.schemas.reception import ReceptionBoardRead
 
 router = APIRouter(prefix="/reception", tags=["Reception"])
 
-# Column -> canonical statuses, mirroring the frontend board's COLUMNS.
-# Values come from AppointmentStatus so this mapping cannot drift from the
-# single source of truth in booking_enums.
+# Column -> canonical statuses. The map itself lives in
+# app.services.appointments.status (BOARD_COLUMNS) so the reception Kanban's
+# generated TS mirror and this grouping cannot drift apart.
 _COLUMNS: dict[str, set[str]] = {
-    "waiting": {
-        AppointmentStatus.PENDING.value,
-        AppointmentStatus.CONFIRMED.value,
-        AppointmentStatus.WAITING.value,
-    },
-    "in_service": {AppointmentStatus.IN_PROGRESS.value},
-    "review": {AppointmentStatus.COMPLETED.value},
-    "cashier": {AppointmentStatus.READY_FOR_PAYMENT.value},
-    "done": {AppointmentStatus.DONE.value},
+    key: set(statuses) for key, statuses in BOARD_COLUMNS.items()
 }
-_RELEASED = {
-    AppointmentStatus.CANCELLED.value,
-    AppointmentStatus.AUTO_CANCELLED.value,
-    "no_show",
-}
+# One released family shared with the summary, analytics and slot predicate.
+_RELEASED = set(CANCELLED_STATUSES)
 
 
 def _canonical_status(raw: str | None) -> str:
@@ -112,6 +102,9 @@ def reception_board(
     current_user: User = Depends(require_any_staff),
 ):
     """Day board payload: grouped columns + counts + active walk-in queue."""
+    # Per-user page revocation must also hold on the API, not only in the UI
+    # router (same pattern as /activity-logs).
+    ensure_page_access(current_user, "/reception-board")
     target = board_date or salon_now().date()
 
     # Barbers only ever see their own chair (same scoping as the flat list).

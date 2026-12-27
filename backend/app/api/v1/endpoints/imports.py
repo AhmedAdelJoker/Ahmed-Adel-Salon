@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, status
 from sqlalchemy.orm import Session
 import io
 from app.db.session import get_db
-from app.api.deps import require_owner_or_manager
+from app.api.deps import require_owner_manager_or_accountant
 from app.models.user import User
 from app.models.customer import Customer, normalize_phone
 from app.services.customer_archive_service import find_active_phone_conflict
@@ -20,7 +20,7 @@ router = APIRouter(prefix="/imports", tags=["Imports"])
 async def import_customers(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     # Phase 3: validate MIME/size/filename (raises 400 on violation)
     content = await validate_data_sheet(file, max_size=20 * 1024 * 1024)
@@ -112,7 +112,7 @@ async def import_customers(
 async def import_products(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     # Phase 3: validate MIME/size/filename
     content = await validate_data_sheet(file, max_size=20 * 1024 * 1024)

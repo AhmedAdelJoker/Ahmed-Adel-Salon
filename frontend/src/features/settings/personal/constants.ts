@@ -72,6 +72,13 @@ export interface ProfileFormState {
   displayName: string;
   bioAr: string;
   profileImageUrl: string;
+  /** Barber (employee-linked) contact address, from `/profile`. */
+  address: string;
+  /**
+   * The employee's configured commission rate, displayed read-only for the
+   * BARBER role. `null` = not applicable or not loaded; 0 is a real rate.
+   */
+  commissionRate: number | null;
 }
 
 export interface PasswordFormState {

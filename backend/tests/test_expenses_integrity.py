@@ -24,6 +24,7 @@ from tests.helpers import auth_headers, make_user
 from app.core.clock import salon_now
 from app.crud.core_business import create_cash_transaction
 from app.models.activity_log import ActivityLog
+from app.models.approval_event import ApprovalEvent
 from app.models.cash_transaction import CashTransaction
 from app.models.expense import Expense
 
@@ -122,9 +123,24 @@ def test_reject_pending_expense_works(client, db_session):
     )
     eid = created["id"]
 
-    resp = client.post(f"/api/v1/expenses/{eid}/reject", headers=owner_headers)
+    resp = client.post(
+        f"/api/v1/expenses/{eid}/reject",
+        json={"manager_note": "مرفوض: بدون فاتورة مرفقة"},
+        headers=owner_headers,
+    )
     assert resp.status_code == 200, resp.text
     assert resp.json()["status"] == "rejected"
+
+    event = (
+        db_session.query(ApprovalEvent)
+        .filter(
+            ApprovalEvent.kind == "expenses",
+            ApprovalEvent.source_id == eid,
+            ApprovalEvent.action == "reject",
+        )
+        .one()
+    )
+    assert event.note == "مرفوض: بدون فاتورة مرفقة"
 
     # No cash movement exists for a rejected pending expense.
     moves = db_session.query(CashTransaction).filter(

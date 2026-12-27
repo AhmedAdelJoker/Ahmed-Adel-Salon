@@ -4,6 +4,7 @@ import type {
   OperationalUrlState,
 } from "@/features/operational-reports/types";
 import { presetRange } from "@/features/operational-reports/presets";
+import { createRangeUrlCodec } from "@/lib/reporting/urlState";
 
 /**
  * URL state for the reports hub.
@@ -15,44 +16,38 @@ import { presetRange } from "@/features/operational-reports/presets";
  * this module gives the reports page the same behaviour without coupling the
  * data hook to the router.
  *
- * Rules:
+ * The mechanics live in the shared codec; this file keeps the hub's own
+ * vocabulary and defaults:
  *  - explicit `from`/`to` win over a named preset (they describe an exact
  *    window someone may have shared);
  *  - a named preset stays relative ("this week" is re-evaluated on open);
  *  - invalid or reversed values are ignored/clamped, never rendered as an
- *    empty report with no explanation.
+ *    empty report with no explanation;
+ *  - defaults are omitted, so the canonical URL of the untouched page is the
+ *    bare path.
  */
 
 export type { OperationalUrlState } from "@/features/operational-reports/types";
-
-const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+export { isDayKey } from "@/lib/reporting/range";
 
 const TAB_IDS: OpTabId[] = ["overview", "performance", "operations", "ledger", "customers"];
 const NAMED_PRESETS: OpPresetId[] = ["today", "week", "month", "quarter"];
 
-function isDay(value: string | null): value is string {
-  return value !== null && DAY_RE.test(value);
-}
+const codec = createRangeUrlCodec<OpPresetId, OpTabId>({
+  namedPresets: NAMED_PRESETS,
+  tabs: TAB_IDS,
+  defaultPreset: "week",
+  defaultTab: "overview",
+  customPreset: "custom",
+  explicitDatesWin: true,
+  clampReversed: true,
+  requireCalendarDay: false,
+  omitDefaults: true,
+  resolvePreset: presetRange,
+});
 
 export function readOperationalUrl(params: URLSearchParams): OperationalUrlState {
-  const tabParam = params.get("tab");
-  const tab = TAB_IDS.includes(tabParam as OpTabId) ? (tabParam as OpTabId) : "overview";
-
-  const from = params.get("from");
-  const to = params.get("to");
-  if (isDay(from) && isDay(to)) {
-    return {
-      range: from <= to ? { from, to } : { from: to, to: from },
-      preset: "custom",
-      tab,
-    };
-  }
-
-  const presetParam = params.get("preset");
-  const preset = NAMED_PRESETS.includes(presetParam as OpPresetId)
-    ? (presetParam as OpPresetId)
-    : "week";
-  return { range: presetRange(preset), preset, tab };
+  return codec.read(params);
 }
 
 /**
@@ -65,23 +60,7 @@ export function writeOperationalUrl(
   params: URLSearchParams,
   state: OperationalUrlState,
 ): URLSearchParams {
-  const next = new URLSearchParams(params);
-
-  if (state.tab === "overview") next.delete("tab");
-  else next.set("tab", state.tab);
-
-  if (state.preset === "custom") {
-    next.delete("preset");
-    next.set("from", state.range.from);
-    next.set("to", state.range.to);
-  } else {
-    next.delete("from");
-    next.delete("to");
-    if (state.preset === "week") next.delete("preset");
-    else next.set("preset", state.preset);
-  }
-
-  return next;
+  return codec.write(params, state);
 }
 
 /** Hub view segment of the reports URL (`?view=`), shared by page and palette. */
@@ -111,8 +90,4 @@ export function buildReportsPath(
  */
 export function isOpTabId(value: unknown): value is OpTabId {
   return typeof value === "string" && TAB_IDS.includes(value as OpTabId);
-}
-
-export function isDayKey(value: unknown): value is string {
-  return typeof value === "string" && DAY_RE.test(value);
 }

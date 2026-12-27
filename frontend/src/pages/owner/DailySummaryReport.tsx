@@ -31,6 +31,7 @@ import { useDailySummary, useDailySummaryArchive } from "@/hooks/useApi";
 import { useTranslation } from "react-i18next";
 import { getIntlLocale } from "@/lib/format/locale";
 import { longDayLabel, shiftDayKey } from "@/lib/format/salonTime";
+import { readDayParam, writeDayParam } from "@/lib/reporting/dayParam";
 import { pctChange } from "@/features/operational-reports";
 import {
   DAILY_SUMMARY_LINKS,
@@ -120,7 +121,10 @@ const DailySummaryReport = () => {
   type ViewMode = "daily" | "shifts" | "archive";
 
   const [date, setDate] = useState<string>(() => {
-    if (searchParams.get("date")) return searchParams.get("date") as string;
+    // Only a well-formed day key is accepted from the URL: a stale or
+    // hand-edited ?date= must never reach the endpoint as-is.
+    const fromUrl = readDayParam(searchParams);
+    if (fromUrl) return fromUrl;
     if (typeof window !== "undefined") {
       const saved = window.localStorage.getItem(LS_DATE);
       if (saved) return saved;
@@ -137,8 +141,7 @@ const DailySummaryReport = () => {
 
   // Sync date to URL (`?date=`) + remember it, without polluting history.
   useEffect(() => {
-    const next = new URLSearchParams(searchParams);
-    if (date) next.set("date", date);
+    const next = writeDayParam(searchParams, date);
     setSearchParams(next, { replace: true });
     if (typeof window !== "undefined") window.localStorage.setItem(LS_DATE, date);
      

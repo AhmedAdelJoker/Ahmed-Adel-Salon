@@ -8,14 +8,16 @@
  *
  * Idempotency has no server key here (appointments have none), so replay is
  * made safe per kind:
- *  - PATCHes (status / assign-barber / reschedule / edit) are naturally
- *    idempotent — re-applying the same body lands on the same state, and the
- *    status-transition guard accepts a same-status replay.
+ *  - PATCHes carry the version the cashier saw. A 409 version conflict means
+ *    either the original request landed (response lost) or someone else
+ *    edited the row. The queued entry is dropped only when the appointment
+ *    already holds every value the queued body asked for; otherwise it is
+ *    KEPT with the server message so the cashier can review it.
  *  - CREATEs replay through a duplicate probe first: if the same customer
- *    already holds a booking that day at the same time, the original request
- *    clearly landed (response lost after commit) and the entry is dropped
- *    instead of double-booking. A genuine slot conflict still 409s and the
- *    entry is KEPT with its server message for the cashier to review.
+ *    already holds a booking that day, the probe's appointment id is fetched
+ *    and compared (barber + services) before the entry is dropped, so a
+ *    different same-day booking is not mistaken for the original. A genuine
+ *    slot conflict still 409s and the entry is KEPT with its server message.
  *
  * Only recoverable network failures are queued (shared
  * `isRecoverableNetworkError` with the POS queue); a server-spoken
@@ -184,9 +186,142 @@ async function createAlreadyLanded(
     const res = await api.get("/appointments/check-customer-duplicate", {
       params: { customer_id: customerId, date },
     });
-    return Boolean(
-      res.data?.has_duplicate && res.data?.appointment_time === time,
-    );
+    if (!res.data?.has_duplicate) return false;
+    // The probe only proves "this customer holds a chair today". Fetch the
+    // row it points at and require our barber and services before treating
+    // it as the original request: a different same-day booking is not ours
+    // to drop.
+    const duplicateId = Number(res.data?.appointment_id);
+    if (Number.isFinite(duplicateId) && duplicateId > 0) {
+      const detail = await api.get(`/appointments/${duplicateId}`);
+      const appointment = detail.data as Record<string, unknown>;
+      if (Number(appointment?.barber_id) !== Number(payload.barber_id)) {
+        return false;
+      }
+      if (
+        Array.isArray(payload.services) &&
+        !sameServiceSet(payload.services, appointment?.services)
+      ) {
+        return false;
+      }
+      return true;
+    }
+    // Older server without the id in the probe: time equality is all we have.
+    return res.data?.appointment_time === time;
+  } catch {
+    return false;
+  }
+}
+
+function appointmentIdFromUrl(url: string): number | null {
+  const match = /\/appointments\/(\d+)(?:\/|$)/.exec(String(url || ""));
+  return match ? Number(match[1]) : null;
+}
+
+/** Compare service rows ({service_id, quantity}) regardless of order. */
+function sameServiceSet(expected: unknown, actual: unknown): boolean {
+  const key = (list: unknown): string => {
+    if (!Array.isArray(list)) return "";
+    return list
+      .map((item) => {
+        const row = item as { service_id?: unknown; quantity?: unknown };
+        return `${row.service_id}x${row.quantity ?? 1}`;
+      })
+      .sort()
+      .join("|");
+  };
+  return key(expected) === key(actual);
+}
+
+/**
+ * Does the appointment already hold every value the queued PATCH asked for?
+ * Only fields present in the body are compared; a body with nothing
+ * comparable returns false so the entry stays for review.
+ */
+function patchLanded(
+  body: Record<string, unknown>,
+  appointment: Record<string, unknown> | null | undefined,
+): boolean {
+  if (!body || !appointment) return false;
+  let checked = false;
+  if ("status" in body) {
+    checked = true;
+    if (
+      String(appointment.status ?? "").toLowerCase() !==
+      String(body.status ?? "").toLowerCase()
+    ) {
+      return false;
+    }
+  }
+  if ("employee_id" in body || "barber_id" in body) {
+    checked = true;
+    if (
+      Number(appointment.barber_id) !==
+      Number(body.employee_id ?? body.barber_id)
+    ) {
+      return false;
+    }
+  }
+  if ("appointment_date" in body) {
+    checked = true;
+    if (
+      String(appointment.appointment_date ?? "").slice(0, 10) !==
+      String(body.appointment_date ?? "").slice(0, 10)
+    ) {
+      return false;
+    }
+  }
+  if ("appointment_time" in body) {
+    checked = true;
+    if (
+      String(appointment.appointment_time ?? "").slice(0, 5) !==
+      String(body.appointment_time ?? "").slice(0, 5)
+    ) {
+      return false;
+    }
+  }
+  if ("customer_id" in body) {
+    checked = true;
+    if (Number(appointment.customer_id) !== Number(body.customer_id)) {
+      return false;
+    }
+  }
+  if ("notes" in body) {
+    checked = true;
+    if (String(appointment.notes ?? "") !== String(body.notes ?? "")) {
+      return false;
+    }
+  }
+  if ("services" in body) {
+    checked = true;
+    if (!sameServiceSet(body.services, appointment.services)) return false;
+  }
+  return checked;
+}
+
+/**
+ * A PATCH that 409s on version may already have landed (the response was
+ * lost). Fetch the row and drop the entry only when the queued change is
+ * visibly applied; any other conflict stays queued with its message.
+ */
+async function patchAlreadyApplied(
+  url: string,
+  body: Record<string, unknown>,
+  error: unknown,
+): Promise<boolean> {
+  const code =
+    (error as { code?: string } | null)?.code ??
+    (
+      error as {
+        response?: { data?: { detail?: { code?: string } } };
+      } | null
+    )?.response?.data?.detail?.code;
+  if (code !== "APPOINTMENT_VERSION_CONFLICT") return false;
+  const appointmentId = appointmentIdFromUrl(url);
+  if (!appointmentId) return false;
+  try {
+    const detail = await api.get(`/appointments/${appointmentId}`);
+    return patchLanded(body, detail.data as Record<string, unknown>);
   } catch {
     return false;
   }
@@ -199,7 +334,12 @@ async function replayEntry(entry: PendingOfflineAppointment): Promise<void> {
     await api.post("/appointments", mutation.payload);
     return;
   }
-  await api.patch(mutation.url, mutation.body);
+  try {
+    await api.patch(mutation.url, mutation.body);
+  } catch (error) {
+    if (await patchAlreadyApplied(mutation.url, mutation.body, error)) return;
+    throw error;
+  }
 }
 
 /**

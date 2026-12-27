@@ -125,6 +125,41 @@ def test_token_is_bound_to_requester_and_purpose_and_single_use(db_session):
     assert reused.value.status_code == 403
 
 
+def test_token_binding_pins_it_to_one_operation(db_session):
+    """A token approved for one sale cannot authorise another."""
+    cashier, _other_cashier, manager = _seed_actors(db_session)
+    issued = issue_manager_approval(
+        db_session,
+        request=None,
+        current_user=cashier,
+        username="manager_tok",
+        password="Manager123",
+        purpose="invoice_create",
+        binding="sale-key-1",
+    )
+    token = issued["approval_token"]
+
+    with pytest.raises(HTTPException) as wrong_sale:
+        consume_manager_approval(
+            db_session,
+            token,
+            purpose="invoice_create",
+            requester_id=cashier.id,
+            binding="sale-key-2",
+        )
+    assert wrong_sale.value.status_code == 403
+    db_session.rollback()
+
+    approver = consume_manager_approval(
+        db_session,
+        token,
+        purpose="invoice_create",
+        requester_id=cashier.id,
+        binding="sale-key-1",
+    )
+    assert approver.id == manager.id
+
+
 def test_payment_method_aliases_collapse_to_canonical_instruments():
     assert normalize_payment_instrument("CASH").value == "cash"
     assert normalize_payment_instrument("bank_card").value == "card"

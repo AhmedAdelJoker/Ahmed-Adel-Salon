@@ -1,7 +1,7 @@
 import { AlertTriangle, type LucideIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { cn, formatCurrency, formatNumber } from "@/lib/core/utils";
+import { cn, formatCurrency, formatMoneyExact, formatNumber } from "@/lib/core/utils";
 import { MetricCard } from "@/components/shared/MetricCard";
 
 /**
@@ -308,19 +308,19 @@ export function RevenueBridge({
             reconciled ? "bg-success-bg text-success-content" : "bg-warning-bg text-warning-content",
           )}
         >
-          {reconciled ? t("opRep.bridge.reconciles") : t("opRep.bridge.difference", { amount: formatCurrency(difference) })}
+          {reconciled ? t("opRep.bridge.reconciles") : t("opRep.bridge.difference", { amount: formatMoneyExact(difference) })}
         </span>
       </div>
       <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {cells.map((cell) => (
           <div key={cell.label} className="rounded-lg border border-line bg-raised px-3 py-2">
             <dt className="truncate text-[11px] font-bold text-content-secondary">{cell.label}</dt>
-            <dd className="mt-0.5 text-xs font-black tabular-nums text-content">{formatCurrency(cell.value)}</dd>
+            <dd className="mt-0.5 text-xs font-black tabular-nums text-content">{formatMoneyExact(cell.value)}</dd>
           </div>
         ))}
       </dl>
       <p className="text-[11px] font-bold leading-relaxed text-content-secondary">
-        {t("opRep.bridge.note", { staff: formatCurrency(staff), net: formatCurrency(net) })}
+        {t("opRep.bridge.note", { staff: formatMoneyExact(staff), net: formatMoneyExact(net) })}
       </p>
     </div>
   );

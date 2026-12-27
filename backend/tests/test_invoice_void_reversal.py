@@ -119,7 +119,7 @@ def test_approved_void_reverses_cash_stock_and_customer_stats(client, db_session
 
 def test_partial_return_reverses_one_unit_and_scales_totals(client, db_session):
     make_user(db_session, username="part_cashier", role="cashier")
-    make_user(
+    manager = make_user(
         db_session, username="part_manager", password="Manager123", role="manager"
     )
     customer, product = _seed_sale(db_session)
@@ -145,6 +145,10 @@ def test_partial_return_reverses_one_unit_and_scales_totals(client, db_session):
     invoice_id = sale.json()["id"]
     item_id = sale.json()["items"][0]["id"]
 
+    stored = db_session.query(Invoice).filter(Invoice.id == invoice_id).one()
+    stored.pdf_path = "generated_invoices/stale-before-return.pdf"
+    db_session.commit()
+
     # Returning more than the line holds (or the remaining qty) is refused
     # at request time.
     too_many = client.post(
@@ -169,6 +173,15 @@ def test_partial_return_reverses_one_unit_and_scales_totals(client, db_session):
     )
     assert requested.status_code == 201, requested.text
 
+    # The refund must land on the drawer that is open NOW, not on the
+    # invoice's (closed) shift: the cash physically leaves the current till.
+    from app.models.pos_shift import PosShift
+
+    open_shift = PosShift(user_id=manager.id, status="open", opening_cash=Decimal("0"))
+    db_session.add(open_shift)
+    db_session.commit()
+    db_session.refresh(open_shift)
+
     approved = client.post(
         f"/api/v1/invoice-adjustment-requests/{requested.json()['id']}/approve",
         json={},
@@ -181,6 +194,18 @@ def test_partial_return_reverses_one_unit_and_scales_totals(client, db_session):
     assert invoice.is_voided is False
     assert Decimal(str(invoice.subtotal_amount)) == Decimal("50.00")
     assert Decimal(str(invoice.total_amount)) == Decimal("50.00")
+    # The stored PDF was generated from the pre-return totals: its reference
+    # must be dropped so the next download/send regenerates it.
+    assert invoice.pdf_path is None
+
+    detail = client.get(f"/api/v1/invoices/{invoice_id}", headers=cashier_headers)
+    assert detail.status_code == 200, detail.text
+    body = detail.json()
+    # 100 tendered, 50 returned: the invoice now totals 50, so the derived
+    # balance is 0 instead of the old -50 (total - payments).
+    assert body["refunded_amount"] == "50.00"
+    assert body["net_paid_amount"] == "50.00"
+    assert body["balance_due"] == "0.00"
     # 10 - 2 sold + 1 returned.
     assert product.quantity == Decimal("9")
 
@@ -202,6 +227,7 @@ def test_partial_return_reverses_one_unit_and_scales_totals(client, db_session):
     )
     assert len(return_rows) == 1
     assert Decimal(str(return_rows[0].amount)) == Decimal("50.00")
+    assert return_rows[0].shift_id == open_shift.id
 
     # The remaining unit can still be returned later (second partial), but
     # requesting two more units now exceeds what is left.

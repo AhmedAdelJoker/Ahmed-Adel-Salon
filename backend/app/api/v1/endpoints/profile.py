@@ -21,7 +21,8 @@ def read_profile(
     profile_image_url = current_user.profile_image_url
     if not profile_image_url and current_user.employee:
         profile_image_url = current_user.employee.profile_image_url
-    
+
+    employee = current_user.employee
     return {
         "id": current_user.id,
         "username": current_user.username,
@@ -32,8 +33,20 @@ def read_profile(
         "created_at": current_user.created_at,
         "display_name": current_user.display_name,
         "bio_ar": current_user.bio_ar,
+        "address": employee.detailed_address if employee else None,
+        # Read-only display for staff with a linked employee row. A NULL
+        # commission rate stays NULL: 0% is a real setting and must not be
+        # coerced into a default here.
+        "commission_rate": (
+            float(employee.commission_rate)
+            if employee and employee.commission_rate is not None
+            else None
+        ),
         "profile_image_url": profile_image_url,
-        "barber_id": current_user.employee_id
+        "barber_id": current_user.employee_id,
+        # Same contract as GET /auth/me: never leave this to the schema
+        # default, or an enabled account reads as disabled.
+        "totp_enabled": bool(current_user.totp_enabled),
     }
 
 
@@ -92,6 +105,21 @@ def update_profile(
         current_user.full_name = payload.full_name
 
     if "email" in touched:
+        # The users.email column has no unique constraint today, so the
+        # IntegrityError branch below never fires for duplicates. Check
+        # explicitly so the 409 the form already understands is real; the
+        # branch stays for deployments that add the DB-level constraint.
+        if payload.email:
+            duplicate = (
+                db.query(User)
+                .filter(User.email == payload.email, User.id != current_user.id)
+                .first()
+            )
+            if duplicate:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="البريد الإلكتروني مستخدم بالفعل",
+                )
         current_user.email = payload.email
 
     # Update employee details if linked
@@ -100,6 +128,11 @@ def update_profile(
             current_user.employee.display_name = payload.display_name
         if "bio_ar" in touched:
             current_user.employee.bio_ar = payload.bio_ar
+        # The barber's own address. Absorbs what the former /barber/profile
+        # page wrote through `PUT /barbers/{id}` (detailed_address), so the
+        # merged settings surface keeps the field the barber already had.
+        if "address" in touched:
+            current_user.employee.detailed_address = payload.address
         db.add(current_user.employee)
 
     db.add(current_user)

@@ -217,7 +217,7 @@ export default function CashierDashboard() {
                 <div className="min-w-0 text-center">
                   <p className="truncate text-[11px] font-bold text-content-secondary">{t("cashier.shift")}</p>
                   <p className="truncate text-sm font-black tabular-nums text-content">
-                    #{summary?.current_shift_id || "---"}
+                    #{summary?.current_shift_id ?? "---"}
                   </p>
                 </div>
               </div>

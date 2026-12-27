@@ -8,7 +8,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import type { CartItem, POSRecord } from "@/features/pos/types";
+import type { BarberRecord, CartItem } from "@/features/pos/types";
 import type { ID } from "@/types/common";
 import { formatCurrency } from "@/lib/core/utils";
 import { cartLineNeedsExpert } from "@/features/pos/utils";
@@ -27,7 +27,7 @@ import {
 
 export interface CartItemsListProps {
   cart: CartItem[];
-  barbers: POSRecord[];
+  barbers: BarberRecord[];
   removeFromCart: (uid: string) => void;
   updateCartItemBarber: (uid: string, newBarberId: ID) => void;
   updateCartItemQuantity: (uid: string, delta: number) => void;

@@ -18,6 +18,7 @@ from decimal import Decimal, InvalidOperation
 
 from fastapi import HTTPException
 from sqlalchemy import or_
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.employee_rules import is_service_provider_job_title, normalize_phone
@@ -39,6 +40,7 @@ from app.models.invoice import Invoice
 from app.models.invoice_item import InvoiceItem
 from app.models.invoice_payment import InvoicePayment
 from app.models.offer import Offer
+from app.models.offer_service import OfferService
 from app.models.pos_shift import PosShift
 from app.models.product import Product
 from app.models.service import Service
@@ -145,14 +147,44 @@ def resolve_invoice_item(
     return None, None, offer.id, offer.name_ar or offer.name, normalize_money(offer.offer_price)
 
 
+def offer_has_service_lines(db: Session, offer_id: int | None) -> bool:
+    """Whether an offer bundles at least one service (so someone performs it)."""
+    if not offer_id:
+        return False
+    return (
+        db.query(OfferService.id)
+        .filter(OfferService.offer_id == offer_id)
+        .first()
+        is not None
+    )
+
+
 def validate_line_employee(
     db: Session,
     employee_id: int | None,
     *,
     item_type: str,
+    offer_id: int | None = None,
 ) -> Employee | None:
-    """Resolve the staff member a service/offer line is attributed to."""
+    """Resolve the staff member a service/offer line is attributed to.
+
+    A service line -- or a service offer, one that bundles services -- must
+    name its performer. Without one the commission is zero and the service
+    log has no owner, so payroll and attribution reports silently disagree
+    with what was actually delivered. Products and product-only offers come
+    off the shelf and legitimately have nobody.
+    """
     if employee_id is None:
+        if item_type == "service":
+            raise HTTPException(
+                status_code=422,
+                detail="مقدّم الخدمة مطلوب لبند الخدمة",
+            )
+        if item_type == "offer" and offer_has_service_lines(db, offer_id):
+            raise HTTPException(
+                status_code=422,
+                detail="مقدّم الخدمة مطلوب لبند العرض",
+            )
         return None
 
     employee = (
@@ -192,14 +224,31 @@ def line_commission_amount(employee: Employee | None, line_total: Decimal) -> De
 
 
 def current_shift_for(db: Session, current_user: User) -> PosShift | None:
-    """The open shift this sale belongs to, if any (legacy window fallback
-    in shift totals still covers rows stamped before the link existed)."""
-    return (
+    """The open shift this sale belongs to.
+
+    Same resolution as `get_current_active_shift`: the operator's own shift
+    first, then -- for owner/admin/manager -- the salon's one open shift. The
+    two used to disagree: the endpoint gate accepted a manager selling on the
+    cashier's shift while this attribution query returned None, so the
+    invoice and its payments were stamped with no shift and disappeared from
+    that shift's settlement. The schema allows one open shift salon-wide.
+    """
+    own_shift = (
         db.query(PosShift)
         .filter(PosShift.user_id == current_user.id, PosShift.status == "open")
         .order_by(PosShift.id.desc())
         .first()
     )
+    if own_shift is not None:
+        return own_shift
+    if normalize_role(current_user.role) in {"admin", "owner", "manager"}:
+        return (
+            db.query(PosShift)
+            .filter(PosShift.status == "open")
+            .order_by(PosShift.id.desc())
+            .first()
+        )
+    return None
 
 
 def existing_invoice_for_appointment(db: Session, appointment_id: int | None) -> Invoice | None:
@@ -280,6 +329,32 @@ class PosCheckoutService:
     """Customer/item/pricing/payment steps of a manual POS sale."""
 
     @staticmethod
+    def _find_customer_by_phone(
+        db: Session, phone: str, folded_phone: str
+    ) -> Customer | None:
+        """Active customer owning this number, matching every stored spelling.
+
+        Kept in one place because it is used twice on the same sale: once as
+        the pre-check, and once to recover from a concurrent insert that the
+        partial unique index rejected (see resolve_customer).
+        """
+        return (
+            db.query(Customer)
+            .filter(
+                Customer.is_deleted.is_(False),
+                or_(
+                    Customer.phone_norm == folded_phone,
+                    Customer.second_phone_norm == folded_phone,
+                    Customer.phone == phone,
+                    Customer.phone == folded_phone,
+                    Customer.second_phone == phone,
+                    Customer.second_phone == folded_phone,
+                ),
+            )
+            .first()
+        )
+
+    @staticmethod
     def resolve_customer(db: Session, payload: InvoiceManualCreate) -> ResolvedCustomer:
         entered_name = payload_customer_name(payload)
         customer: Customer | None = None
@@ -321,20 +396,8 @@ class PosCheckoutService:
         phone = normalize_phone(payload.customer_phone)
         folded_phone = normalize_customer_phone(payload.customer_phone)
         if customer is None and phone:
-            customer = (
-                db.query(Customer)
-                .filter(
-                    Customer.is_deleted.is_(False),
-                    or_(
-                        Customer.phone_norm == folded_phone,
-                        Customer.second_phone_norm == folded_phone,
-                        Customer.phone == phone,
-                        Customer.phone == folded_phone,
-                        Customer.second_phone == phone,
-                        Customer.second_phone == folded_phone,
-                    ),
-                )
-                .first()
+            customer = PosCheckoutService._find_customer_by_phone(
+                db, phone, folded_phone
             )
             if customer is not None:
                 customer_id = customer.customer_id
@@ -357,15 +420,37 @@ class PosCheckoutService:
                     last_name=last_name,
                     phone=phone,
                 )
-                db.add(customer)
-                db.flush()
-                customer_id = customer.customer_id
+                # The pre-check above is a read followed by a write, so two
+                # tills can both miss the same new number and both insert it.
+                # The partial unique index (uq_customers_phone_norm_active)
+                # is the real arbiter: flush inside a SAVEPOINT so losing the
+                # race rolls back only this insert, then reuse the winner's
+                # row instead of failing the whole sale with a 500.
+                try:
+                    with db.begin_nested():
+                        db.add(customer)
+                        db.flush()
+                    customer_id = customer.customer_id
+                except IntegrityError:
+                    customer = PosCheckoutService._find_customer_by_phone(
+                        db, phone, folded_phone
+                    )
+                    if customer is None:
+                        raise
+                    customer_id = customer.customer_id
             else:
                 # A guest sale with no phone still needs a customer row
                 # for the invoice FK; the typed name lives in the snapshot.
+                # Only an ACTIVE Walk-in may be reused: the archived row can
+                # still exist with the same name, and attaching new money to
+                # it would hide the sale from the CRM (CUST-32).
                 customer = (
                     db.query(Customer)
-                    .filter(Customer.first_name == "Walk-in")
+                    .filter(
+                        Customer.first_name == "Walk-in",
+                        Customer.is_deleted.is_(False),
+                    )
+                    .order_by(Customer.customer_id.asc())
                     .first()
                 )
                 if customer is None:
@@ -405,7 +490,10 @@ class PosCheckoutService:
                 None
                 if item_data.item_type == "product"
                 else validate_line_employee(
-                    db, item_data.employee_id, item_type=item_data.item_type
+                    db,
+                    item_data.employee_id,
+                    item_type=item_data.item_type,
+                    offer_id=item_data.offer_id,
                 )
             )
             if not main_barber_id and employee is not None:
@@ -499,9 +587,13 @@ class PosCheckoutService:
         ):
             allowed = cashier_discount_limit(business_settings, total_amount)
             if manual_discount > allowed:
-                raise HTTPException(
-                    status_code=403,
-                    detail="الخصم يتجاوز الحد المسموح لك؛ أنشئ طلب خصم للاعتماد",
+                # A structured code, like the approval gate: the till must not
+                # open the manager-approval dialog for a cap a token cannot
+                # clear (only an approved discount request can).
+                raise http_error(
+                    403,
+                    "DISCOUNT_LIMIT_EXCEEDED",
+                    "الخصم يتجاوز الحد المسموح لك؛ أنشئ طلب خصم للاعتماد",
                 )
 
         requested_points = normalize_money(getattr(payload, "points_redeemed", 0) or 0)
@@ -712,7 +804,14 @@ class PosCheckoutService:
         first_item_name = items[0].service_name if items else "خدمات"
 
         def record_one(payment_method: str, amount: Decimal, reference_no: str) -> None:
-            if amount <= 0:
+            # A negative leg is a caller bug, not an empty leg: fail loudly
+            # instead of booking a payment row that would corrupt the drawer
+            # total. Zero legs stay skippable (a split can leave an unused row).
+            if amount < 0:
+                raise HTTPException(
+                    status_code=400, detail="مبلغ الدفعة لا يمكن أن يكون سالبًا"
+                )
+            if amount == 0:
                 return
             canonical_method = normalize_payment_instrument(payment_method).value
             db.add(

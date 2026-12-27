@@ -29,10 +29,17 @@ import sys
 from pathlib import Path
 
 import pytest
+from alembic.config import Config as AlembicConfig
+from alembic.script import ScriptDirectory
 
 BACKEND_ROOT = Path(__file__).resolve().parent.parent
 
-HEAD = "custtrgm20261"
+# Derived from Alembic, not pinned: a hard-coded head goes stale as soon as a
+# revision is added, and the suite then silently replays only a prefix of the
+# history -- which is how cagg20261's PostgreSQL-only failure stayed hidden.
+_ALEMBIC_CONFIG = AlembicConfig(str(BACKEND_ROOT / "alembic.ini"))
+_ALEMBIC_CONFIG.set_main_option("script_location", str(BACKEND_ROOT / "alembic"))
+HEAD = ScriptDirectory.from_config(_ALEMBIC_CONFIG).get_current_head()
 
 # Revisions that create indexes, and so depend on `statement_timeout` and on the
 # raw-connection autocommit dance in c4d7e9f1a3b5. Used to decide whether a

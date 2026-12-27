@@ -12,7 +12,6 @@ from app.core.working_hours import current_window, day_key, normalize_working_ho
 from app.models.business_settings import BusinessSettings
 from app.models.employee import Employee
 from app.models.employee_presence_log import AttendancePenalty, EmployeePresenceLog
-from app.models.employee_time_off import EmployeeTimeOff
 from app.models.leave_request import LeaveRequest
 from app.services.absence_service import _hire_date
 from app.services.attendance_service import (
@@ -95,14 +94,10 @@ def month_register(
         (p.employee_id, p.date): p for p in penalties
     }
 
-    # Time-off (admin-recorded single days) and approved HR leaves both put a
-    # person out of the salon that day — neither counts as absence.
-    time_offs = (
-        db.query(EmployeeTimeOff)
-        .filter(EmployeeTimeOff.off_date >= date(year, month, 1), EmployeeTimeOff.off_date <= date(year, month, days_in_month))
-        .all()
-    )
-    leave_days: set[tuple[int, date]] = {(r.employee_id, r.off_date) for r in time_offs}
+    # Approved HR leaves put a person out of the salon that day — they never
+    # count as absence. (The legacy admin-recorded time-off table was drained
+    # into these requests and dropped.)
+    leave_days: set[tuple[int, date]] = set()
     for lr in (
         db.query(LeaveRequest)
         .filter(

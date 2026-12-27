@@ -14,6 +14,7 @@ import {
 import { Money } from "@/components/shared/Money";
 import api from "@/services/api";
 import { longDayLabel, salonTime } from "@/lib/format/salonTime";
+import { moneyToNumber, type Money as MoneyValue } from "@/features/invoices/utils/invoice";
 
 import { OpEmpty } from "@/features/operational-reports/components/OpPrimitives";
 import { paymentMethodKey } from "@/features/operational-reports/utils";
@@ -24,7 +25,7 @@ interface DayInvoiceRow {
   customer_name: string;
   barber_name: string;
   payment_method: string;
-  total_amount: number;
+  total_amount: MoneyValue;
   is_voided: boolean;
   created_at: string;
 }
@@ -121,7 +122,7 @@ export function DayInvoicesDialog({
                   </span>
                 </span>
                 <span className="shrink-0 text-end">
-                  <Money value={row.total_amount} className="text-xs font-black" />
+                  <Money value={moneyToNumber(row.total_amount)} className="text-xs font-black" />
                   <span className="mt-0.5 block text-[11px] font-bold text-content-tertiary">
                     {t(paymentMethodKey(row.payment_method))}
                   </span>

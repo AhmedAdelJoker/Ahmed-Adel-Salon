@@ -22,6 +22,7 @@ vi.mock("@/context/AuthContext", () => ({
   useAuth: () => ({
     user: { role: "OWNER", username: "ahmed" },
     refreshUser: vi.fn(async () => {}),
+    logout: vi.fn(),
   }),
 }));
 

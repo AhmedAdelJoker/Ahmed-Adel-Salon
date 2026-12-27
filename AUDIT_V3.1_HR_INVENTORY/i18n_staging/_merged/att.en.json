@@ -1,0 +1,38 @@
+{
+  "attendance": {
+    "tour": {
+      "title": "Guided tour",
+      "reopen": "Guided tour",
+      "intro": {
+        "title": "Welcome to the attendance page",
+        "body": "This page tracks staff attendance and discipline: who clocked in, who is late, absences, then leaves and reports. Take a quick tour of the four main areas."
+      },
+      "today": {
+        "title": "Today area",
+        "body": "Live attendance for today: who is clocked in now, late arrivals and absences, with same-day record correction."
+      },
+      "records": {
+        "title": "Records area",
+        "body": "Historical records in three sub-tabs: manual or fingerprint registration and import, the monthly calendar, and the searchable archive."
+      },
+      "leaves": {
+        "title": "Leaves area",
+        "body": "Manage leave requests: submit a new request, then review it and approve or reject it according to your permission."
+      },
+      "financial": {
+        "title": "Financial area",
+        "body": "Monthly attendance analytics and discipline rates, plus the penalties calculated from lateness, ready to export."
+      },
+      "end": {
+        "title": "Tour complete",
+        "body": "You can restart this tour anytime from the \"Guided tour\" button at the top of the page. Enjoy!"
+      },
+      "next": "Next",
+      "prev": "Back",
+      "skip": "Skip",
+      "done": "Finish",
+      "stepCounter": "{{current}} / {{total}}",
+      "ariaClose": "Close tour"
+    }
+  }
+}

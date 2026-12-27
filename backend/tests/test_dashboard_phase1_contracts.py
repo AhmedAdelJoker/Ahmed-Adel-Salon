@@ -61,7 +61,7 @@ def test_owner_stats_contract_keys_and_etag(client, db_session):
         assert key in stats, key
 
 
-def test_operating_summary_backfills_rollup_for_closed_days(client, db_session):
+def test_operating_summary_serves_closed_days_without_writing(client, db_session):
     headers = _headers(client, db_session, "own_p1", "owner")
     customer = _customer(db_session, "01091000011")
     now = salon_now().replace(hour=12, minute=0, second=0, microsecond=0)
@@ -78,12 +78,11 @@ def test_operating_summary_backfills_rollup_for_closed_days(client, db_session):
     assert daily[yesterday.date().isoformat()]["revenue"] == 250.0
     assert daily[now.date().isoformat()]["revenue"] == 100.0
 
-    # The closed day was served from (and persisted as) a rollup row, which is
-    # what the scheduler refreshes hourly from then on.
+    # A GET must not write: with no rollup row the closed day is served live,
+    # and the hourly scheduler (not this request) is what persists rollups.
     rollup = (
         db_session.query(DailyRollup)
         .filter(DailyRollup.rollup_date == yesterday.date())
         .first()
     )
-    assert rollup is not None
-    assert float(rollup.total_sales) == 250.0
+    assert rollup is None

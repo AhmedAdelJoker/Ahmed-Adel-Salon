@@ -222,20 +222,6 @@ function CustomerDetailPage() {
               >
                 <Printer size={12} className="ms-1" /> {t("quickActions.printCard")}
               </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  // Real POS handoff: quick sale with this customer preloaded
-                  // (lib/navigation/handoffs.ts PosCustomerHandoff).
-                  navigate("/pos", { state: { customerId } });
-                }}
-                className="h-8 rounded-xl px-2 text-[10px] whitespace-nowrap"
-                aria-label={t("quickActions.transferPOS")}
-                title={t("quickActions.transferPOS")}
-              >
-                <CreditCard size={12} className="ms-1" /> {t("quickActions.transferPOS")}
-              </Button>
               {isOwner && (
                 <>
                   <Button

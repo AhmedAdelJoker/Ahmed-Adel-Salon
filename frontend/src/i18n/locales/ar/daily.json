@@ -97,7 +97,7 @@
   "settlementMovementType": "النوع",
   "settlementMovementAmount": "المبلغ",
   "settlementMovementTime": "الوقت",
-  "settlementExport": "تصدير CSV",
+  "settlementExport": "تصدير Excel",
   "settlementEyebrow": "المركز المالي · تسوية الصندوق",
   "settlementPrint": "طباعة التقرير",
   "settlementDaySummary": "ملخص التسوية",

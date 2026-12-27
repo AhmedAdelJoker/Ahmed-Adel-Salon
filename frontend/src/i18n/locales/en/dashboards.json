@@ -115,8 +115,10 @@
     "presenceNotCheckedIn": "Not checked in today",
     "tabs": {
       "queue": "Waiting list",
-      "performance": "Performance",
-      "schedule": "Schedule"
+      "performance": "Performance"
+    },
+    "actions": {
+      "myBookings": "My bookings"
     },
     "stats": {
       "todayCommission": "Today's commission",
@@ -140,7 +142,45 @@
       "salonService": "Salon service",
       "emptyTitle": "No bookings",
       "emptyDesc": "No customers have been assigned to your list yet",
-      "refresh": "Refresh queue"
+      "refresh": "Refresh queue",
+      "startService": "Start service"
+    },
+    "currentJob": {
+      "inService": "In service now",
+      "paused": "Paused",
+      "openWorkstation": "Open workstation"
+    },
+    "premium": {
+      "currentService": "Service in progress now",
+      "noActiveService": "No active service",
+      "since": "Started {{time}}",
+      "elapsed": "Since start",
+      "progress": "{{percent}}% of the expected time",
+      "stats": {
+        "today": "Today",
+        "todayHint": "Today's commission",
+        "week": "Week",
+        "weekHint": "Weekly production",
+        "pending": "Due",
+        "pendingHint": "Settled with monthly payroll",
+        "queue": "Queue",
+        "queueUnit": "customers",
+        "nearest": "Next appointment {{time}}",
+        "queueEmpty": "No customers waiting"
+      },
+      "nextInQueue": "Next in queue",
+      "start": "Start",
+      "queueEmpty": "The queue is empty right now",
+      "monthOverview": "Month overview",
+      "monthlyRevenue": "Daily revenue"
+    },
+    "homeStyle": {
+      "title": "Barber home style",
+      "description": "Choose the layout used on the barber home page. Saved on this device.",
+      "enterprise": "Enterprise interface",
+      "enterpriseHint": "Operational density with tabs",
+      "premium": "Premium interface",
+      "premiumHint": "Modern hierarchy, less density"
     },
     "performance": {
       "weekRevenue": "Weekly revenue",

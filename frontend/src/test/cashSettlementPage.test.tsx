@@ -19,6 +19,8 @@ vi.mock("@/hooks/useApi", () => ({
   approveCashSettlement: vi.fn(),
   reopenCashSettlement: vi.fn(),
   fetchCashSettlementExport: vi.fn(),
+  fetchCashSettlement: vi.fn(),
+  useCashSettlementShiftDetail: () => ({ data: undefined, isLoading: false }),
 }));
 
 vi.mock("react-hot-toast", () => ({

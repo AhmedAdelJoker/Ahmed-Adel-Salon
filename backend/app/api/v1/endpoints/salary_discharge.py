@@ -5,7 +5,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.orm import Session, selectinload
 
-from app.api.deps import require_owner_or_admin, require_owner_or_manager
+from app.api.deps import require_owner_or_admin, require_owner_manager_or_accountant
 from app.core.audit import audit_log
 from app.core.clock import utc_now_naive
 from app.db.session import get_db
@@ -77,7 +77,7 @@ def create_salary_discharge(
     payload: SalaryDischargeCreate,
     request: Request = None,
     db: Session = Depends(get_db),
-    current_user=Depends(require_owner_or_manager),
+    current_user=Depends(require_owner_manager_or_accountant),
 ):
     try:
         discharge = svc.build_discharge(db, payload.month, payload.year, payload.employee_ids, current_user.id)
@@ -115,7 +115,7 @@ def list_salary_discharges(
     status_filter: Optional[str] = Query(None, alias="status"),
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=500),
-    current_user=Depends(require_owner_or_manager),
+    current_user=Depends(require_owner_manager_or_accountant),
 ):
     query = db.query(SalaryDischarge).options(selectinload(SalaryDischarge.items))
     if month is not None:
@@ -135,7 +135,7 @@ def list_salary_discharges(
 def get_salary_discharge(
     discharge_id: int,
     db: Session = Depends(get_db),
-    current_user=Depends(require_owner_or_manager),
+    current_user=Depends(require_owner_manager_or_accountant),
 ):
     from sqlalchemy.orm import selectinload
 
@@ -150,7 +150,7 @@ def approve_salary_discharge(
     discharge_id: int,
     request: Request = None,
     db: Session = Depends(get_db),
-    current_user=Depends(require_owner_or_manager),
+    current_user=Depends(require_owner_manager_or_accountant),
 ):
     discharge = db.query(SalaryDischarge).filter(SalaryDischarge.id == discharge_id).first()
     if not discharge:
@@ -218,7 +218,7 @@ def cancel_salary_discharge(
     discharge_id: int,
     request: Request = None,
     db: Session = Depends(get_db),
-    current_user=Depends(require_owner_or_manager),
+    current_user=Depends(require_owner_manager_or_accountant),
 ):
     discharge = db.query(SalaryDischarge).filter(SalaryDischarge.id == discharge_id).first()
     if not discharge:

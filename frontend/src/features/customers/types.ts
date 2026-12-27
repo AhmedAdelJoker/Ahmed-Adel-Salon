@@ -45,6 +45,12 @@ export interface CustomerDeletedBy {
   id: number;
   username: string;
   full_name?: string | null;
+  /**
+   * Role code of the actor (backend `UserBrief.role`, added additively and
+   * optional — older rows/endpoints may omit it). Rendered through
+   * `roleTranslationKey`, so any known code resolves to a label.
+   */
+  role?: string | null;
 }
 
 export interface CustomerAppointmentLike {

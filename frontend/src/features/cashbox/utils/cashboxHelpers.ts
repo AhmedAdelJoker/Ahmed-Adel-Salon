@@ -1,7 +1,7 @@
 import type { CashboxSummary, Transaction } from "@/types/cashbox";
 import { chartColor } from "@/lib/core/chart";
 import { getCurrency } from "@/lib/core/currency";
-import { daySpan, longDayLabel, salonDayKey } from "@/lib/format/salonTime";
+import { daySpan, longDayLabel, parseServerStamp, salonDayKey, salonTime } from "@/lib/format/salonTime";
 
 export const TYPE_LABELS: Record<string, string> = {
   invoice_payment: "تحصيل فاتورة",
@@ -105,6 +105,21 @@ export function formatDateTimeLocal(value?: string | null): string {
   const hh = String(d.getHours()).padStart(2, "0");
   const mi = String(d.getMinutes()).padStart(2, "0");
   return `${dd}/${mm}/${yyyy} ${hh}:${mi}`;
+}
+
+/**
+ * Date + time of a stored server stamp on the salon's own clock.
+ *
+ * Stored timestamps are naive UTC; `new Date(value)` reads them in the
+ * browser's zone, so an approval made at 23:30 UTC showed up 2-3 hours early
+ * in Cairo (and a day early around midnight). Use this for anything the
+ * server wrote, and keep `formatDateTimeLocal` only where a value is already
+ * salon-local by contract.
+ */
+export function formatSalonDateTime(value?: string | null): string {
+  const parsed = parseServerStamp(value ?? null);
+  if (!parsed) return value ? String(value) : "\u2014";
+  return `${salonDayKey(parsed)} ${salonTime(parsed)}`;
 }
 
 /**
@@ -340,11 +355,17 @@ export function monthDateRange(year: number, month: number): { start: string; en
 }
 
 /** Full month name in the interface language, e.g. "أكتوبر ٢٠٢٦". */
+// One formatter per locale, not one per call: the rail formats a label for
+// every month chip and row on each render.
+const MONTH_FORMATTERS = new Map<string, Intl.DateTimeFormat>();
 export function formatMonthLabel(year: number, month: number, language: string): string {
   const locale = language === "ar" ? "ar-EG" : "en-US";
-  return new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }).format(
-    new Date(year, month - 1, 1),
-  );
+  let formatter = MONTH_FORMATTERS.get(locale);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" });
+    MONTH_FORMATTERS.set(locale, formatter);
+  }
+  return formatter.format(new Date(year, month - 1, 1));
 }
 
 /** Weekday label for a `YYYY-MM-DD` key without UTC date-shift surprises. */

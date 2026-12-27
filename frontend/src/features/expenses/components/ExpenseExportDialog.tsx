@@ -6,6 +6,7 @@ import {
   FileText,
   FileType2,
   Loader2,
+  RefreshCw,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -21,6 +22,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/core/utils";
 import type { ExpenseExportColumn } from "@/types/expenses";
+import type { ExportColumnsStatus } from "@/features/expenses/hooks/useExpenseExport";
 
 export type ExpenseExportFormat = "excel" | "csv" | "pdf";
 
@@ -29,6 +31,10 @@ interface ExpenseExportDialogProps {
   onOpenChange: (open: boolean) => void;
   columns: ExpenseExportColumn[];
   exporting: boolean;
+  /** Progress of the column catalogue request; drives loading vs error UI. */
+  columnsStatus?: ExportColumnsStatus;
+  /** Re-requests the column catalogue after a failure. */
+  onRetryColumns?: () => void;
   onExport: (
     format: ExpenseExportFormat,
     columns: string[],
@@ -53,6 +59,8 @@ export function ExpenseExportDialog({
   onOpenChange,
   columns,
   exporting,
+  columnsStatus = "idle",
+  onRetryColumns,
   onExport,
 }: ExpenseExportDialogProps) {
   const { t } = useTranslation("owner");
@@ -158,9 +166,31 @@ export function ExpenseExportDialog({
             </div>
 
             {columns.length === 0 ? (
-              <p role="status" className="rounded-xl border border-line bg-sunken/40 p-4 text-xs font-bold text-content-secondary">
-                {t("expenses.exportColumnsLoading")}
-              </p>
+              // The request failed (or answered with no columns): say so and
+              // offer a retry instead of a loading line that never resolves.
+              columnsStatus === "error" || columnsStatus === "ready" ? (
+                <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-danger-line bg-danger-bg p-4">
+                  <p className="min-w-0 text-xs font-bold text-danger-content">
+                    {t("expenses.exportColumnsFailed")}
+                  </p>
+                  {onRetryColumns && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={onRetryColumns}
+                      className="h-9 rounded-xl border-danger-line bg-raised font-black text-danger-content hover:bg-danger-bg"
+                    >
+                      <RefreshCw size={13} className="me-1.5" aria-hidden="true" />
+                      {t("expenses.retry")}
+                    </Button>
+                  )}
+                </div>
+              ) : (
+                <p role="status" className="rounded-xl border border-line bg-sunken/40 p-4 text-xs font-bold text-content-secondary">
+                  {t("expenses.exportColumnsLoading")}
+                </p>
+              )
             ) : (
               <div className="grid grid-cols-1 gap-1.5 rounded-2xl border border-line bg-sunken/30 p-2 sm:grid-cols-2">
                 {columns.map((column) => {

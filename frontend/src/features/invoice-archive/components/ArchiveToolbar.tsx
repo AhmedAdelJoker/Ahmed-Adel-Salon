@@ -1,5 +1,6 @@
 import { motion } from "framer-motion";
 import { RefreshCw, Search, X } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/core/utils";
 import { Button } from "@/components/ui/button";
 
@@ -15,10 +16,10 @@ export interface ArchiveToolbarProps {
 }
 
 const STATUS_FILTERS = [
-  { key: "all", label: "الكل" },
-  { key: "open", label: "مفتوح" },
-  { key: "partial", label: "جزئي" },
-  { key: "locked", label: "مقفل" },
+  { key: "all", labelKey: "invoiceArchive.statusAll" },
+  { key: "open", labelKey: "invoiceArchive.statusOpen" },
+  { key: "partial", labelKey: "invoiceArchive.statusPartial" },
+  { key: "locked", labelKey: "invoiceArchive.statusLocked" },
 ];
 
 export function ArchiveToolbar({
@@ -31,6 +32,7 @@ export function ArchiveToolbar({
   resultCount,
   totalCount,
 }: ArchiveToolbarProps) {
+  const { t } = useTranslation("owner");
   return (
     <motion.div
       initial={{ opacity: 0, y: 8 }}
@@ -47,15 +49,15 @@ export function ArchiveToolbar({
           <input
             value={search}
             onChange={(event) => onSearchChange(event.target.value)}
-            placeholder="ابحث بالشهر أو السنة..."
-            aria-label="البحث في الأشهر المؤرشفة"
+            placeholder={t("invoiceArchive.searchPlaceholder")}
+            aria-label={t("invoiceArchive.searchAria")}
             className="h-10 w-full rounded-xl border border-line bg-sunken/40 pe-8 ps-9 text-xs font-bold text-content outline-none transition-colors placeholder:text-content-secondary/60 focus:border-accent/60 focus:bg-raised focus:ring-2 focus:ring-accent/20"
           />
           {search && (
             <button
               type="button"
               onClick={() => onSearchChange("")}
-              aria-label="مسح البحث"
+              aria-label={t("invoiceArchive.clearSearch")}
               className="absolute end-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-content-secondary transition-colors hover:bg-sunken hover:text-content"
             >
               <X size={12} />
@@ -78,22 +80,25 @@ export function ArchiveToolbar({
                     : "border border-line/70 bg-raised text-content-secondary hover:border-accent/30 hover:text-content",
                 )}
               >
-                {filter.label}
+                {t(filter.labelKey)}
               </button>
             ))}
           </div>
 
           <div className="ms-auto flex shrink-0 items-center gap-2">
             <span className="hidden text-[9px] font-bold text-content-secondary sm:inline">
-              {resultCount} من {totalCount} شهر
+              {t("invoiceArchive.monthsCount", {
+                shown: resultCount,
+                total: totalCount,
+              })}
             </span>
             <Button
               variant="ghost"
               size="icon"
               onClick={onRefresh}
               disabled={refreshing}
-              aria-label="تحديث الأرشيف"
-              title="تحديث"
+              aria-label={t("invoiceArchive.refreshArchive")}
+              title={t("invoiceArchive.refresh")}
               className="h-8 w-8 rounded-lg"
             >
               <RefreshCw

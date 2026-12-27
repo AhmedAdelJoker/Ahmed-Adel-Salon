@@ -3,7 +3,12 @@ import {
   resolveCustomerTier,
   type DiscountAllowance,
 } from "@/features/pos/utils";
-import type { CartItem, POSRecord, PaymentMethod } from "@/features/pos/types";
+import type {
+  BusinessSettingsRecord,
+  CartItem,
+  CustomerRecord,
+  PaymentMethod,
+} from "@/features/pos/types";
 
 /**
  * Pure checkout pricing for the till preview.
@@ -19,8 +24,8 @@ export interface CheckoutPricingInput {
   cart: CartItem[];
   discount: number;
   pointsToRedeem: number;
-  businessSettings: POSRecord | null | undefined;
-  selectedCustomer: POSRecord | null | undefined;
+  businessSettings: BusinessSettingsRecord | null | undefined;
+  selectedCustomer: CustomerRecord | null | undefined;
 }
 
 export interface CheckoutPricing {
@@ -137,11 +142,14 @@ export function computeCheckoutPricing(input: CheckoutPricingInput): CheckoutPri
     0,
     subtotal - manualDiscount - loyaltyDiscount - redemptionDiscount,
   );
-  const serviceChargeRateFraction =
-    serviceChargeRate > 1 ? serviceChargeRate / 100 : serviceChargeRate;
+  // Rates are percentages, always: the server divides by 100 without any
+  // heuristic (pos_checkout_service.calculate_totals). The old "<= 1 means a
+  // fraction" guess turned a 1% rate into 100% here while the server charged
+  // 1%, so the preview and the quote disagreed on the same sale.
+  const serviceChargeRateFraction = serviceChargeRate / 100;
   const serviceCharge = taxableBase * serviceChargeRateFraction;
 
-  const taxRateFraction = taxRate > 1 ? taxRate / 100 : taxRate;
+  const taxRateFraction = taxRate / 100;
   const taxAmount =
     (taxableBase + (serviceChargeTaxable ? serviceCharge : 0)) * taxRateFraction;
 
@@ -190,7 +198,7 @@ export function normalizeDefaultPaymentMethod(
 
 /** Read the mirrored default tender off a business-settings payload. */
 export function ownerDefaultPaymentMethod(
-  businessSettings: POSRecord | null | undefined,
+  businessSettings: BusinessSettingsRecord | null | undefined,
 ): PaymentMethod {
   return normalizeDefaultPaymentMethod(
     businessSettings?.default_payment_method ??

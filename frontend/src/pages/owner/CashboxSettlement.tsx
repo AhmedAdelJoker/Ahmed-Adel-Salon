@@ -63,10 +63,11 @@ import type {
   CashSettlementShiftRead,
 } from "@/features/daily-summary/types";
 import { todayKey } from "@/features/daily-summary/utils";
-import { approveCashSettlement, fetchCashSettlementExport, reopenCashSettlement, settleShift, useCashSettlement } from "@/hooks/useApi";
+import { approveCashSettlement, fetchCashSettlement, fetchCashSettlementExport, reopenCashSettlement, settleShift, useCashSettlement } from "@/hooks/useApi";
 import { cn, formatMoneyExact, getApiErrorMessage } from "@/lib/core/utils";
 import { getIntlLocale } from "@/lib/format/locale";
 import { salonTime, shiftDayKey } from "@/lib/format/salonTime";
+import { readDayParam, writeDayParam } from "@/lib/reporting/dayParam";
 
 import {
   ApprovalBadge,
@@ -90,10 +91,7 @@ export function CashboxSettlement() {
   const labels = getDailySummaryLabels(isAr, t);
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [date, setDate] = useState(() => {
-    const requested = searchParams.get("date");
-    return requested && /^\d{4}-\d{2}-\d{2}$/.test(requested) ? requested : todayKey();
-  });
+  const [date, setDate] = useState(() => readDayParam(searchParams) ?? todayKey());
   const [query, setQuery] = useState(() => searchParams.get("q") ?? "");
   const deferredQuery = useDeferredValue(query);
   const [status, setStatus] = useState<SettlementStatusFilter>(() => {
@@ -158,8 +156,7 @@ export function CashboxSettlement() {
   const paymentLabel = (method?: string | null) => getPaymentLabel(method, t);
 
   useEffect(() => {
-    const next = new URLSearchParams(window.location.search);
-    next.set("date", date);
+    const next = writeDayParam(new URLSearchParams(window.location.search), date);
     next.set("view", view);
     next.set("archiveMonth", archiveMonth);
     if (query) next.set("q", query);
@@ -176,8 +173,8 @@ export function CashboxSettlement() {
   // Back/forward navigation: re-apply URL state whenever it diverges from
   // component state (the writer above converges it back to equality).
   useEffect(() => {
-    const pDate = searchParams.get("date");
-    if (pDate && /^\d{4}-\d{2}-\d{2}$/.test(pDate) && pDate !== date) setDate(pDate);
+    const pDate = readDayParam(searchParams);
+    if (pDate && pDate !== date) setDate(pDate);
     const pView = searchParams.get("view") === "archive" ? "archive" : "day";
     if (pView !== view) setView(pView);
     const pMonth = searchParams.get("archiveMonth");
@@ -377,7 +374,7 @@ export function CashboxSettlement() {
     }
   };
 
-  const printReport = () => {
+  const printReport = async () => {
     if (!actionsEnabled) {
       toast.error(labels.archiveLoading);
       return;
@@ -387,7 +384,10 @@ export function CashboxSettlement() {
       return;
     }
     try {
-      printCashSettlement(report, labels, {
+      // The desk list runs on the light summary payload; the printed
+      // sheet needs every movement, so fetch the full day on demand.
+      const fullReport = await fetchCashSettlement(date, "full");
+      printCashSettlement(fullReport, labels, {
         locale: isAr ? "ar" : "en",
         direction: isAr ? "rtl" : "ltr",
         typeLabel,

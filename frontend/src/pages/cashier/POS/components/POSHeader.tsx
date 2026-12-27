@@ -96,7 +96,8 @@ const POSHeader = ({
 
   const handleMode = (mode: "sessions" | "products") => {
     if (mode === "sessions") {
-      if (saleMode !== "idle") resetPOS({ silent: true });
+      // Park a sale in progress instead of dropping it silently.
+      if (saleMode !== "idle") resetPOS({ silent: true, park: true });
       return;
     }
     if (saleMode === mode) return;

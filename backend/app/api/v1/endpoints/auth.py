@@ -2,8 +2,8 @@ from datetime import timedelta, datetime, timezone
 import logging
 import uuid
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
-from fastapi.security import OAuth2PasswordRequestForm, HTTPAuthorizationCredentials, HTTPBearer
+from fastapi import APIRouter, Depends, Form, HTTPException, Request, Response, status
+from fastapi.security import OAuth2PasswordRequestForm
 import pyotp
 import jwt
 from jwt.exceptions import ExpiredSignatureError, PyJWTError as JWTError
@@ -41,15 +41,19 @@ from app.schemas.auth import ManagerApprovalRequest, ManagerApprovalResponse
 from app.services.manager_approval_service import issue_manager_approval
 
 from app.api.deps_auth import (
+    get_access_token,
     get_current_active_user,
     get_current_user_or_enrolling,
-    oauth2_scheme,
 )
 from app.api.deps import require_any_staff
+from app.core.auth_cookies import (
+    REFRESH_COOKIE,
+    clear_session_cookies,
+    issue_session_cookies,
+)
 from app.schemas.profile import ProfileRead
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
-bearer_scheme = HTTPBearer(auto_error=False)
 
 
 def _security_settings(db: Session) -> dict:
@@ -105,6 +109,54 @@ def _record_session(db: Session, user: User, sid: str | None, access_token: str,
             pass
 
 
+def _issue_full_session(db: Session, user: User, request: Request) -> dict:
+    """Mint a full access+refresh pair and record its session.
+
+    Shared by a normal login and by 2FA enrolment completion: verifying the
+    TOTP code is the same proof a 2FA login asks for, so the restricted
+    enrolment token is upgraded in place instead of forcing a second sign-in.
+    """
+    session_minutes = int(
+        _security_settings(db).get("sessionTimeoutMinutes")
+        or settings.ACCESS_TOKEN_EXPIRE_MINUTES
+    )
+    sid = uuid.uuid4().hex
+    access_token = create_access_token(
+        subject=user.username,
+        expires_delta=timedelta(minutes=session_minutes),
+        extra_claims={"ver": token_version_of(user), "sid": sid},
+    )
+    refresh_token_value = create_refresh_token(
+        subject=user.username,
+        extra_claims={"ver": token_version_of(user), "sid": sid},
+    )
+    _record_session(db, user, sid, access_token, refresh_token_value, request)
+    return {
+        "access_token": access_token,
+        "refresh_token": refresh_token_value,
+        "token_type": "bearer",
+        "expires_in": session_minutes * 60,
+    }
+
+
+def _attach_session_cookies(
+    response: Response, request: Request, session_payload: dict
+) -> None:
+    """Mirror a freshly minted token pair into the browser session cookies.
+
+    The JSON body keeps the tokens for Bearer clients (tests, the Electron
+    file:// shell); the web app ignores them and rides the httpOnly cookies
+    set here.
+    """
+    issue_session_cookies(
+        response,
+        request,
+        access_token=session_payload["access_token"],
+        refresh_token=session_payload.get("refresh_token"),
+        access_max_age=session_payload.get("expires_in"),
+    )
+
+
 def _revoke_session_row(db: Session, row: UserSession, reason: str) -> None:
     """Mark revoked and denylist both token jtis (immediate invalidation)."""
     now = datetime.now(timezone.utc)
@@ -142,6 +194,11 @@ def get_me(current_user: User = Depends(get_current_active_user)):
         "profile_image_url": profile_image_url,
         "barber_id": current_user.employee_id,
         "permissions": current_user.permissions,
+        # The 2FA panel reads this to show whether TOTP is already enabled.
+        # Omitting it let Pydantic fill the schema default (False), so an
+        # enabled account still rendered the setup flow and could never reach
+        # the disable action.
+        "totp_enabled": bool(current_user.totp_enabled),
     }
 
 
@@ -173,6 +230,7 @@ def create_manager_approval(
         username=payload.username,
         password=payload.password,
         purpose=payload.purpose,
+        binding=payload.binding,
     )
 
 
@@ -182,10 +240,23 @@ class ChangePasswordPayload(BaseModel):
 
 
 class RefreshTokenPayload(BaseModel):
-    refresh_token: str
+    # Optional: the browser sends nothing and the refresh cookie is the
+    # credential. API clients keep passing the token explicitly.
+    refresh_token: str | None = None
 
 
-@router.post("/change-password")
+@router.post(
+    "/change-password",
+    dependencies=[
+        Depends(
+            rate_limit(
+                "auth_change_password",
+                max_requests=settings.SENSITIVE_AUTH_RATE_LIMIT_MAX_ATTEMPTS,
+                window_seconds=settings.RATE_LIMIT_WINDOW_SECONDS,
+            )
+        )
+    ],
+)
 def change_password(
     request: Request,
     payload: ChangePasswordPayload,
@@ -210,20 +281,30 @@ def change_password(
 
 @router.post("/refresh")
 def refresh_token(
-    payload: RefreshTokenPayload,
     request: Request,
+    response: Response,
+    payload: RefreshTokenPayload | None = None,
     db: Session = Depends(get_db),
 ):
     """
     Mint a new access token using a valid refresh token.
 
-    The refresh token must be:
+    The refresh token may come in the body (API clients) or in the httpOnly
+    refresh cookie (the browser). The refresh token must be:
       - Signed with the current SECRET_KEY
       - Not expired (default 7 days)
       - Of type=refresh (rejects access tokens)
     """
+    presented = (payload.refresh_token if payload else None) or request.cookies.get(
+        REFRESH_COOKIE
+    )
+    if not presented:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="رمز التحديث مطلوب",
+        )
     try:
-        decoded = decode_token(payload.refresh_token, expected_type="refresh")
+        decoded = decode_token(presented, expected_type="refresh")
     except ExpiredSignatureError:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -295,6 +376,16 @@ def refresh_token(
     db.commit()
     _record_session(db, user, _sid, new_access, new_refresh, request)
 
+    _attach_session_cookies(
+        response,
+        request,
+        {
+            "access_token": new_access,
+            "refresh_token": new_refresh,
+            "expires_in": _refresh_minutes * 60,
+        },
+    )
+
     return {
         "access_token": new_access,
         "refresh_token": new_refresh,
@@ -308,26 +399,30 @@ class LogoutPayload(BaseModel):
 
 @router.post("/logout")
 def logout(
-    payload: LogoutPayload,
     request: Request,
-    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    response: Response,
+    payload: LogoutPayload | None = None,
+    token: str | None = Depends(get_access_token),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
     """Revoke the current access token (and the given refresh token, if any)."""
     revoked_any = False
-    if credentials is not None and credentials.credentials:
+    if token:
         try:
-            access_payload = decode_token(credentials.credentials, expected_type="access")
+            access_payload = decode_token(token, expected_type="access")
             revoked_any = revoke_jti(
                 db, access_payload.get("jti"), user_id=current_user.id,
                 token_type="access", reason="logout",
             ) or revoked_any
         except Exception:
             pass
-    if payload.refresh_token:
+    presented_refresh = (payload.refresh_token if payload else None) or request.cookies.get(
+        REFRESH_COOKIE
+    )
+    if presented_refresh:
         try:
-            refresh_payload = decode_token(payload.refresh_token, expected_type="refresh")
+            refresh_payload = decode_token(presented_refresh, expected_type="refresh")
             revoked_any = revoke_jti(
                 db, refresh_payload.get("jti"), user_id=current_user.id,
                 token_type="refresh", reason="logout",
@@ -341,6 +436,7 @@ def logout(
         entity_type="auth",
         description={"username": current_user.username},
     )
+    clear_session_cookies(response)
     return {"message": "تم تسجيل الخروج بنجاح"}
 
 
@@ -406,6 +502,7 @@ def setup_two_factor(
 def enable_two_factor(
     payload: TwoFactorCode,
     request: Request,
+    response: Response,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user_or_enrolling),
 ):
@@ -433,10 +530,29 @@ def enable_two_factor(
         entity_type="auth",
         description={"username": current_user.username},
     )
-    return {"message": "تم تفعيل المصادقة الثنائية بنجاح"}
+    # The enrolment token is restricted to the 2FA endpoints. Verifying the
+    # code is exactly the proof a 2FA login asks for, so hand back a full
+    # session now instead of bouncing the user to the login screen.
+    session_payload = _issue_full_session(db, current_user, request)
+    _attach_session_cookies(response, request, session_payload)
+    return {
+        "message": "تم تفعيل المصادقة الثنائية بنجاح",
+        **session_payload,
+    }
 
 
-@router.post("/2fa/disable")
+@router.post(
+    "/2fa/disable",
+    dependencies=[
+        Depends(
+            rate_limit(
+                "auth_2fa_disable",
+                max_requests=settings.SENSITIVE_AUTH_RATE_LIMIT_MAX_ATTEMPTS,
+                window_seconds=settings.RATE_LIMIT_WINDOW_SECONDS,
+            )
+        )
+    ],
+)
 def disable_two_factor(
     payload: TwoFactorDisable,
     request: Request,
@@ -471,7 +587,7 @@ def disable_two_factor(
 @router.get("/sessions")
 def get_active_sessions(
     request: Request,
-    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    token: str | None = Depends(get_access_token),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
@@ -484,7 +600,7 @@ def get_active_sessions(
     so the Security Center never shows an empty list to a logged-in user.
     """
     now = datetime.now(timezone.utc)
-    current_claims = _token_claims(credentials.credentials) if credentials else {}
+    current_claims = _token_claims(token) if token else {}
     current_sid = current_claims.get("sid")
 
     rows = (
@@ -555,12 +671,12 @@ def _as_aware(value):
 @router.post("/sessions/revoke-all")
 def revoke_all_sessions(
     request: Request,
-    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    token: str | None = Depends(get_access_token),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
     """Revoke every other session of the current user (keep this one)."""
-    current_sid = _token_claims(credentials.credentials).get("sid") if credentials else None
+    current_sid = _token_claims(token).get("sid") if token else None
     rows = (
         db.query(UserSession)
         .filter(UserSession.user_id == current_user.id, UserSession.revoked_at.is_(None))
@@ -622,6 +738,7 @@ def revoke_session(
 )
 def login(
     request: Request,
+    response: Response,
     db: Session = Depends(get_db),
     form_data: OAuth2PasswordRequestForm = Depends(),
     totp_code: str | None = Form(None),
@@ -757,6 +874,14 @@ def login(
                 "ver": token_version_of(user),
             },
         )
+        # The restricted session rides the cookie too: the browser app must be
+        # able to reach the enrolment endpoints without ever storing a token.
+        issue_session_cookies(
+            response,
+            request,
+            access_token=restricted,
+            access_max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+        )
         return {
             "access_token": restricted,
             "token_type": "bearer",
@@ -824,27 +949,15 @@ def login(
         description={"username": form_data.username},
     )
 
-    _session_minutes = int(_sec.get("sessionTimeoutMinutes") or settings.ACCESS_TOKEN_EXPIRE_MINUTES)
-    _sid = uuid.uuid4().hex
-    access_token = create_access_token(
-        subject=user.username,
-        expires_delta=timedelta(minutes=_session_minutes),
-        extra_claims={"ver": token_version_of(user), "sid": _sid},
-    )
-    refresh_token_value = create_refresh_token(
-        subject=user.username, extra_claims={"ver": token_version_of(user), "sid": _sid}
-    )
-    _record_session(db, user, _sid, access_token, refresh_token_value, request)
+    session_payload = _issue_full_session(db, user, request)
+    _attach_session_cookies(response, request, session_payload)
 
     profile_image_url = user.profile_image_url
     if not profile_image_url and user.employee:
         profile_image_url = user.employee.profile_image_url
 
     return {
-        "access_token": access_token,
-        "refresh_token": refresh_token_value,
-        "token_type": "bearer",
-        "expires_in": _session_minutes * 60,
+        **session_payload,
         # Set only for a privileged account still inside its grace period. The
         # session is fully usable; this is the client being told to prompt before
         # the prompt becomes a block. Null for everyone else, so the frontend

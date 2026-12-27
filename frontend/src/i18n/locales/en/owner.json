@@ -2744,6 +2744,7 @@
     "voidTitle": "Void cash movement",
     "voidReasonLabel": "Void reason",
     "voidReasonPh": "Clear reason for voiding (at least 3 characters) — recorded under your name",
+    "voidReasonCount": "{{count}} / 3 characters minimum",
     "voidConfirm": "Confirm void",
     "voidSuccess": "Movement voided and recorded",
     "voidError": "Could not void the movement",

@@ -128,13 +128,16 @@ test('shift closes against the server-computed expected cash', async ({ page }) 
   await expect(page.getByText('تم الدفع بنجاح')).toBeVisible({ timeout: 30000 });
   await page.getByRole('button', { name: /العميل التالي/ }).click();
 
-  const stats = await page.evaluate(async (apiBase) => {
-    const token = window.localStorage.getItem('token');
+  const token =
+    (await page.context().cookies()).find(
+      (cookie) => cookie.name === 'salonpro_access',
+    )?.value ?? '';
+  const stats = await page.evaluate(async ({ apiBase, token }) => {
     const res = await fetch(`${apiBase}/pos-shifts/current/stats`, {
       headers: { Authorization: `Bearer ${token}` },
     });
     return res.json();
-  }, E2E_API);
+  }, { apiBase: E2E_API, token });
   const expected = Number(stats?.stats?.expected_closing_cash ?? 0);
   expect(expected).toBeGreaterThan(0);
 
@@ -146,15 +149,19 @@ test('shift closes against the server-computed expected cash', async ({ page }) 
   // Poll: the click returns before the close POST commits.
   await expect
     .poll(
-      async () =>
-        page.evaluate(async (apiBase) => {
-          const token = window.localStorage.getItem('token');
+      async () => {
+        const token =
+          (await page.context().cookies()).find(
+            (cookie) => cookie.name === 'salonpro_access',
+          )?.value ?? '';
+        return page.evaluate(async ({ apiBase, token }) => {
           const res = await fetch(`${apiBase}/pos-shifts/current`, {
             headers: { Authorization: `Bearer ${token}` },
           });
           const body = await res.json();
           return body === null;
-        }, E2E_API),
+        }, { apiBase: E2E_API, token });
+      },
       { timeout: 20000 },
     )
     .toBe(true);

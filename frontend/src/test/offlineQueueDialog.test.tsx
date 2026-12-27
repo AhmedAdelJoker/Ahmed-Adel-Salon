@@ -12,7 +12,12 @@ vi.mock("@/context/AuthContext", () => ({
 }));
 
 import OfflineQueueDialog from "@/pages/cashier/POS/components/OfflineQueueDialog";
-import { enqueueOfflineInvoice, loadOfflineQueue } from "@/lib/offline/invoiceQueue";
+import api from "@/services/api";
+import {
+  enqueueOfflineInvoice,
+  loadOfflineQueue,
+  replayOfflineQueue,
+} from "@/lib/offline/invoiceQueue";
 
 const memory = new Map<string, string>();
 const memoryStorage: Storage = {
@@ -101,5 +106,29 @@ describe("OfflineQueueDialog", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /تأكيد الحذف نهائيًا/ }));
     await waitFor(() => expect(loadOfflineQueue(42)).toHaveLength(0));
+  });
+
+  it("shows a server re-price and approves it explicitly", async () => {
+    enqueueOfflineInvoice(
+      {
+        customer_name: "سارة محمد علي",
+        payment_method: "cash",
+        items: [{ item_type: "product", product_id: 1, quantity: 1 }],
+      },
+      "key-dialog-price",
+      42,
+      100,
+    );
+    // Replay quotes 130 instead of the 100 the customer saw: the sale is held.
+    vi.mocked(api.post).mockResolvedValueOnce({ data: { total_amount: 130 } });
+    await replayOfflineQueue(42);
+
+    renderDialog();
+
+    expect(await screen.findByText(/تغيّرت الأسعار/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /اعتماد السعر الجديد/ }));
+
+    await waitFor(() => expect(loadOfflineQueue(42)[0].priceReview).toBeUndefined());
+    expect(loadOfflineQueue(42)[0].expectedTotal).toBe(130);
   });
 });

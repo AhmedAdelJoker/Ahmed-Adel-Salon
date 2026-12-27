@@ -1,0 +1,41 @@
+{
+  "empArch": {
+    "exportButton": "Export",
+    "exportTitle": "Export employee archive",
+    "exportDesc": "Choose the format and the columns to include in the file.",
+    "exportFormat": "Format",
+    "exportColumns": "Columns",
+    "exportSelectAll": "All",
+    "exportClearAll": "None",
+    "exportScopeHint": "The export includes the current search results.",
+    "exportCancel": "Cancel",
+    "exportDownload": "Download file",
+    "exportFailed": "Could not export the selected employees",
+    "exportCol": {
+      "id": "ID",
+      "fullName": "Full name",
+      "username": "Username",
+      "role": "Role",
+      "phonePrimary": "Primary phone",
+      "phoneSecondary": "Secondary phone",
+      "city": "City",
+      "governorate": "Governorate",
+      "hireDate": "Hire date",
+      "baseSalary": "Base salary",
+      "commissionRate": "Commission rate",
+      "archivedAt": "Archived at",
+      "archiveReason": "Archive reason",
+      "archivedBy": "Archived by"
+    },
+    "selectAllVisible": "Select all visible",
+    "selectedCount": "{{count}} selected",
+    "selectRow": "Select {{name}}",
+    "deselect": "Clear selection",
+    "bulkRestoreButton": "Restore selected",
+    "bulkExportButton": "Export selected",
+    "bulkRestoreTitle": "Restore the selected employees?",
+    "bulkRestoreConfirm": "{{count}} employees will be restored from the archive and return to work.",
+    "bulkRestoreSuccess": "Restored {{count}} employees",
+    "bulkRestorePartial": "Failed to restore {{failed}} employees"
+  }
+}

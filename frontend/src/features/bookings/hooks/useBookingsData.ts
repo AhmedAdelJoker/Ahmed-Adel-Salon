@@ -3,8 +3,11 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useSocket } from "@/context/SocketContext";
 import { toast } from "react-hot-toast";
+import { nextCardIndex } from "@/features/bookings/utils/keyboard";
 
 import api from "@/services/api";
+import { useAuth } from "@/context/AuthContext";
+import { canWriteBookings } from "@/features/bookings/utils/board";
 import { useBookingsBoard } from "@/features/bookings/hooks/useBookingsBoard";
 import { useBookingUiState } from "@/features/bookings/hooks/useBookingUiState";
 import { useBookingActions } from "@/features/bookings/hooks/useBookingActions";
@@ -28,6 +31,8 @@ export function useBookingsData() {
   const { t } = useTranslation("bookings");
   const navigate = useNavigate();
   const location = useLocation();
+  const { user } = useAuth();
+  const canWrite = canWriteBookings(user?.role);
   const socketContext = useSocket?.();
   const socket = socketContext?.socket || null;
   const connected = socketContext?.connected || false;
@@ -57,7 +62,13 @@ export function useBookingsData() {
     services,
     categories,
   } = board;
-  const { searchInputRef, setIsModalOpen, setIsCancelDialogOpen } = ui;
+  const {
+    searchInputRef,
+    setIsModalOpen,
+    setIsCancelDialogOpen,
+    setDetailBooking,
+    toggleBookingSelected,
+  } = ui;
   const { openCreate, openEdit } = form;
 
   // No auto-cancel sweep on view anymore: the scheduler owns expiry
@@ -86,23 +97,82 @@ export function useBookingsData() {
       }
 
       if (!isTyping) {
-        if (
-          e.key.toLowerCase() === "n" ||
-          (e.altKey && e.key.toLowerCase() === "n")
-        ) {
+        const key = e.key.toLowerCase();
+        if (canWrite && (key === "n" || (e.altKey && key === "n"))) {
           e.preventDefault();
           openCreate();
         }
-        if (e.key === "/" || (e.ctrlKey && e.key.toLowerCase() === "k")) {
+        if (e.key === "/" || (e.ctrlKey && key === "k")) {
           e.preventDefault();
           searchInputRef.current?.focus();
+        }
+
+        // Card navigation: J/K move focus between cards, then the focused
+        // card answers Enter (details), E (edit) and X (selection).
+        if (key === "j" || key === "k") {
+          const cards = Array.from(
+            document.querySelectorAll<HTMLElement>("[data-appointment-card]"),
+          );
+          const current = cards.findIndex((card) =>
+            card.contains(document.activeElement),
+          );
+          const next = nextCardIndex(current, cards.length, key === "j" ? 1 : -1);
+          if (next >= 0) {
+            e.preventDefault();
+            cards[next].focus();
+          }
+          return;
+        }
+
+        const focused = document.activeElement as HTMLElement | null;
+        if (focused?.matches("[data-appointment-card]")) {
+          const booking = bookings.find(
+            (b) => String(b.id) === focused.dataset.appointmentId,
+          );
+          if (booking) {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              setDetailBooking(booking);
+              return;
+            }
+            if (key === "e") {
+              e.preventDefault();
+              openEdit(booking);
+              return;
+            }
+            if (key === "x" && canWrite) {
+              e.preventDefault();
+              toggleBookingSelected(booking.id);
+              return;
+            }
+          }
+        }
+
+        if (key === "f" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          const filters = document.querySelector<HTMLElement>(
+            "[data-appointments-filters]",
+          );
+          if (filters) {
+            e.preventDefault();
+            filters.focus();
+          }
         }
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [openCreate, searchInputRef, setIsModalOpen, setIsCancelDialogOpen]);
+  }, [
+    openCreate,
+    searchInputRef,
+    setIsModalOpen,
+    setIsCancelDialogOpen,
+    bookings,
+    setDetailBooking,
+    openEdit,
+    toggleBookingSelected,
+    canWrite,
+  ]);
 
   useEffect(() => {
     if (!socket) return;

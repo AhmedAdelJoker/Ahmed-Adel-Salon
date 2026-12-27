@@ -87,7 +87,7 @@ def test_archive_excludes_drafts_and_uses_previous_calendar_month(client, db_ses
     assert latest["invoice_count"] == 1
     assert latest["draft_count"] == 1
     assert latest["paid_count"] == 1
-    assert latest["total_amount"] == 450.0
+    assert latest["total_amount"] == "450.00"
     assert latest["change_percent"] == 50.0
     assert latest["status"] == "open"
     assert latest["is_locked"] is False
@@ -172,6 +172,35 @@ def test_month_lock_is_separate_from_voided_invoices(client, db_session):
         headers=headers,
     )
     assert not_locked.status_code == 404, not_locked.text
+
+
+def test_month_total_excludes_voided_invoices(client, db_session):
+    """IA-04: the month's sales total excludes voided (cancelled) invoices, while
+    still counting them in invoice_count and voided_count. The closure snapshot
+    records the same net figure."""
+    make_user(db_session, username="archive_voided", role="admin")
+    headers = auth_headers(client, username="archive_voided")
+    customer = _seed_customer(db_session, phone="01004000012")
+
+    _seed_invoice(db_session, customer.customer_id, 500, "INV-AR-NET-A", -2)
+    _seed_invoice(
+        db_session, customer.customer_id, 200, "INV-AR-NET-B", -2, is_voided=True
+    )
+
+    resp = client.get("/api/v1/invoices/archive/monthly", headers=headers)
+    assert resp.status_code == 200, resp.text
+    month = next(row for row in resp.json() if row["key"] == _month_key(-2))
+    # 500 live + 200 voided → net sales is 500, not 700.
+    assert month["total_amount"] == "500.00"
+    assert month["invoice_count"] == 2
+    assert month["voided_count"] == 1
+
+    closed = client.post(
+        f"/api/v1/invoices/archive/monthly/{_month_key(-2)}/close",
+        headers=headers,
+    )
+    assert closed.status_code == 200, closed.text
+    assert closed.json()["total_amount"] == "500.00"
 
 
 def test_close_month_rejects_drafts_and_leaves_final_invoices_open(client, db_session):
@@ -293,7 +322,7 @@ def test_archive_lists_month_drafts_and_finalizes_them(client, db_session):
     month = next(row for row in resp.json() if row["key"] == _month_key(-2))
     assert month["draft_count"] == 0
     assert month["invoice_count"] == 1
-    assert month["total_amount"] == 250.0
+    assert month["total_amount"] == "250.00"
 
 
 def test_locked_month_refuses_to_finalize_a_draft(client, db_session):
@@ -345,5 +374,5 @@ def test_month_with_only_drafts_stays_visible_in_the_archive(client, db_session)
     month = next(row for row in resp.json() if row["key"] == _month_key(-2))
     assert month["invoice_count"] == 0
     assert month["draft_count"] == 1
-    assert month["total_amount"] == 0.0
+    assert month["total_amount"] == "0.00"
     assert month["status"] == "open"

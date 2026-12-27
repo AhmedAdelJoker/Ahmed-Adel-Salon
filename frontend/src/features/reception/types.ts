@@ -32,6 +32,10 @@ export interface ReceptionAppointment {
   total_estimated_duration_minutes?: number;
   created_at?: string;
   updated_at?: string;
+  /** Optimistic-locking counter the backend returns on every read. Sending
+   *  it with a mutation makes a concurrent edit a 409 instead of a silent
+   *  last-write-wins. */
+  version?: number;
   /** Service start stamp (set by the backend on entering in_progress). */
   started_at?: string | null;
   /** Arrival stamp (set by the backend on entering waiting). */
@@ -52,9 +56,9 @@ export interface WalkInQueueEntry {
   service_id?: number | null;
   service_name?: string | null;
   requested_employee_id?: number | null;
-  requested_employee_name?: string | null;
+  requested_barber_name?: string | null;
   assigned_employee_id?: number | null;
-  assigned_employee_name?: string | null;
+  assigned_barber_name?: string | null;
   arrived_at?: string | null;
   estimated_wait_minutes?: number | null;
 }

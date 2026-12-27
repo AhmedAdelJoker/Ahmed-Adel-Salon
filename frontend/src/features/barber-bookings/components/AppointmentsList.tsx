@@ -5,7 +5,12 @@ import {
   cn,
   formatCurrency,
 } from "@/lib/core/utils";
-import { Badge } from "@/components/ui/badge";
+import {
+  AppointmentServiceChips,
+  AppointmentStatusBadge,
+  AppointmentTimeChip,
+  appointmentCardShell,
+} from "@/components/shared/appointment/AppointmentCardKit";
 import { AppointmentStatusActions } from "@/components/shared/AppointmentStatusActions";
 import type {
   BarberAppointment,
@@ -28,7 +33,6 @@ export const AppointmentsList = ({
   groupedByDate,
   handleStatusChange,
   statusLabels,
-  statusColors,
 }: AppointmentsListProps) => {
   const { locale } = useAppLocale();
 
@@ -57,7 +61,7 @@ export const AppointmentsList = ({
         .sort(([a], [b]) => a.localeCompare(b))
         .map(([date, dayApps]) => (
           <div key={date} className="space-y-2">
-            <p className="text-xs font-black text-content-secondary px-1">
+            <p className="text-xs font-bold text-content-secondary px-1">
               {new Date(date).toLocaleDateString(locale, {
                 weekday: "long",
                 day: "numeric",
@@ -72,7 +76,7 @@ export const AppointmentsList = ({
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: i * 0.03 }}
-                  className="rounded-xl border border-line bg-raised p-4 shadow-soft hover:shadow-premium transition-all"
+                  className={appointmentCardShell({ size: "sm", className: "p-4" })}
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
@@ -98,23 +102,22 @@ export const AppointmentsList = ({
                         )}
                       </div>
                       <div>
-                        <p className="text-sm font-black text-content">
+                        <p className="text-sm font-bold text-content">
                           {apt.customer_name || "عميل"}
                         </p>
                         <div className="flex items-center gap-2 mt-0.5">
-                          <Badge
-                            variant="outline"
-                            className="h-5 px-2 text-[8px] font-black"
-                          >
-                            {apt.service_name || "خدمة"}
-                          </Badge>
-                          <span className="text-[10px] font-bold text-content-secondary">
-                            {apt.start_time || "--:--"}
-                          </span>
+                          <AppointmentServiceChips
+                            labels={[apt.service_name || "خدمة"]}
+                            limit={1}
+                          />
+                          <AppointmentTimeChip
+                            time={apt.start_time}
+                            className="border-0 bg-transparent px-0"
+                          />
                           {(typeof apt.total_amount === "number"
                             ? apt.total_amount
                             : Number(apt.total_amount || 0)) > 0 && (
-                            <span className="text-[10px] font-bold text-accent">
+                            <span className="text-xs font-bold text-accent">
                               {formatCurrency(String(apt.total_amount))}
                             </span>
                           )}
@@ -122,12 +125,10 @@ export const AppointmentsList = ({
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
-                      <Badge
-                        variant={statusColors[apt.status] || "secondary"}
-                        className="h-6 px-3 text-[9px] font-black"
-                      >
-                        {statusLabels[apt.status] || apt.status}
-                      </Badge>
+                      <AppointmentStatusBadge
+                        status={apt.status}
+                        label={statusLabels[apt.status] || apt.status}
+                      />
                       <AppointmentStatusActions
                         status={apt.status}
                         onChange={(next) => handleStatusChange(apt.id, next)}
@@ -135,7 +136,7 @@ export const AppointmentsList = ({
                     </div>
                   </div>
                   {apt.notes && (
-                    <p className="mt-2 text-[10px] font-bold text-content-secondary me-13">
+                    <p className="mt-2 text-xs font-bold text-content-secondary me-13">
                       📝 {String(apt.notes)}
                     </p>
                   )}

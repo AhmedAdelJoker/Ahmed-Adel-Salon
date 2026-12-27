@@ -118,14 +118,45 @@ describe("replayOfflineAppointments", () => {
 
   it("collapses a CREATE onto the original when it already landed", async () => {
     enqueueOfflineAppointment({ kind: "create", payload: CREATE_PAYLOAD }, "user-1");
-    getMock.mockResolvedValue({
-      data: { has_duplicate: true, appointment_time: "10:00", appointment_id: 77 },
-    } as never);
+    getMock
+      .mockResolvedValueOnce({
+        data: { has_duplicate: true, appointment_time: "10:00", appointment_id: 77 },
+      } as never)
+      // The probe only points at a same-day chair; the row itself must match
+      // our barber and services before the queued create is dropped.
+      .mockResolvedValueOnce({
+        data: {
+          id: 77,
+          barber_id: 7,
+          services: [{ service_id: 3, quantity: 1 }],
+        },
+      } as never);
 
     const result = await replayOfflineAppointments("user-1");
 
     expect(postMock).not.toHaveBeenCalled();
     expect(result).toMatchObject({ sent: 1, failed: 0, stillPending: 0 });
+  });
+
+  it("does not drop a CREATE when the probed booking is a different barber or services", async () => {
+    enqueueOfflineAppointment({ kind: "create", payload: CREATE_PAYLOAD }, "user-1");
+    getMock
+      .mockResolvedValueOnce({
+        data: { has_duplicate: true, appointment_time: "10:00", appointment_id: 88 },
+      } as never)
+      .mockResolvedValueOnce({
+        data: {
+          id: 88,
+          barber_id: 9,
+          services: [{ service_id: 3, quantity: 1 }],
+        },
+      } as never);
+    postMock.mockResolvedValue({ data: { id: 89 } } as never);
+
+    const result = await replayOfflineAppointments("user-1");
+
+    expect(postMock).toHaveBeenCalledWith("/appointments", CREATE_PAYLOAD);
+    expect(result).toMatchObject({ sent: 1, stillPending: 0 });
   });
 
   it("posts a CREATE the duplicate probe cannot find", async () => {
@@ -164,6 +195,53 @@ describe("replayOfflineAppointments", () => {
     const [kept] = loadOfflineAppointmentQueue("user-1");
     expect(kept.lastError).toBe("يوجد تضارب في المواعيد");
     expect(kept.lastErrorAt).toBeTruthy();
+  });
+
+  it("drops a PATCH whose version conflict shows the change already landed", async () => {
+    enqueueOfflineAppointment(
+      {
+        kind: "patch",
+        url: "/appointments/9/status",
+        body: { status: "waiting", version: 3 },
+      },
+      "user-1",
+    );
+    patchMock.mockRejectedValue(
+      Object.assign(new Error("Conflict"), {
+        code: "APPOINTMENT_VERSION_CONFLICT",
+        response: { status: 409, data: { detail: { code: "APPOINTMENT_VERSION_CONFLICT" } } },
+      }),
+    );
+    getMock.mockResolvedValue({ data: { id: 9, status: "waiting" } } as never);
+
+    const result = await replayOfflineAppointments("user-1");
+
+    expect(getMock).toHaveBeenCalledWith("/appointments/9");
+    expect(result).toMatchObject({ sent: 1, failed: 0, stillPending: 0 });
+  });
+
+  it("keeps a PATCH whose version conflict did not apply the queued change", async () => {
+    enqueueOfflineAppointment(
+      {
+        kind: "patch",
+        url: "/appointments/9/status",
+        body: { status: "completed", version: 3 },
+      },
+      "user-1",
+    );
+    patchMock.mockRejectedValue(
+      Object.assign(new Error("Conflict"), {
+        code: "APPOINTMENT_VERSION_CONFLICT",
+        response: { status: 409, data: { detail: { code: "APPOINTMENT_VERSION_CONFLICT" } } },
+      }),
+    );
+    getMock.mockResolvedValue({ data: { id: 9, status: "in_progress" } } as never);
+
+    const result = await replayOfflineAppointments("user-1");
+
+    expect(result).toMatchObject({ sent: 0, failed: 1, stillPending: 1 });
+    const [kept] = loadOfflineAppointmentQueue("user-1");
+    expect(kept.lastError).toBeTruthy();
   });
 
   it("stops at the first network failure and leaves the rest untouched", async () => {

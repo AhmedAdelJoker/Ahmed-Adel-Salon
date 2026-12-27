@@ -11,8 +11,6 @@ type SaveBarProps = {
   hintText?: string;
   /** Number of modified fields; shown next to the status when > 0. */
   dirtyCount?: number;
-  /** Boolean dirty flag for tabs that don't count individual fields. */
-  dirty?: boolean;
   /** Set while a save conflict was dismissed but not resolved. */
   conflictMessage?: string | null;
   onReviewConflict?: () => void;
@@ -20,17 +18,6 @@ type SaveBarProps = {
   canRevert: boolean;
   saving: boolean;
   onRevert: () => void;
-  /**
-   * Standalone mode (tabs without a surrounding <form>): renders a labeled
-   * button wired to `onSave` instead of the default shop submit button.
-   */
-  saveLabel?: string;
-  onSave?: () => void;
-  revertLabel?: string;
-  /** Tabs whose revert lives elsewhere (or nowhere) hide the button. */
-  hideRevert?: boolean;
-  /** The Ctrl+S hint only makes sense where the shortcut is actually bound. */
-  showShortcutHint?: boolean;
 };
 
 /**
@@ -42,21 +29,14 @@ export function SaveBar({
   statusText,
   hintText,
   dirtyCount = 0,
-  dirty = false,
   conflictMessage,
   onReviewConflict,
   canSave,
   canRevert,
   saving,
   onRevert,
-  saveLabel,
-  onSave,
-  revertLabel,
-  hideRevert = false,
-  showShortcutHint = true,
 }: SaveBarProps) {
   const { t: ot } = useTranslation("owner");
-  const isDirty = dirtyCount > 0 || dirty;
 
   // One status dot for the whole bar: conflict/dirty need attention (warning),
   // saving is live (accent, pulsing), a clean form is confirmed (success).
@@ -64,7 +44,7 @@ export function SaveBar({
     ? "bg-warning"
     : saving
       ? "animate-pulse bg-accent"
-      : isDirty
+      : dirtyCount > 0
         ? "bg-warning"
         : "bg-success";
   const StatusIcon = saving ? Loader2 : conflictMessage ? AlertTriangle : CheckCircle2;
@@ -99,7 +79,7 @@ export function SaveBar({
               className={cn(
                 "absolute inline-flex h-2.5 w-2.5 rounded-full opacity-40",
                 statusTone,
-                !saving && !isDirty && !conflictMessage && "hidden",
+                !saving && dirtyCount === 0 && !conflictMessage && "hidden",
               )}
               aria-hidden="true"
             />
@@ -109,7 +89,7 @@ export function SaveBar({
                 "relative shrink-0",
                 saving
                   ? "animate-spin text-accent"
-                  : conflictMessage || isDirty
+                  : conflictMessage || dirtyCount > 0
                     ? "text-warning"
                     : "text-success",
               )}
@@ -133,9 +113,8 @@ export function SaveBar({
         ) : null}
       </div>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
-        {showShortcutHint ? (
-          <span
-            dir="ltr"
+        <span
+          dir="ltr"
           aria-hidden="true"
           className="hidden items-center gap-1 text-[11px] font-semibold text-content-tertiary xl:inline-flex"
         >
@@ -147,27 +126,23 @@ export function SaveBar({
             S
           </kbd>
           <span className="ms-1">{ot("settings.saveShortcutHint")}</span>
-          </span>
-        ) : null}
-        {!hideRevert ? (
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onRevert}
-            disabled={!canRevert}
-            className="h-11 rounded-xl px-6 text-xs font-semibold active:scale-100"
-          >
-            {revertLabel ?? ot("settings.revert")}
-          </Button>
-        ) : null}
+        </span>
         <Button
-          type={onSave ? "button" : "submit"}
-          onClick={onSave}
+          type="button"
+          variant="outline"
+          onClick={onRevert}
+          disabled={!canRevert}
+          className="h-11 rounded-xl px-6 text-xs font-semibold active:scale-100"
+        >
+          {ot("settings.revert")}
+        </Button>
+        <Button
+          type="submit"
           loading={saving}
           disabled={!canSave}
           className="h-11 rounded-xl px-8 text-xs font-semibold shadow-glow active:scale-100"
         >
-          {saveLabel ?? ot("settings.saveShop")}
+          {ot("settings.saveShop")}
         </Button>
       </div>
     </div>

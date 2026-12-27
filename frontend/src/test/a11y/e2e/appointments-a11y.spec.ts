@@ -71,4 +71,18 @@ test.describe('Appointments Page - Accessibility E2E', () => {
 
     expect(indicated).toBeTruthy();
   });
+
+  test('Dark mode has no accessibility violations', async ({ page }) => {
+    // Same page, dark tokens. The theme is applied through data-theme plus
+    // the `.dark` class (DESIGN.md §13), exactly what the toggle writes.
+    await page.evaluate(() => {
+      document.documentElement.setAttribute('data-theme', 'dark');
+      document.documentElement.classList.add('dark');
+    });
+
+    const accessibilityScanResults = await new AxeBuilder({ page })
+      .withTags(['wcag2aa', 'wcag21aa'])
+      .analyze();
+    expect(accessibilityScanResults.violations).toEqual([]);
+  });
 });

@@ -157,6 +157,19 @@ describe("useOperationalReports (React Query)", () => {
     expect(result.current.ledgerTotal).toBe(1);
   });
 
+  it("surfaces a ledger fetch failure instead of a clean empty table", async () => {
+    apiGet.mockImplementation(async (url: string) => {
+      if (url === "/reports/operational/ledger") throw new Error("network");
+      return { data: payload() } as never;
+    });
+    const { result } = await renderReports({ initialState: { range: RANGE } });
+
+    act(() => result.current.setActiveTab("ledger"));
+
+    await waitFor(() => expect(result.current.ledgerError).not.toBeNull());
+    expect(result.current.ledgerRows).toHaveLength(0);
+  });
+
   it("reports state changes for the page to sync into the URL", async () => {
     const onStateChange = vi.fn<(state: OperationalUrlState) => void>();
     const { result } = await renderReports({

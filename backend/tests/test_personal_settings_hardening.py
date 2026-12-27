@@ -78,6 +78,25 @@ def test_wrong_current_password_rejected_and_audited(client, db_session):
     assert any("wrong_current" in (row.description or "") for row in failed)
 
 
+def test_change_password_is_rate_limited(client, db_session):
+    """A stolen session must not get unlimited password guesses."""
+    headers = _user(client, db_session, "pw_limit")
+    statuses = []
+    for _ in range(6):
+        resp = client.post(
+            "/api/v1/auth/change-password",
+            json={
+                "current_password": "NotThePassword1",
+                "new_password": "NewPass456",
+            },
+            headers=headers,
+        )
+        statuses.append(resp.status_code)
+
+    assert statuses[:5] == [400] * 5, statuses
+    assert statuses[5] == 429, statuses
+
+
 # --------------------------------------------------------------------------
 # Avatar: replaced files are removed; oversized uploads abort mid-stream
 # --------------------------------------------------------------------------

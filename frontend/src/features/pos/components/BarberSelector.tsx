@@ -7,7 +7,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import type { POSRecord } from "@/features/pos/types";
+import type { BarberRecord } from "@/features/pos/types";
 import type { ID } from "@/types/common";
 import { useTranslation } from "react-i18next";
 import { Zap } from "lucide-react";
@@ -16,7 +16,7 @@ import type { Dispatch, SetStateAction } from "react";
 export interface BarberSelectorProps {
   selectedBarberId: string;
   setSelectedBarberId: Dispatch<SetStateAction<string>>;
-  barbers: POSRecord[];
+  barbers: BarberRecord[];
   assignBarberToAll: (barberId: ID) => void;
   cartLength: number;
 }

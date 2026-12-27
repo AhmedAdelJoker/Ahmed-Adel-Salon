@@ -178,3 +178,59 @@ def test_pending_drops_to_zero_once_the_month_is_locked(client, db_session):
     assert float(body["pending"]) == 0.0
     # The month's earnings themselves are untouched by the lock.
     assert float(body["month"]) == 150.0
+
+
+def test_commission_rows_report_settled_once_the_month_is_locked(client, db_session):
+    """A row from a closed month rides a payslip: `settled`, not merely `paid`.
+
+    `paid` only says the till collected the money; the barber's question —
+    "did I receive it?" — is answered by the month closure, and the list
+    used to have no way to say so.
+    """
+    _user, employee = _barber(db_session, "settled_barber")
+    headers = auth_headers(client, username="settled_barber")
+    customer = Customer(first_name="Nour", last_name="Adel", phone="01000000014")
+    db_session.add(customer)
+    db_session.commit()
+    db_session.refresh(customer)
+    _invoice(db_session, customer, employee, "INV-SETTLED", 400)
+
+    now = salon_now()
+    db_session.add(
+        MonthClosure(
+            year=now.year,
+            month=now.month,
+            closed_at=now,
+            invoice_count=1,
+            total_amount=Decimal("400"),
+        )
+    )
+    db_session.commit()
+
+    resp = client.get(
+        "/api/v1/barber/commissions", params={"period": "month"}, headers=headers
+    )
+    assert resp.status_code == 200, resp.text
+    rows = [r for r in resp.json() if r["invoice_no"] == "INV-SETTLED"]
+    assert rows, resp.text
+    assert rows[0]["paid"] is True
+    assert rows[0]["settled"] is True
+
+
+def test_commission_rows_of_an_open_month_are_paid_but_not_settled(client, db_session):
+    _user, employee = _barber(db_session, "open_barber")
+    headers = auth_headers(client, username="open_barber")
+    customer = Customer(first_name="Omar", last_name="Adel", phone="01000000015")
+    db_session.add(customer)
+    db_session.commit()
+    db_session.refresh(customer)
+    _invoice(db_session, customer, employee, "INV-OPEN", 300)
+
+    resp = client.get(
+        "/api/v1/barber/commissions", params={"period": "month"}, headers=headers
+    )
+    assert resp.status_code == 200, resp.text
+    rows = [r for r in resp.json() if r["invoice_no"] == "INV-OPEN"]
+    assert rows, resp.text
+    assert rows[0]["paid"] is True
+    assert rows[0]["settled"] is False

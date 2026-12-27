@@ -1,10 +1,47 @@
 import { formatDate, formatTime12h, getApiErrorMessage } from "@/lib/core/utils";
+import { normalizeRole } from "@/lib/access/roles";
 import { toast } from "react-hot-toast";
 import i18n from "@/i18n";
 import { BRAND_NAME } from "@/lib/core/brand";
 import { toBoardStatusKey } from "@/features/appointments/status";
+import type { AppointmentSummary } from "@/hooks/useAppointments";
 
 export const TODAY = new Date().toISOString().slice(0, 10);
+
+/**
+ * Monday..Sunday calendar week containing a YYYY-MM-DD day.
+ *
+ * Mirrors `week_bounds` in `backend/app/services/appointments/date_filters.py`:
+ * "this week" used to mean today..today+7 (eight days) in the browser while
+ * the server matched the ISO week, so the client re-filter disagreed with
+ * the fetched range (APPT-26).
+ */
+export function isoWeekBounds(day: string): { start: string; end: string } {
+  const date = new Date(`${day}T00:00:00`);
+  const mondayIndex = (date.getDay() + 6) % 7;
+  const start = new Date(date);
+  start.setDate(date.getDate() - mondayIndex);
+  const end = new Date(start);
+  end.setDate(start.getDate() + 6);
+  const key = (value: Date) =>
+    `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(
+      value.getDate(),
+    ).padStart(2, "0")}`;
+  return { start: key(start), end: key(end) };
+}
+
+/**
+ * Roles the appointment write endpoints accept (`require_cashier_manager_owner_write`).
+ * The UI uses this to hide create/edit-to-POS/waitlist/bulk actions that the
+ * server would answer with 403 for a barber or accountant (APPT-19).
+ */
+const BOOKING_WRITE_ROLES = new Set(["OWNER", "ADMIN", "MANAGER", "CASHIER"]);
+
+export const canWriteBookings = (role: unknown): boolean =>
+  BOOKING_WRITE_ROLES.has(normalizeRole(role));
+
+/** The POS surface is limited to the same desk roles. */
+export const canUsePOS = canWriteBookings;
 
 export const normalizeStatus = (status) => toBoardStatusKey(status);
 
@@ -143,6 +180,60 @@ export const TAB_CATEGORIES = [
 ];
 
 export const isOpenBooking = (b) => !["done", "cancelled"].includes(rawStatus(b));
+
+// --- KPI strip / capacity gauge (APPT-11) ------------------------------------
+// The board used to recount these in the browser from the loaded list. They
+// now come from GET /appointments/summary, which is the same aggregate the
+// backend uses for the board vocabulary.
+
+export interface BoardSummaryStats {
+  total: number;
+  online: number;
+  waiting: number;
+  reception: number;
+  cancelled: number;
+}
+
+/** Map the server summary onto the KPI strip's five cards (1:1 fields). */
+export function statsFromSummary(
+  summary?: AppointmentSummary | null,
+): BoardSummaryStats {
+  return {
+    total: summary?.total ?? 0,
+    online: summary?.online ?? 0,
+    waiting: summary?.waiting ?? 0,
+    reception: summary?.at_reception ?? 0,
+    cancelled: summary?.cancelled ?? 0,
+  };
+}
+
+export interface SalonCapacity {
+  percentage: number;
+  activeCount: number;
+  isBusy: boolean;
+}
+
+/**
+ * Capacity gauge from the server summary.
+ *
+ * `capacity_minutes` is only defined for a concrete day (real working hours
+ * x active providers, capped by chairs); multi-day ranges deliberately report
+ * null, so this returns null and the caller keeps its coarse estimate. The
+ * active count is the non-released, non-settled part of the same range.
+ */
+export function capacityFromSummary(
+  summary?: AppointmentSummary | null,
+): SalonCapacity | null {
+  const utilization = summary?.utilization_percent;
+  if (utilization == null) return null;
+  const percentage = Math.min(100, Math.max(0, Math.round(utilization)));
+  const settled = summary?.by_status?.done ?? 0;
+  const activeCount = Math.max(
+    (summary?.total ?? 0) - (summary?.cancelled ?? 0) - settled,
+    0,
+  );
+  return { percentage, activeCount, isBusy: percentage >= 70 };
+}
 
 export const matchesTab = (b, activeTab) => {
   const raw = rawStatus(b);

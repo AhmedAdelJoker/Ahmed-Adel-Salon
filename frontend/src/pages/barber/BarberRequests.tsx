@@ -61,9 +61,23 @@ export default function BarberRequests() {
   const [activeTab, setActiveTab] = useState("leaves");
   const [leaves, setLeaves] = useState<LeaveRow[]>([]);
   const [penalties, setPenalties] = useState<PenaltyRow[]>([]);
+  // Penalties are paged server-side: the ledger is the only list in this page
+  // that can outgrow a single screen, and the envelope's `totals` keep the
+  // summary card honest across pages instead of summing the visible rows.
+  const [penaltiesPage, setPenaltiesPage] = useState(1);
+  const [penaltiesTotal, setPenaltiesTotal] = useState(0);
+  const [penaltiesTotalPages, setPenaltiesTotalPages] = useState(1);
+  const [penaltiesTotals, setPenaltiesTotals] = useState<{
+    count: number;
+    amount: number;
+    waived: number;
+  } | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  // Set when the submit handler rejects an inverted range; cleared the moment
+  // either date is edited so the next submit re-validates from scratch.
+  const [dateOrderError, setDateOrderError] = useState(false);
   const [form, setForm] = useState({
     type: "vacation",
     start_date: "",
@@ -71,35 +85,58 @@ export default function BarberRequests() {
     reason: "",
   });
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setLoadError(false);
-    const [leavesResult, penaltiesResult] = await Promise.allSettled([
-      api.get("/barber-presence/leaves"),
-      api.get("/barber-presence/penalties", { params: { scope: "all", limit: 200 } }),
-    ]);
-    if (leavesResult.status === "fulfilled") {
-      setLeaves(Array.isArray(leavesResult.value.data) ? leavesResult.value.data : []);
-    }
-    if (penaltiesResult.status === "fulfilled") {
-      setPenalties(Array.isArray(penaltiesResult.value.data) ? penaltiesResult.value.data : []);
-    }
-    if (leavesResult.status === "rejected" && penaltiesResult.status === "rejected") {
-      setLoadError(true);
-    }
-    setLoading(false);
-  }, []);
+  const PENALTIES_PAGE_SIZE = 20;
+
+  const load = useCallback(
+    async (page = penaltiesPage) => {
+      setLoading(true);
+      setLoadError(false);
+      const [leavesResult, penaltiesResult] = await Promise.allSettled([
+        api.get("/barber-presence/leaves"),
+        api.get("/barber-presence/penalties", {
+          params: { scope: "all", page, page_size: PENALTIES_PAGE_SIZE },
+        }),
+      ]);
+      if (leavesResult.status === "fulfilled") {
+        setLeaves(Array.isArray(leavesResult.value.data) ? leavesResult.value.data : []);
+      }
+      if (penaltiesResult.status === "fulfilled") {
+        const payload = penaltiesResult.value.data ?? {};
+        setPenalties(Array.isArray(payload.items) ? payload.items : []);
+        setPenaltiesTotal(Number(payload.total ?? 0));
+        setPenaltiesTotalPages(Math.max(1, Number(payload.total_pages ?? 1)));
+        const totals = payload.totals;
+        if (totals && typeof totals === "object") {
+          setPenaltiesTotals({
+            count: Number(totals.count ?? 0),
+            amount: Number(totals.amount ?? 0),
+            waived: Number(totals.waived ?? 0),
+          });
+        } else {
+          setPenaltiesTotals(null);
+        }
+      }
+      if (leavesResult.status === "rejected" && penaltiesResult.status === "rejected") {
+        setLoadError(true);
+      }
+      setLoading(false);
+    },
+    [penaltiesPage],
+  );
 
   useEffect(() => {
     void load();
   }, [load]);
 
+  // The envelope's totals are computed across every page; fall back to the
+  // rows on screen only when the backend answers without them.
   const activePenaltyTotal = useMemo(
     () =>
+      penaltiesTotals ??
       penalties
         .filter((row) => !row.is_excused)
         .reduce((sum, row) => sum + Number(row.penalty_amount || 0), 0),
-    [penalties],
+    [penaltiesTotals, penalties],
   );
 
   const formatDate = (value?: string | null) => {
@@ -123,6 +160,14 @@ export default function BarberRequests() {
       toast.error(t("barberSelf.completeFields"));
       return;
     }
+    // ISO dates compare lexicographically, so this is a real ordering check
+    // and not a naive substring test.
+    if (form.end_date < form.start_date) {
+      setDateOrderError(true);
+      toast.error(t("barberSelf.dateOrderError"));
+      return;
+    }
+    setDateOrderError(false);
     setSubmitting(true);
     try {
       await api.post("/barber-presence/leaves", {
@@ -233,7 +278,11 @@ export default function BarberRequests() {
                         id="leave-from"
                         type="date"
                         value={form.start_date}
-                        onChange={(e) => setForm((prev) => ({ ...prev, start_date: e.target.value }))}
+                        aria-invalid={dateOrderError || undefined}
+                        onChange={(e) => {
+                          setForm((prev) => ({ ...prev, start_date: e.target.value }));
+                          setDateOrderError(false);
+                        }}
                         className="h-11 rounded-xl tabular-nums"
                       />
                     </div>
@@ -246,7 +295,11 @@ export default function BarberRequests() {
                         type="date"
                         value={form.end_date}
                         min={form.start_date || undefined}
-                        onChange={(e) => setForm((prev) => ({ ...prev, end_date: e.target.value }))}
+                        aria-invalid={dateOrderError || undefined}
+                        onChange={(e) => {
+                          setForm((prev) => ({ ...prev, end_date: e.target.value }));
+                          setDateOrderError(false);
+                        }}
                         className="h-11 rounded-xl tabular-nums"
                       />
                     </div>
@@ -287,7 +340,7 @@ export default function BarberRequests() {
                                 <Badge variant={status.variant}>{status.label}</Badge>
                               </div>
                               <p className="mt-0.5 text-xs font-bold tabular-nums text-content-secondary">
-                                {formatDate(leave.start_date)} ← {formatDate(leave.end_date)}
+                                من {formatDate(leave.start_date)} إلى {formatDate(leave.end_date)}
                               </p>
                               {leave.reason && (
                                 <p className="mt-0.5 truncate text-xs font-medium text-content-tertiary">{leave.reason}</p>
@@ -354,6 +407,38 @@ export default function BarberRequests() {
                     </ul>
                   )}
                 </div>
+                {/* Pager: the ledger is server-paged, so the controls are
+                    what makes the fetched page reachable. */}
+                {penaltiesTotalPages > 1 && !loading && (
+                  <div className="flex items-center justify-between gap-3 pt-1">
+                    <Button
+                      variant="outline"
+                      className="h-10 rounded-xl px-4 text-xs font-bold"
+                      disabled={penaltiesPage <= 1}
+                      onClick={() => setPenaltiesPage((p) => Math.max(1, p - 1))}
+                    >
+                      {t("barberSelf.previousPage")}
+                    </Button>
+                    <span className="text-xs font-bold tabular-nums text-content-secondary">
+                      {t("barberSelf.pageOf", {
+                        page: penaltiesPage,
+                        total: penaltiesTotalPages,
+                      })}
+                    </span>
+                    <Button
+                      variant="outline"
+                      className="h-10 rounded-xl px-4 text-xs font-bold"
+                      disabled={penaltiesPage >= penaltiesTotalPages}
+                      onClick={() =>
+                        setPenaltiesPage((p) =>
+                          Math.min(penaltiesTotalPages, p + 1),
+                        )
+                      }
+                    >
+                      {t("barberSelf.nextPage")}
+                    </Button>
+                  </div>
+                )}
               </div>
             )}
           </Tabs>

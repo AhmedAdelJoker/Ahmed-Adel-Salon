@@ -5,7 +5,13 @@ import api from "@/services/api";
 import { adaptList } from "@/services/apiAdapter";
 import { posQueryKeys } from "@/features/pos/api/posQueryKeys";
 import { isProductOnlyOffer, offerAvailableUnits } from "@/features/pos/utils";
-import type { POSRecord, SaleMode } from "@/features/pos/types";
+import type {
+  BarberRecord,
+  CatalogItemRecord,
+  CategoryRecord,
+  ProductRecord,
+  SaleMode,
+} from "@/features/pos/types";
 
 /**
  * Server-side catalogue search for the till.
@@ -24,9 +30,9 @@ export interface CatalogSearchOptions {
   saleMode: SaleMode;
   activeCategory: string;
   /** Initially loaded products, used to derive offer shelf counts. */
-  loadedProducts: POSRecord[];
-  categories: POSRecord[];
-  barbers: POSRecord[];
+  loadedProducts: ProductRecord[];
+  categories: CategoryRecord[];
+  barbers: BarberRecord[];
   selectedBarberId: string;
 }
 
@@ -37,20 +43,20 @@ const SEARCH_LIMIT = 50;
 export async function searchCatalogItems(
   fetchJson: FetchJson,
   options: CatalogSearchOptions,
-): Promise<POSRecord[]> {
+): Promise<CatalogItemRecord[]> {
   const q = options.query.trim();
   const { saleMode, activeCategory, loadedProducts, categories, barbers, selectedBarberId } =
     options;
 
-  const fetchProducts = async (): Promise<POSRecord[]> =>
+  const fetchProducts = async (): Promise<CatalogItemRecord[]> =>
     adaptList(await fetchJson("/products", { q, limit: SEARCH_LIMIT })).map(
-      (p: POSRecord) => ({ ...p, price: p.sell_price ?? p.price ?? 0 }),
+      (p: CatalogItemRecord) => ({ ...p, price: p.sell_price ?? p.price ?? 0 }),
     );
 
-  const fetchOffers = async (): Promise<POSRecord[]> =>
+  const fetchOffers = async (): Promise<CatalogItemRecord[]> =>
     adaptList(await fetchJson("/offers/active", { q, limit: SEARCH_LIMIT }));
 
-  const withOfferStock = (offer: POSRecord): POSRecord =>
+  const withOfferStock = (offer: CatalogItemRecord): CatalogItemRecord =>
     isProductOnlyOffer(offer)
       ? { ...offer, isProductOffer: true, stock: offerAvailableUnits(offer, loadedProducts) }
       : offer;
@@ -80,13 +86,15 @@ export async function searchCatalogItems(
 
   let services = adaptList(
     await fetchJson("/services", { q, limit: SEARCH_LIMIT }),
-  ) as POSRecord[];
+  ) as CatalogItemRecord[];
 
   if (selectedBarberId) {
     const barber = barbers.find((b) => String(b.id) === String(selectedBarberId));
     const barberServiceIds = barber?.serviceIds ?? barber?.service_ids;
     if (barber && Array.isArray(barberServiceIds) && barberServiceIds.length > 0) {
-      services = services.filter((s) => barberServiceIds.includes(s.id));
+      services = services.filter(
+        (s) => s.id != null && barberServiceIds.includes(s.id),
+      );
     }
   }
 

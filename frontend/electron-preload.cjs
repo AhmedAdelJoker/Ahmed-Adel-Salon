@@ -11,5 +11,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.on('backend-ready', callback);
     return () => ipcRenderer.off('backend-ready', callback);
   },
+  secureTokenStore: {
+    get: () => ipcRenderer.invoke('secure-token-get'),
+    set: (tokens) => ipcRenderer.invoke('secure-token-set', tokens),
+    clear: () => ipcRenderer.invoke('secure-token-clear')
+  },
   openExternal: (url) => ipcRenderer.send('open-external', url)
 });

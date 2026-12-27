@@ -47,6 +47,10 @@ def test_quote_uses_server_prices_not_client_prices(client, db_session):
 
     assert resp.status_code == 200, resp.text
     body = resp.json()
+    # INV-14: money is a decimal string, even though these read as numbers.
+    assert body["subtotal_amount"] == "100.00"
+    assert body["total_amount"] == "100.00"
+    assert body["lines"][0]["unit_price"] == "50.00"
     assert float(body["subtotal_amount"]) == 100
     assert float(body["total_amount"]) == 100
     assert float(body["lines"][0]["unit_price"]) == 50

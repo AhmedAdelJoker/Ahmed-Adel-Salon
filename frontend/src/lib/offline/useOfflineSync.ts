@@ -5,18 +5,22 @@
  * event) and once on mount, and exposes the small banner state the POS UI
  * needs: connection state + number of locally-pending invoices.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { toast } from "react-hot-toast";
 
 import { useAuth } from "@/context/AuthContext";
 import {
+  hydrateOfflineQueue,
   OfflineReplayResult,
   pendingOfflineInvoiceCount,
   replayOfflineQueue,
+  sealOfflineQueueOnLogout,
   subscribeOfflineQueue,
 } from "./invoiceQueue";
 
 export function useOfflineSync() {
+  const { t } = useTranslation("pos");
   const { user } = useAuth();
   // The queue is shared by every user of this browser profile; replay is
   // scoped to the signed-in owner so a second cashier can never re-submit the
@@ -29,6 +33,8 @@ export function useOfflineSync() {
     pendingOfflineInvoiceCount(userId),
   );
   const [replaying, setReplaying] = useState(false);
+  const userIdRef = useRef(userId);
+  userIdRef.current = userId;
 
   const replay = useCallback(async (): Promise<OfflineReplayResult> => {
     if (!userId) {
@@ -48,13 +54,13 @@ export function useOfflineSync() {
       if (result.sent > 0) {
         toast.success(
           result.sent === 1
-            ? "نزّلت الفاتورة المؤجلة إلى الخادم بنجاح"
-            : `نزّلت ${result.sent} فواتير مؤجلة إلى الخادم بنجاح`,
+            ? t("offline_queue.replay_success_one")
+            : t("offline_queue.replay_success_many", { count: result.sent }),
         );
       }
       if (result.failed > 0) {
         toast.error(
-          `${result.failed} فاتورة مؤجلة رفضها الخادم — راجع تفاصيلها قبل تكرار البيع`,
+          t("offline_queue.replay_rejected", { count: result.failed }),
           { duration: 8000 },
         );
       }
@@ -62,9 +68,10 @@ export function useOfflineSync() {
     } finally {
       setReplaying(false);
     }
-  }, [userId]);
+  }, [t, userId]);
 
   useEffect(() => {
+    let cancelled = false;
     setPendingCount(pendingOfflineInvoiceCount(userId));
     const handleOnline = () => {
       setIsOffline(false);
@@ -78,15 +85,33 @@ export function useOfflineSync() {
       setPendingCount(pendingOfflineInvoiceCount(userId));
     });
 
-    void replay();
+    // After a logout the plaintext queue may have been sealed into the
+    // encrypted vault; restore it before replaying so a restart never loses
+    // an unsent sale.
+    void (async () => {
+      if (userId) await hydrateOfflineQueue(userId);
+      if (!cancelled) await replay();
+    })();
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
     return () => {
+      cancelled = true;
       unsubscribe();
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
     };
   }, [replay, userId]);
+
+  // Unmount only (logout or leaving the till): the plaintext queue is sealed
+  // into the encrypted vault when the mirror is confirmed current. Running
+  // this on every effect re-run would archive/re-hydrate on unrelated changes
+  // (e.g. a language switch) and could resurrect an entry mid-replay.
+  useEffect(
+    () => () => {
+      sealOfflineQueueOnLogout(userIdRef.current);
+    },
+    [],
+  );
 
   return { isOffline, pendingCount, replaying, replay };
 }

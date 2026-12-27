@@ -22,6 +22,12 @@ export const dashboardQueryKeys = {
   cashierSummary: ["dashboard", "cashier-summary"] as const,
   todayInvoices: ["dashboard", "today-invoices"] as const,
   barberDashboard: ["dashboard", "barber-dashboard"] as const,
+  /**
+   * The barber's queue, shared by the dashboard (its queue tab) and the
+   * workstation (the customer picker). Both used to fetch `/barber/queue`
+   * separately within the same navigation — one live endpoint read twice.
+   */
+  barberQueue: ["dashboard", "barber-queue"] as const,
 } as const;
 
 /** Until this age a live dashboard query is considered fresh. Intervals below

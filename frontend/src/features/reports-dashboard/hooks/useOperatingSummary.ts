@@ -101,7 +101,6 @@ export function useOperatingSummary(days = 14): UseOperatingSummaryReturn {
     queryKey,
     placeholderData: keepPreviousData,
     staleTime: OWNER_STALE_MS,
-    refetchInterval: 60_000,
     queryFn: async () => {
       const res = await api.get("/owner/operating-summary", {
         params: { days },
@@ -120,17 +119,21 @@ export function useOperatingSummary(days = 14): UseOperatingSummaryReturn {
   // boxes that look like zeroes. On a background-refetch failure React Query
   // keeps the previous data, so `summary` stays populated and only `error`
   // reports the stale state.
+  //
+  // While the FIRST load is in flight, nothing has failed yet: marking the
+  // sections unavailable there made every panel render "unavailable" during
+  // the normal load instead of its loading state.
   const summary = query.data ?? null;
 
-  const failures = useMemo(
-    () => ({
-      daily: !summary || summary.daily === null,
-      barbers: !summary || summary.top_barbers === null,
-      services: !summary || summary.top_services === null,
-      status: !summary || summary.day_status === null,
-    }),
-    [summary],
-  );
+  const failures = useMemo(() => {
+    const unavailable = !summary && !query.isLoading;
+    return {
+      daily: unavailable || (summary !== null && summary.daily === null),
+      barbers: unavailable || (summary !== null && summary.top_barbers === null),
+      services: unavailable || (summary !== null && summary.top_services === null),
+      status: unavailable || (summary !== null && summary.day_status === null),
+    };
+  }, [summary, query.isLoading]);
 
   return {
     summary,

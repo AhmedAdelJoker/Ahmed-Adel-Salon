@@ -18,6 +18,13 @@ export function useBookingUiState() {
   const [bookingToCancel, setBookingToCancel] = useState<BookingRecord | null>(null);
   const [cancellationReason, setCancellationReason] = useState("");
   const [editingBooking, setEditingBooking] = useState<BookingRecord | null>(null);
+  const [detailBooking, setDetailBooking] = useState<BookingRecord | null>(null);
+  const [selectedBookingIds, setSelectedBookingIds] = useState<number[]>([]);
+  const toggleBookingSelected = (id: number) =>
+    setSelectedBookingIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+    );
+  const clearBookingSelection = () => setSelectedBookingIds([]);
   const [saving, setSaving] = useState(false);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [duplicateBooking, setDuplicateBooking] = useState<any>(null);
@@ -28,6 +35,8 @@ export function useBookingUiState() {
   const [foundCustomer, setFoundCustomer] = useState<any>(null);
   const [conflictMsg, setConflictMsg] = useState("");
   const [selectedServiceCategory, setSelectedServiceCategory] = useState("all");
+  const [repeatFrequency, setRepeatFrequency] = useState("none");
+  const [repeatCount, setRepeatCount] = useState(4);
   const [customerSuggestions, setCustomerSuggestions] = useState<any[]>([]);
   const [availableSlots, setAvailableSlots] = useState<any[]>([]);
   const [slotsError, setSlotsError] = useState<string | null>(null);
@@ -46,6 +55,11 @@ export function useBookingUiState() {
     setCancellationReason,
     editingBooking,
     setEditingBooking,
+    detailBooking,
+    setDetailBooking,
+    selectedBookingIds,
+    toggleBookingSelected,
+    clearBookingSelection,
     saving,
     setSaving,
     actionLoading,
@@ -64,6 +78,10 @@ export function useBookingUiState() {
     setConflictMsg,
     selectedServiceCategory,
     setSelectedServiceCategory,
+    repeatFrequency,
+    setRepeatFrequency,
+    repeatCount,
+    setRepeatCount,
     customerSuggestions,
     setCustomerSuggestions,
     availableSlots,

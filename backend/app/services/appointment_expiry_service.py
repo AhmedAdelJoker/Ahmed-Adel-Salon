@@ -15,8 +15,53 @@ from app.core.booking_status import bump_appointment_version
 from app.core.clock import salon_now
 from app.models.appointment import Appointment
 from app.models.customer import Customer
+from app.services.appointments.status import apply_cancellation_count
 
 logger = logging.getLogger("app.appointment_expiry")
+
+
+def repair_unpayable_ready_appointments(db: Session) -> list[int]:
+    """Return legacy empty sessions from `ready_for_payment` to `waiting`.
+
+    A ready row with no active service line cannot produce an invoice: the POS
+    opens an empty cart and the cashier is stuck on a card with nothing to
+    charge. This repair used to run inside `GET /appointments/ready-for-payment`,
+    so merely opening the payment queue mutated appointments (and any staff
+    member, including a barber, could flip them for everyone). It now runs as
+    part of the scheduled maintenance sweep; the GET is read-only and simply
+    hides rows that cannot be charged.
+
+    Returns the repaired appointment ids.
+    """
+    from app.models.appointment_service import AppointmentService
+
+    rows = (
+        db.query(Appointment)
+        .filter(Appointment.status == "ready_for_payment")
+        .all()
+    )
+    repaired: list[int] = []
+    for row in rows:
+        # Same predicate the GET used: a NULL flag counts as active, only an
+        # explicit False means the line was removed.
+        service_rows = (
+            db.query(AppointmentService)
+            .filter(AppointmentService.appointment_id == row.id)
+            .all()
+        )
+        if any(svc.is_active is not False for svc in service_rows):
+            continue
+        row.status = "waiting"
+        bump_appointment_version(row)
+        repaired.append(row.id)
+    if repaired:
+        db.commit()
+        logger.info(
+            "returned %s empty ready-for-payment appointments to reception: %s",
+            len(repaired),
+            repaired,
+        )
+    return repaired
 
 
 def auto_cancel_expired_appointments(db: Session) -> list[int]:
@@ -25,8 +70,10 @@ def auto_cancel_expired_appointments(db: Session) -> list[int]:
     - Bookings from previous days with status pending/confirmed/waiting
     - Bookings today (pending/confirmed) more than 1 hour past schedule
 
-    Increments each affected customer's `cancellation_count`, matching the
-    manual cancel path's bookkeeping.
+    Updates each affected customer's `cancellation_count` through the shared
+    transition delta (entering the released family is +1), matching the
+    manual cancel path's bookkeeping. Also runs the legacy ready-for-payment
+    repair, so the read endpoint no longer has to mutate data.
     """
     today = salon_now().date()
     now = salon_now()
@@ -57,13 +104,14 @@ def auto_cancel_expired_appointments(db: Session) -> list[int]:
 
     cancelled_ids: list[int] = []
     for appt in all_expired:
+        previous_status = appt.status
         appt.status = "auto_cancelled"
         bump_appointment_version(appt)
         customer = customers_by_id.get(appt.customer_id)
         if customer:
-            current_count = getattr(customer, "cancellation_count", 0) or 0
-            customer.cancellation_count = current_count + 1
+            apply_cancellation_count(customer, previous_status, "auto_cancelled")
         cancelled_ids.append(appt.id)
 
     db.commit()
+    repair_unpayable_ready_appointments(db)
     return cancelled_ids

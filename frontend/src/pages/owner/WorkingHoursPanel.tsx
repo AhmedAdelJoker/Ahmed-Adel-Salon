@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   AlertTriangle,
@@ -8,6 +8,7 @@ import {
   Copy,
   Moon,
   RotateCcw,
+  Save,
   Sparkles,
   Sun,
   Timer,
@@ -26,7 +27,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { PremiumCard, SkeletonCard } from "@/components/shared/PremiumUI";
-import { SaveBar, SettingsSection } from "@/features/settings";
+import { SettingsSection } from "@/features/settings";
 import { StatCard } from "@/components/shared/DisplayComponents";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import ConflictBanner from "@/components/shared/ConflictBanner";
@@ -39,7 +40,6 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/core/utils";
 import { useTranslation } from "react-i18next";
-import { useForm, useWatch } from "react-hook-form";
 import {
   errorHeadline,
   isConflict,
@@ -106,31 +106,7 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
   const presetDesc = (id: string): string => t(`workingHours.preset.${id}_desc`);
 
   const emptyHours = useMemo(() => normalizeWorkingHours(), []);
-  // RHF owns the editable schedule (same ownership pattern as the shop and
-  // loyalty tabs). The per-day validation below is unchanged on purpose:
-  // validateDay returns canonical Arabic reasons that errLabel maps to
-  // translations by exact match, so wrapping it in a resolver would risk
-  // changing user-visible messages.
-  const form = useForm<WorkingHoursMap>({
-    defaultValues: cloneWorkingHours(emptyHours),
-  });
-  const watchedHours = useWatch({ control: form.control });
-  const hours = useMemo(
-    () =>
-      ({ ...cloneWorkingHours(emptyHours), ...(watchedHours ?? {}) }) as WorkingHoursMap,
-    [watchedHours, emptyHours],
-  );
-  const setHours = useCallback<Dispatch<SetStateAction<WorkingHoursMap>>>(
-    (action) => {
-      const current = form.getValues();
-      const next =
-        typeof action === "function"
-          ? (action as (prev: WorkingHoursMap) => WorkingHoursMap)(current)
-          : action;
-      form.reset(next);
-    },
-    [form],
-  );
+  const [hours, setHours] = useState<WorkingHoursMap>(() => cloneWorkingHours(emptyHours));
   const [initialHours, setInitialHours] = useState<WorkingHoursMap>(() =>
     cloneWorkingHours(emptyHours),
   );
@@ -631,11 +607,27 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                 {t("workingHours.unsavedBadge")}
               </Badge>
             )}
-            {hasErrors && (
+        {hasErrors && (
               <Badge variant="danger" className="rounded-full px-3 py-1 text-[11px] font-black">
                 {t("workingHours.reviewErrors")}
               </Badge>
             )}
+            <Button
+              variant="outline"
+              onClick={confirmDiscardAll}
+              disabled={!isDirty || saving}
+              className="h-9 rounded-xl px-4 text-xs font-black"
+            >
+              <RotateCcw size={14} className="ms-1" /> {t("workingHours.revert")}
+            </Button>
+            <Button
+              onClick={handleSave}
+              loading={saving}
+              disabled={!isDirty || hasErrors}
+              className="h-9 rounded-xl px-5 text-xs font-black shadow-glow"
+            >
+              <Save size={14} className="ms-1" /> {t("workingHours.saveHours")}
+            </Button>
           </div>
         }
       >
@@ -1222,28 +1214,6 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
           {t("workingHours.tip")}
         </p>
       </SettingsSection>
-
-      {/* Shared sticky save bar (same pattern as the shop tab): revert goes
-          through the same discard confirmation as before. */}
-      <SaveBar
-        statusText={
-          saving
-            ? t("settings.loadingSubtitle")
-            : isDirty
-              ? t("workingHours.unsavedBadge")
-              : t("workingHours.syncedTitle")
-        }
-        hintText={isDirty ? t("workingHours.dirtyDesc") : undefined}
-        dirty={isDirty}
-        canSave={isDirty && !hasErrors}
-        canRevert={isDirty && !saving}
-        saving={saving}
-        onRevert={confirmDiscardAll}
-        revertLabel={t("workingHours.revert")}
-        onSave={() => void handleSave()}
-        saveLabel={t("workingHours.saveHours")}
-        showShortcutHint={false}
-      />
 
       <ConfirmDialog
         open={Boolean(pending)}
