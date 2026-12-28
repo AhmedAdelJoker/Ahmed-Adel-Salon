@@ -309,6 +309,13 @@ function waitForBackend(timeoutMs = 45000) {
 //
 // The module is required defensively: a packaging mistake has to be reported
 // clearly, not crash the shell before a window exists.
+//
+// It is NOT optional in a packaged build, though. The packaged backend has no
+// .env and cannot boot without a provisioned SECRET_KEY, and the updater
+// compares versions with the module's numeric comparison -- so a package
+// without it cannot start AND can never be updated. The package assertions
+// (tools/release/assert-package.ps1, A3) check for it, and a packaged launch
+// that finds it missing says so and stops instead of limping along.
 let firstRunSecrets = null;
 try {
   firstRunSecrets = require('./electron-first-run-secrets.cjs');
@@ -409,6 +416,11 @@ function startBackend() {
         'لم يتم تجهيز مفتاح التوقيع (SECRET_KEY) المطلوب لتشغيل الخادم، لذلك لم يتم تشغيل التطبيق.' +
         '\n\nراجع سجل الأخطاء في مجلد logs، وتأكد من أن ملف electron-first-run-secrets.cjs مضمّن في حزمة التطبيق.'
       );
+      // A packaged build without the module cannot boot the backend and
+      // cannot compare update versions either, so there is nothing useful
+      // left to run. Stopping here is honest; carrying on would show the
+      // owner a window that silently fails every request.
+      app.quit();
       return;
     }
     if (exePath) {
@@ -575,63 +587,111 @@ function checkForUpdates() {
       detail: notes + '\n\nالملفات في: ' + updatesDir,
     });
     if (choice !== 0) return;
-    applyUpdate(updatesDir, updateZip, latest);
+    // applyUpdate is asynchronous: it waits for the backend to exit before it
+    // replaces the backend payload.
+    void applyUpdate(updatesDir, updateZip, latest);
   } catch (e) { logErr('[Updater] check failed', e && e.message); }
 }
 
-function applyUpdate(updatesDir, zipPath, version) {
+// Stops the backend and resolves once the process is really gone.
+//
+// The wait is the point. Windows keeps a running executable's image mapped,
+// and overwriting a mapped file fails with EBUSY. `proc.kill()` returns long
+// before the image is released, so copying the new backend.exe over the
+// running one raced the exit and failed -- every time -- leaving the machine
+// with a new UI and an old backend and an update that could never complete.
+function stopBackendAndWait(timeoutMs) {
+  const proc = backendProcess;
+  if (!proc) return Promise.resolve();
+  const limit = timeoutMs || 10000;
+  return new Promise((resolve) => {
+    let settled = false;
+    const done = () => {
+      if (settled) return;
+      settled = true;
+      resolve();
+    };
+    proc.once('close', done);
+    proc.once('error', done);
+    try { proc.kill(); } catch { done(); }
+    // A backend that refuses to die must not block the update forever.
+    setTimeout(done, limit);
+  });
+}
+
+async function applyUpdate(updatesDir, zipPath, version) {
+  const resourcesApp = app.isPackaged ? path.join(process.resourcesPath, 'app') : path.join(__dirname);
+  const tempExtract = path.join(updatesDir, `extract-${version}`);
   try {
-    const resourcesApp = app.isPackaged ? path.join(process.resourcesPath, 'app') : path.join(__dirname);
-    const tempExtract = path.join(updatesDir, `extract-${version}`);
     if (fs.existsSync(tempExtract)) fs.rmSync(tempExtract, { recursive: true, force: true });
     fs.mkdirSync(tempExtract, { recursive: true });
-    try {
-      const script = "$ErrorActionPreference='Stop'; Expand-Archive -LiteralPath $env:SALONPRO_UPDATE_ZIP -DestinationPath $env:SALONPRO_UPDATE_DEST -Force";
-      const encodedScript = Buffer.from(script, 'utf16le').toString('base64');
-      execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encodedScript], {
-        env: { ...process.env, SALONPRO_UPDATE_ZIP: zipPath, SALONPRO_UPDATE_DEST: tempExtract },
-        stdio: 'ignore',
-      });
-      // The archive layout decides where the two payloads land.
-      //
-      // Current layout (tools/release/build-release.ps1 stages it): the root of
-      // the zip holds `app/` and `backend/`, because the backend is a SEPARATE
-      // resource in the package (resources/backend) and the update has to
-      // replace it too -- an archive without the backend can never update the
-      // backend on an installed machine.
-      //
-      // Legacy layout: the app payload was the whole root of the zip. That is
-      // still accepted, because an update archive produced before this change
-      // is still on disk somewhere on a salon PC.
-      //
-      // Copying the whole extracted tree over resources/app would be wrong for
-      // the current layout: it would nest the payload one level too deep
-      // (resources/app/app/...) and drop the backend inside the app directory
-      // instead of replacing resources/backend.
-      const extractedApp = path.join(tempExtract, 'app');
-      const extractedBackend = path.join(tempExtract, 'backend');
-      if (fs.existsSync(extractedApp)) {
-        copyRecursiveSync(extractedApp, resourcesApp);
-        if (fs.existsSync(extractedBackend)) {
-          const resourcesBackend = app.isPackaged
-            ? path.join(process.resourcesPath, 'backend')
-            : path.join(resourcesApp, 'backend');
-          copyRecursiveSync(extractedBackend, resourcesBackend);
-          log('[Updater] backend payload replaced at', resourcesBackend);
-        }
-      } else {
-        copyRecursiveSync(tempExtract, resourcesApp);
+    const script = "$ErrorActionPreference='Stop'; Expand-Archive -LiteralPath $env:SALONPRO_UPDATE_ZIP -DestinationPath $env:SALONPRO_UPDATE_DEST -Force";
+    const encodedScript = Buffer.from(script, 'utf16le').toString('base64');
+    execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encodedScript], {
+      env: { ...process.env, SALONPRO_UPDATE_ZIP: zipPath, SALONPRO_UPDATE_DEST: tempExtract },
+      stdio: 'ignore',
+    });
+
+    // The archive layout decides where the two payloads land.
+    //
+    // Current layout (tools/release/build-release.ps1 stages it): the root of
+    // the zip holds `app/` and `backend/`, because the backend is a SEPARATE
+    // resource in the package (resources/backend) and the update has to
+    // replace it too -- an archive without the backend can never update the
+    // backend on an installed machine.
+    //
+    // Legacy layout: the app payload was the whole root of the zip. That is
+    // still accepted, because an update archive produced before this change
+    // is still on disk somewhere on a salon PC.
+    //
+    // Copying the whole extracted tree over resources/app would be wrong for
+    // the current layout: it would nest the payload one level too deep
+    // (resources/app/app/...) and drop the backend inside the app directory
+    // instead of replacing resources/backend.
+    const extractedApp = path.join(tempExtract, 'app');
+    const extractedBackend = path.join(tempExtract, 'backend');
+
+    // The backend is stopped FIRST and the wait is awaited: the running
+    // backend.exe is a mapped image, and Windows refuses to overwrite a
+    // mapped file. Killing the process is not enough -- the image is only
+    // released when the process has actually exited.
+    await stopBackendAndWait();
+    log('[Updater] backend stopped, applying the update');
+
+    // The BACKEND payload is copied before the app payload on purpose. If the
+    // backend copy fails, the old UI is still in place and the installation
+    // stays consistent; the other order would leave a new UI against an old
+    // backend, which is the state that cannot be repaired by running the
+    // update again.
+    if (fs.existsSync(extractedApp)) {
+      if (fs.existsSync(extractedBackend)) {
+        const resourcesBackend = app.isPackaged
+          ? path.join(process.resourcesPath, 'backend')
+          : path.join(resourcesApp, 'backend');
+        copyRecursiveSync(extractedBackend, resourcesBackend);
+        log('[Updater] backend payload replaced at', resourcesBackend);
       }
-      fs.rmSync(tempExtract, { recursive: true, force: true });
-      fs.renameSync(zipPath, path.join(updatesDir, `installed-${version}.zip`));
-    } catch (e) {
-      logErr('[Updater] zip extract failed', e && e.message);
-      dialog.showErrorBox('خطأ التحديث', 'فشل فك ملف التحديث: ' + e.message);
-      return;
+      copyRecursiveSync(extractedApp, resourcesApp);
+    } else {
+      copyRecursiveSync(tempExtract, resourcesApp);
     }
-    dialog.showMessageBoxSync(mainWindow, { type: 'info', title: 'تم التحديث', message: `تم تثبيت ${version}. سيُعاد التشغيل.` });
-    app.relaunch(); app.quit();
-  } catch (e) { logErr('[Updater] apply failed', e && e.message); }
+    fs.rmSync(tempExtract, { recursive: true, force: true });
+    fs.renameSync(zipPath, path.join(updatesDir, `installed-${version}.zip`));
+  } catch (e) {
+    // The extracted payload is hundreds of megabytes. Leaving it behind after
+    // a failed update fills the disk on a salon PC and makes the next attempt
+    // start from a dirty directory.
+    try { if (fs.existsSync(tempExtract)) fs.rmSync(tempExtract, { recursive: true, force: true }); } catch {}
+    logErr('[Updater] apply failed', e && e.message);
+    dialog.showErrorBox(
+      'خطأ التحديث',
+      'فشل تطبيق التحديث: ' + (e && e.message ? e.message : e) +
+        '\n\nلم يكتمل التثبيت. أعد تشغيل البرنامج، وإن استمر الخطأ فثبّت النسخة الجديدة يدويًا.'
+    );
+    return;
+  }
+  dialog.showMessageBoxSync(mainWindow, { type: 'info', title: 'تم التحديث', message: `تم تثبيت ${version}. سيُعاد التشغيل.` });
+  app.relaunch(); app.quit();
 }
 
 function copyRecursiveSync(src, dest) {
