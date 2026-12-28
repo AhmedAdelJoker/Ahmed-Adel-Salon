@@ -308,7 +308,7 @@ src/features/cashbox/components/CashboxOverviewTab.tsx
 
 - `design-system/salon-management-pro/MASTER.md` → **مرجع حي** (مصدر الحقيقة للـ UI).
 - `DESIGN.md`, `PRODUCT.md`, `PRODUCTION_DESIGN_SYSTEM.md` → متتبَّعة وحديثة.
-- `.opencode/skills/` (31 مهارة، 487 ملف) → **مكتبة مهارات المشروع** — تُفعَّل (§6) لا تُحذف.
+- `.opencode/skills/` (30 مهارة، 486 ملف) → **مكتبة مهارات المشروع** — تُفعَّل (§6) لا تُحذف.
 - `backend/scripts/*` (30 سكربت) → **بوابات CI حقيقية** (`audit_authorization.py`, `verify_postgres_schema.py`, `verify_migration_head.py`, `seed_million_rows.py`, `audit_sync_broadcasts.py`…).
 - `scripts/scan_secrets.py`, `scripts/rotate_secret_key.py`, `.gitleaks.toml`, `.github/workflows/*`.
 
@@ -451,7 +451,7 @@ src/features/cashbox/components/CashboxOverviewTab.tsx
 
 ### الوضع الحالي (متحقَّق)
 
-- **31 مهارة** في `.opencode/skills/` (487 ملف متتبَّع)، بصيغة `SKILL.md` **متوافقة حرفيًا** مع صيغة MCode (`name` + `description` في الـ front-matter).
+- **30 مهارة** في `.opencode/skills/` (486 ملف متتبَّع)، بصيغة `SKILL.md` **متوافقة حرفيًا** مع صيغة MCode (`name` + `description` في الـ front-matter).
 - **لا يوجد** `AGENTS.md` ولا `CLAUDE.md` ولا `opencode.json` في أي مكان بالمستودع ⇒ لا شيء يوجّه الـ agent إلى هذه المهارات.
 - في MCode: المهارات المشتركة في `C:\Users\Ahmed\.minimax\skills\` (**المجلد غير موجود**)، ومجلدات لكل Agent في `C:\Users\Ahmed\.minimax\agents\<agent>\skills\` (**موجودة وفارغة**)، والمدمجة في `.builtin-skills`.
 - ⇒ **المهارات غير فعّالة اليوم**: لا تُحمَّل تلقائيًا ولا تظهر في `available_skills`.
@@ -465,7 +465,7 @@ src/features/cashbox/components/CashboxOverviewTab.tsx
 
 **الطبقة 2 — في بيئة MCode (تفعيل فعلي):**
 - `New-Item -ItemType Junction -Path "C:\Users\Ahmed\.minimax\skills" -Target "…\Salon-Management-Pro\.opencode\skills"` ⇒ مصدر واحد للحقيقة، وأي تعديل في المستودع يسري فورًا على كل الـ Agents.
-- بديل احتياطي: نسخ 31 مهارة (~10MB) — لكن عندها يصبح التحديث اليدوي مسؤوليتك.
+- بديل احتياطي: نسخ 30 مهارة (~10MB) — لكن عندها يصبح التحديث اليدوي مسؤوليتك.
 - تحقّق بعد التفعيل: ظهور المهارات في `<available_skills>` + نجاح `skill` في التحميل.
 
 ### المهارات المستخدمة في هذه العملية (إثبات التفعيل)
@@ -697,9 +697,26 @@ AssertionError: assert '2026-12-29' == '2026-12-28'
 
 **الدرس:** اختبار لا يفشل إلا في نافذة ساعتين من اليوم هو اختبار لا يستطيع CI أن يلتقطه أبدًا. الـ fixture يكتب ما تكتبه كود الإنتاج، أو يصبح التأكيد قياسًا لساعة الحائط.
 
----
+### 13.9 الموجة 2 — إصلاحا P1 المتبقيان + تفعيل المهارات + التنظيف
 
-## 14. حالة بوابة الأسرار الآن (على الشجرة الحالية)
+| # | البند | النتيجة | الدليل |
+|---|---|---|---|
+| **SYS-039 (XSS)** | طباعة الحجوزات تحقن أسماء العميل/الحلاق/الخدمة خامًا في `document.write` | **مُغلق** (`e13d4bfd`) | كل قيمة ديناميكية تمرّ بـ `escapeHtml` المشترك (`lib/print/a4.ts:35`) — 14 موضعًا. **ضبط سلبي**: أُعيد الترميز فقط فاشل الاختبار وظهرت الحمولة خامًا ⇒ الاختبار يلتقط العيب فعلًا. 3/3 ناجحة · lint 0 · typecheck 0 |
+| **SYS-085 (تباين)** | نص أسود على `#4f52e3` في الثيم الداكن = 3.65:1 | **مُغلق** (`bb16d635`) | token واحد: `--action-primary-content: #ffffff` في الكتلة الداكنة فقط ⇒ **5.76:1** (الفاتح 6.29:1). **بوابة جديدة** في `statusSurfaceContrast.test.tsx` تقرأ `tokens.css` من القرص، تحلّ سلسلة `var()`، وتحسب نسبة WCAG ⇒ **الـ P1 لم يعد يستطيع العودة** |
+| **تفعيل المهارات** | 30 مهارة في `.opencode/skills` بلا أي ما يوجّه إليها | **مُنجَز** (`a467dbb1`) | `AGENTS.md` في الجذر (276 سطرًا، **58 استشهاد file:line آليًا متحقَّقًا، 0 أخطاء**) + **junction** على `C:\Users\Ahmed\.minimax\skills` ⇒ نفس **File ID** عبر المسارين (مصدر واحد للحقيقة، لا نسخة ثانية) |
+| **D2 تنظيف** | 7 ملفات ميتة متتبَّعة + 58 قاعدة اختبار (56.9MB) | **مُنجَز** (`71e7749c`) | `mktoken.py` (أداة إصدار توكنات!) · `probe.py` · `backend/package.json`+lock (era Prisma) · `_oprep_keys.txt` · ملفا `tsbuildinfo` · **4202 سطر محذوف** |
+
+**⚠️ أخطاء جديدة كشفتها الموجة 2 (مفتوحة، ليست مُصلَحة):**
+
+| # | الخطورة | البند | الدليل |
+|---|---|---|---|
+| XSS من نفس الصنف في **3 وحدات طباعة أخرى** | **P1** | `lib/export/customerPDF.ts` (اسم العميل، الهاتف، اسم الحلاق، اسم الخدمة، اسم الصالون — خام) · `lib/export/utils.ts` (`exportToPDF`: العنوان، رؤوس الأعمدة، الخلايا — بلا أي تهريب، **ولا مستدعٍ تحت `src/`** ⇒ يبدو ميتًا) · `lib/print/receipt.ts` (`invoiceNo`، أول حرف من اسم المحل، `logoUrl` و`qrDataUrl` داخل `src="..."`) | ملف:سطر لكل موضع |
+| **ستة أزواج لونية أخرى في الثيم الداكن تحت AA** | P1 | hover للزر الأساسي **2.98:1** · active **1.99:1** · زر الخطر **3.67:1** · hover الخطر **2.69:1** · `--content-on-accent` على accent **3.46:1** (يُستهلك في `features/bookings/**` و`features/expenses/**`) · tertiary على canvas **4.14:1** | `tokens.css:341,345,378,379,385,386` |
+| **البوابة الجديدة تقيس الـ accent الافتراضي فقط** | P2 | مع violet 4.23:1 · cyan 2.77:1 · emerald 2.54:1 · gold 2.42:1 ⇒ الأبيض **يفشل** في كل الأطر بدل indigo | `tokens.css:173,188,203,218` |
+| **أداة RTL ما زالت تُبالغ** | P2 | 610 utility في 386 ملفًا؛机制 False positives: `border-l` يطابق `border-line/10` و`border-r` يطابق `border-red-200`، وهي تفحص ملفاتها التجريبية أيضًا | `frontend/scripts/audit-rtl.mjs` |
+| **إعادة اختبار الباك أثناء التنظيف** | — | `test_<pid>.db` هو **قاعدة الاختبار الحيّة** (المسماة بـ PID العملية) ⇒ حذفها أثناء تشغيل مجموعة يحذف قاعدة ذلك التشغيل. حدث مرة في هذه الجلسة: فشل `test_phase1_reports_perf` ثم نجح 22/22 بعد إعادة التشغيل | — |
+
+---
 
 `python scripts/scan_secrets.py` ⇒ **4 إنذارات**، كلها في ملفات أنشأتها **جلسة متوازية** بعد آخر تشغيل للماسح:
 
