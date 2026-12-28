@@ -592,7 +592,36 @@ function applyUpdate(updatesDir, zipPath, version) {
         env: { ...process.env, SALONPRO_UPDATE_ZIP: zipPath, SALONPRO_UPDATE_DEST: tempExtract },
         stdio: 'ignore',
       });
-      copyRecursiveSync(tempExtract, resourcesApp);
+      // The archive layout decides where the two payloads land.
+      //
+      // Current layout (tools/release/build-release.ps1 stages it): the root of
+      // the zip holds `app/` and `backend/`, because the backend is a SEPARATE
+      // resource in the package (resources/backend) and the update has to
+      // replace it too -- an archive without the backend can never update the
+      // backend on an installed machine.
+      //
+      // Legacy layout: the app payload was the whole root of the zip. That is
+      // still accepted, because an update archive produced before this change
+      // is still on disk somewhere on a salon PC.
+      //
+      // Copying the whole extracted tree over resources/app would be wrong for
+      // the current layout: it would nest the payload one level too deep
+      // (resources/app/app/...) and drop the backend inside the app directory
+      // instead of replacing resources/backend.
+      const extractedApp = path.join(tempExtract, 'app');
+      const extractedBackend = path.join(tempExtract, 'backend');
+      if (fs.existsSync(extractedApp)) {
+        copyRecursiveSync(extractedApp, resourcesApp);
+        if (fs.existsSync(extractedBackend)) {
+          const resourcesBackend = app.isPackaged
+            ? path.join(process.resourcesPath, 'backend')
+            : path.join(resourcesApp, 'backend');
+          copyRecursiveSync(extractedBackend, resourcesBackend);
+          log('[Updater] backend payload replaced at', resourcesBackend);
+        }
+      } else {
+        copyRecursiveSync(tempExtract, resourcesApp);
+      }
       fs.rmSync(tempExtract, { recursive: true, force: true });
       fs.renameSync(zipPath, path.join(updatesDir, `installed-${version}.zip`));
     } catch (e) {

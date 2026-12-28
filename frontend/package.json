@@ -35,6 +35,10 @@
     "electron:pack": "cross-env ELECTRON_BUILD=1 npm run build && electron-builder --dir",
     "electron:preview": "cross-env ELECTRON_BUILD=1 npm run build && electron .",
     "prepare:update": "node scripts/prepare-update.mjs",
+    "release:win": "powershell -NoProfile -ExecutionPolicy Bypass -File ..\\tools\\release\\build-release.ps1",
+    "release:build": "powershell -NoProfile -ExecutionPolicy Bypass -File ..\\tools\\release\\build-release.ps1 -Phase build",
+    "release:pack": "powershell -NoProfile -ExecutionPolicy Bypass -File ..\\tools\\release\\build-release.ps1 -Phase package",
+    "release:assert": "powershell -NoProfile -ExecutionPolicy Bypass -File ..\\tools\\release\\assert-package.ps1",
     "check:tokens": "node scripts/check-encoding.mjs && node scripts/check-arabic-strings.mjs",
     "prune:css": "node scripts/prune-dead-css.mjs",
     "prune:css:check": "node scripts/prune-dead-css.mjs --check",
@@ -56,6 +60,7 @@
       "electron-main.cjs",
       "electron-preload.cjs",
       "electron-csp.cjs",
+      "electron-first-run-secrets.cjs",
       "update-public-key.pem"
     ],
     "extraResources": [
@@ -76,7 +81,13 @@
           "!**/.pytest_cache/**",
           "!**/.venv/**",
           "!**/*.pyc",
-          "!**/*.pyo"
+          "!**/*.pyo",
+          "!**/build/**",
+          "!**/backups/**",
+          "!**/keys/**",
+          "!**/runtime_data/**",
+          "!**/generated_invoices/**",
+          "!**/generated_receipts/**"
         ]
       }
     ],

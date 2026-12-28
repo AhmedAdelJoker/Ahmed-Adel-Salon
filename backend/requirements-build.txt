@@ -1,0 +1,25 @@
+# Build-time dependencies for the frozen desktop backend (backend/backend.spec).
+#
+# The desktop app ships a PyInstaller build of the FastAPI backend, so the
+# BUILD interpreter must be the SHIPPING interpreter: Python 3.14. On 3.14 the
+# salon venv resolves rapidocr-onnxruntime 1.2.3, while the 1.4.x wheels stop
+# at Python 3.13 -- building with a different interpreter freezes a different
+# wheel set than production runs (B10).
+#
+# Install (Windows, from the repo root):
+#
+#   backend\.venv\Scripts\python.exe -m pip install -r backend\requirements-build.txt
+#
+# or, when the venv does not exist yet:
+#
+#   C:\Python314\python.exe -m venv backend\.venv
+#   backend\.venv\Scripts\python.exe -m pip install -r backend\requirements-build.txt
+#
+# The runtime requirements are pulled in below because PyInstaller freezes the
+# packages that are INSTALLED in the interpreter running it -- they must be
+# present in the same interpreter before backend.spec runs.
+-r requirements.txt
+
+# PyInstaller is pinned so a clean runner and a developer machine freeze the
+# same executable. 6.22.3 is the version the shipping venv runs.
+pyinstaller==6.22.3
