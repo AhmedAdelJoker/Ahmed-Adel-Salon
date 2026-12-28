@@ -10,7 +10,7 @@ from datetime import timedelta
 
 from sqlalchemy import text
 
-from app.core.clock import salon_now
+from app.core.clock import salon_now, salon_to_utc_naive
 from app.models.employee import Employee
 from app.models.onboarding import EmployeeOnboardingStep
 from app.services.hr.onboarding_service import ensure_onboarding_checklist
@@ -31,7 +31,12 @@ def _hire(db_session, name, phone, *, days_ago=0, status="active", job_title="ba
         job_title=job_title,
         status=status,
         is_active=True,
-        hire_date=salon_now() - timedelta(days=days_ago),
+        # Stored stamps are naive UTC, and the endpoint reports the SALON day of
+        # the stamp -- so the fixture has to be written the way the API writes
+        # it. Writing the salon-local timestamp straight into the column put
+        # the stamp in the next UTC day, and the panel then showed a hire
+        # made today as tomorrow for every run after 22:00 salon time.
+        hire_date=salon_to_utc_naive(salon_now() - timedelta(days=days_ago)),
     )
     db_session.add(emp)
     db_session.commit()
