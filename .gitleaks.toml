@@ -29,13 +29,35 @@ useDefault = true
 #    construction, and rotating it would achieve nothing. Matched by value, not by
 #    path: exempting the whole file would hide a real secret added to it later.
 #
-# 2-6. `backend/tests/test_p0_security_regressions.py` and
-#      `backend/tests/test_public_member_auth.py`
-#    Five `"password": "..."` literals in pytest files. They are fixtures: the
-#    suite runs against a per-process SQLite file that `conftest.py` creates and
-#    deletes, so there is no system for a fixture password to unlock. Checked
-#    rather than assumed -- no file under `backend/app/` contains a
-#    password-shaped literal at all.
+# 2-6. Fixture credentials in the pytest suite.
+#    `"password": "..."` literals, plus a few sibling literals of the same
+#    shape (`punch-key-1`, `concurrency-pos-key-1`), that the
+#    `generic-api-key` heuristic scores as secret-shaped. They are fixtures:
+#    the suite runs against a per-process SQLite file that `conftest.py`
+#    creates and deletes, so there is no system for a fixture password to
+#    unlock. Checked rather than assumed -- no file under `backend/app/`
+#    contains a password-shaped literal at all.
+#
+#    They used to be exempt by the path prefix `^backend/tests/`, which
+#    exempted the ENTIRE test tree: a credential pasted into ANY test file,
+#    today or in a future commit, was invisible to the scanner. That
+#    exemption was much wider than the triage behind it, and a comment in
+#    .github/workflows/ci.yml that claimed "there is no `.gitleaks.toml` in
+#    this repository" is what made it look harmless.
+#
+#    The exemption is now ONE ENTRY PER FILE, and only for files that were
+#    opened and found to contain a fixture literal. A new test file that
+#    contains a credential is NOT exempt: it is reported, which is the point.
+#
+#    The list was derived by applying gitleaks' own `generic-api-key` rule --
+#    its regex, its entropy threshold (3.5), its rule-level allowlists and
+#    its 1446-word stopword list, all taken from gitleaks 8.30.1's bundled
+#    config, the same version the CI gate pins -- to every version of every
+#    file under `backend/tests/` in the entire history. History, not just the
+#    working tree, because the CI gate is `gitleaks detect --source .`, and
+#    `detect` scans git history: a file that no longer contains the literal
+#    still has to be listed, or the gate fails on a commit that is still
+#    reachable.
 #
 # What is deliberately NOT done here:
 #
@@ -46,13 +68,19 @@ useDefault = true
 #   that carry the `not-a-real-secret` stubs. Those are exactly where a real
 #   pasted credential would land.
 # * No exemption for `backend/app/`, which is the code that runs.
+# * No exemption for `backend/.env.example` or `backend/.env.production.example`.
+#   Both ship placeholder values that the application refuses on startup
+#   (backend/app/core/config.py, EXAMPLE_PLACEHOLDER_VALUES), so neither
+#   carries a credential and both are scanned like everything else.
 #
-# The residual risk is stated rather than hidden: the test-directory exemption is
-# by path, so a credential pasted into a test file in a future commit would not
-# be reported. That is the accepted cost of having test fixtures that a
-# rule-based scanner cannot distinguish from secrets. The alternative -- removing
-# the literals from the tests -- would mean generating a random password per run,
-# which changes what the tests assert for no security benefit.
+# The residual risk is stated rather than hidden, and it is now the opposite
+# of what it was: a fixture literal that lands in a test file that is NOT on
+# the list below is REPORTED, not hidden. The accepted cost is a false
+# positive in CI (a report on a fixture) instead of a silent false negative
+# (a credential in a test file that nobody ever sees). The alternative --
+# removing the literals from the tests -- would mean generating a random
+# password per run, which changes what the tests assert for no security
+# benefit.
 #
 # 7. `backend/tok.txt` (commit 97e9b20) — a real dev JWT, subject = admin.
 #    This one is NOT a false positive and must not be allowlisted. The file
@@ -67,8 +95,12 @@ useDefault = true
 #    rotation itself is one auditable, backup-first step instead of a
 #    hand edit. Run it, then re-run this scan: a clean scan with the old
 #    key still in history means the rotation did not happen.
+#    The full procedure, including what a rotation invalidates and the
+#    order to do it in, is docs/security/secret-rotation.md -- that runbook
+#    is part of the release path, because the value in the history cannot be
+#    removed from the history.
 [allowlist]
-description = "Triaged false positives: a localStorage key name, and pytest fixture passwords."
+description = "Triaged false positives: one localStorage key name (by value), and fixture credentials in the named test files (by exact path)."
 regexes = [
   # The localStorage key, matched by value. See note 1 above.
   #
@@ -76,9 +108,40 @@ regexes = [
   # which is `2fa_enrollment_due` and not the `"2fa_enrollment_due"` it appears
   # as in the source. The first version of this line included the quotes and
   # silently exempted nothing.
+  #
+  # Kept deliberately rather than removed, because it is already the
+  # narrowest form the exemption can take: it matches one 18-character string
+  # and nothing else, it is matched by VALUE rather than by path, and the
+  # value is read back with `localStorage.getItem(ENROLLMENT_DUE_KEY)` so it
+  # ships to every client by construction -- rotating it would achieve
+  # nothing, and exempting the whole file would hide a real secret added to
+  # it later.
   '''2fa_enrollment_due''',
 ]
 paths = [
-  # Notes 2-6 above: fixture credentials in the test suite.
-  '''^backend/tests/''',
+  # Notes 2-6 above: fixture credentials in the test suite. One exact path per
+  # file, each one opened and checked. The previous `^backend/tests/` -- the
+  # whole-tree exemption -- is deliberately NOT used: it hid every future test
+  # file too, and the literal under each path below is named so the entry can
+  # be reviewed without opening the file.
+  '''^backend/tests/test_activity_suggestions\.py$''',   # "OwnerSug223"
+  '''^backend/tests/test_attendance_engine\.py$''',       # "punch-key-1", "punch-key-2"
+  '''^backend/tests/test_auth\.py$''',                    # "WrongPass1"
+  '''^backend/tests/test_employee_validation\.py$''',     # "Barber2026"
+  '''^backend/tests/test_expense_bulk_decisions\.py$''',  # "Ownerpass1", "Ownerpass2"
+  '''^backend/tests/test_expense_categories\.py$''',       # "Ownerpass1"
+  '''^backend/tests/test_expense_edit_approval\.py$''',   # "Ownerpass1", "Ownerpass2", "Ownerpass4"
+  '''^backend/tests/test_expense_journey_e2e\.py$''',      # "Ownerpass1", "Cashierpass1"
+  '''^backend/tests/test_expense_phase3\.py$''',           # "Ownerpass1", "Cashierpass1"
+  '''^backend/tests/test_expenses_insights\.py$''',        # "Ownerpass1"
+  '''^backend/tests/test_expenses_integrity\.py$''',       # "Ownerpass1", "Ownerpass2", "Ownerpass3", "Ownerpass6"
+  '''^backend/tests/test_login_dos_shared_state\.py$''',   # "CorrectHorse123"
+  '''^backend/tests/test_manager_approval_tokens\.py$''',  # "WrongPass1"
+  '''^backend/tests/test_p0_security_regressions\.py$''',  # "StrongPass123", "OldPass123", "NewPass456"
+  '''^backend/tests/test_personal_settings_hardening\.py$''', # "NewPass456"
+  '''^backend/tests/test_phase3_security\.py$''',          # "NewPass456"
+  '''^backend/tests/test_pos_close_policy\.py$''',         # "WrongPass1" (history only)
+  '''^backend/tests/test_pos_concurrency_sqlite\.py$''',   # "concurrency-pos-key-1"
+  '''^backend/tests/test_public_member_auth\.py$''',       # "StrongPass123", "WrongPass123"
+  '''^backend/tests/test_rate_limit_shared_state\.py$''',  # "LongEnough123"
 ]

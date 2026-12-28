@@ -4,6 +4,38 @@ from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+# Placeholder values that ship in backend/.env.example and
+# backend/.env.production.example.
+#
+# B7: the example file used to hand out values that PASSED production
+# validation -- `SECRET_KEY=replace-with-output-of-python-secrets-token-hex-32`
+# is 50 characters, so it cleared the 32-character minimum, and
+# `FIRST_SUPERUSER_PASSWORD=ReplaceWithStrongPassword123!` is 28 characters
+# and was not in the weak-password set. Copying the shipped example therefore
+# produced a deployment that started, served traffic and signed real tokens
+# with a key that is published in this repository. An example file that
+# validates is an example file that gets deployed by copy-paste.
+#
+# These literals are documentation, not credentials: none of them unlocks
+# anything, and none of them is a secret. They are listed here so the
+# application refuses them by name instead of by accident of their length.
+#
+# The first two are the values the example file shipped BEFORE this change.
+# They stay listed after the file is changed, because copies of the old
+# example are already in the wild -- a deployment that copied it last week
+# is still running with them.
+EXAMPLE_PLACEHOLDER_VALUES = frozenset(
+    {
+        # Shipped in backend/.env.example before this change.
+        "replace-with-output-of-python-secrets-token-hex-32",
+        "ReplaceWithStrongPassword123!",
+        # Shipped now, in .env.example and .env.production.example.
+        "CHANGE_ME_generate_with_secrets_token_hex_32",
+        "CHANGE_ME_generate_a_unique_password",
+    }
+)
+
+
 class Settings(BaseSettings):
     PROJECT_NAME: str = "SalonPro"
     APP_NAME: str = "SalonPro"
@@ -238,6 +270,14 @@ class Settings(BaseSettings):
             return v
         if v in weak_defaults:
             raise ValueError("SECRET_KEY must be changed from default weak value")
+        # The placeholder the shipped example file hands out. Long enough to
+        # pass the length rule below, so it has to be rejected by name.
+        if v in EXAMPLE_PLACEHOLDER_VALUES:
+            raise ValueError(
+                "SECRET_KEY is still the placeholder from the example .env file; "
+                "generate a real one with "
+                'python -c "import secrets; print(secrets.token_hex(32))"'
+            )
         if len(v) < 32:
             raise ValueError("SECRET_KEY must be at least 32 characters")
         return v
@@ -247,6 +287,13 @@ class Settings(BaseSettings):
     def validate_superuser_password(cls, v: str) -> str:
         if v in {"admin123", "Admin@123", "252525", "password"}:
             raise ValueError("FIRST_SUPERUSER_PASSWORD is too weak")
+        # The placeholder the shipped example file hands out. Long enough to
+        # pass the length rule below, so it has to be rejected by name.
+        if v in EXAMPLE_PLACEHOLDER_VALUES:
+            raise ValueError(
+                "FIRST_SUPERUSER_PASSWORD is still the placeholder from the "
+                "example .env file; choose a unique password for this deployment"
+            )
         if len(v) < 8:
             raise ValueError("FIRST_SUPERUSER_PASSWORD must be at least 8 characters")
         return v
