@@ -111,14 +111,40 @@ if ($backendOk) {
     }
 }
 
-# A5 - the migration assets next to the executable.
-if (-not (Test-Assertion -Id 'A5' -Description 'alembic.ini is packaged next to backend.exe' `
+# A5 - the migration assets staged next to the executable.
+#
+# WHAT THIS PROVES AND WHAT IT DOES NOT: the frozen backend does NOT read
+# these files. backend.spec bundles `alembic/` and `alembic.ini` as datas, so
+# in the one-file build they live inside the executable and
+# app/db/migrate_on_startup.py:_backend_root() resolves them from
+# sys._MEIPASS first. The staged copies are the fallback for a backend that
+# runs from a directory instead of from a frozen bundle, so their presence is
+# worth checking -- but the assertion is about the COPY, not about the
+# packaged backend being able to migrate. A9 is the assertion that actually
+# proves the migration assets travel with the executable.
+if (-not (Test-Assertion -Id 'A5' -Description 'alembic.ini is staged next to backend.exe (directory-backend fallback)' `
     -Condition (Test-Path -LiteralPath $AlembicIni) -Detail ("expected: {0}" -f $AlembicIni))) {
     $failures += 'A5'
 }
-if (-not (Test-Assertion -Id 'A6' -Description 'alembic/ (env.py) is packaged next to backend.exe' `
+if (-not (Test-Assertion -Id 'A6' -Description 'alembic/ (env.py) is staged next to backend.exe (directory-backend fallback)' `
     -Condition (Test-Path -LiteralPath $AlembicEnv) -Detail ("expected: {0}" -f $AlembicEnv))) {
     $failures += 'A6'
+}
+
+# A9 - the backend executable is a PyInstaller bundle, so the migration
+# history and the templates travel INSIDE it. A plain copy of the source tree
+# would not be a runnable backend at all, and the "MEIPASS" marker is what
+# the PyInstaller bootloader writes into the executable.
+$isPyInstallerBundle = $false
+try {
+    $head = [System.IO.File]::ReadAllBytes($BackendExe)[0..([Math]::Min(4MB, (Get-Item -LiteralPath $BackendExe).Length) - 1)]
+    $text = [System.Text.Encoding]::ASCII.GetString($head)
+    $isPyInstallerBundle = $text -match 'MEIPASS'
+} catch { $isPyInstallerBundle = $false }
+if (-not (Test-Assertion -Id 'A9' -Description 'backend.exe is a PyInstaller bundle (carries the migrations and templates inside)' `
+    -Condition $isPyInstallerBundle `
+    -Detail 'the executable does not contain the PyInstaller MEIPASS marker')) {
+    $failures += 'A9'
 }
 
 # A7 - no secret material anywhere in the package. electron-builder's
