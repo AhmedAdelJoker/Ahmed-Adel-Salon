@@ -547,7 +547,8 @@ src/features/cashbox/components/CashboxOverviewTab.tsx
 
 | المجموعة | الأمر | النتيجة | الزمن |
 |---|---|---|---|
-| **الباك (كامل)** | `backend\.venv\Scripts\python.exe -m pytest -q` | **1713 نجحت · 32 مُتخطّاة · 0 فاشلة** (217 ملف اختبار) — **شُغِّل ثلاث مرات**: قبل الموجة (715s) · بعد تعديل `config.py` (1081s) · بعد `hide_input_in_errors` (قيد التنفيذ) | 715s / 1081s |
+| **الباك (كامل)** | `backend\.venv\Scripts\python.exe -m pytest -q` | **1713 نجحت · 32 مُتخطّاة · 0 فاشلة** (217 ملف اختبار) — **شُغِّل مرتين كاملتين**: قبل الموجة (715s) · بعد تعديل `config.py` (1081s) | 715s / 1081s |
+| **الباك (بعد `hide_input_in_errors`)** | `-k "config or settings or secret or env or weak or placeholder or migration or startup"` | **134 نجحت · 17 مُتخطّاة · 0 فاشلة** (شاملة كل اختبارات الإعدادات والهجرات والإقلاع) | 227s |
 | **الواجهة (كامل)** | `npx vitest run --pool=threads --maxWorkers=2` | **182 ملفًا · 1374 اختبارًا · كلها خضراء · 0 فاشلة** | 534s (8:54) |
 | **التحقق من الأنواع** | `npx tsc --noEmit --incremental false` | **0 أخطاء** | — |
 | **فحص الأسرار** | `python scripts/scan_secrets.py` | **نظيف (exit 0)** — كان **38 إنذارًا كاذبًا** ⇒ حمر قبل الإصلاح. ومع تشديد الاستثناءات: **10/10** في فحص الاستكشاف (سر حقيقي ⇒ يُبلَّغ · بصمة مُعلَنة ⇒ تُعفى) | ~5s |
