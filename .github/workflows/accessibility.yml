@@ -16,6 +16,10 @@ on:
 jobs:
   frontend-accessibility:
     runs-on: ubuntu-latest
+    # The same bound the ci.yml accessibility job carries: a hung job must
+    # fail in minutes, not run to GitHub's six-hour default. Two workflows
+    # running the same checks must not disagree about what "bounded" means.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
