@@ -296,6 +296,96 @@ function waitForBackend(timeoutMs = 45000) {
   });
 }
 
+// ========== أسرار أول تشغيل (first-run secrets) ==========
+// The packaged app ships without a .env: electron-builder's extraResources
+// filter excludes "**/.env" and "**/.env.*", and build-portable.ps1 deletes
+// the same files. The backend requires SECRET_KEY and FIRST_SUPERUSER_PASSWORD
+// at import time (backend/app/core/config.py:36 and :96), so a packaged
+// launch died with a pydantic ValidationError before the API bound :8000.
+//
+// The policy -- where the secret lives, that it is never rotated, that the
+// owner password is surfaced exactly once -- lives in
+// ./electron-first-run-secrets.cjs.
+//
+// The module is required defensively: a packaging mistake has to be reported
+// clearly, not crash the shell before a window exists.
+let firstRunSecrets = null;
+try {
+  firstRunSecrets = require('./electron-first-run-secrets.cjs');
+} catch (e) {
+  logErr('[Secrets] first-run secrets module unavailable:', e && e.message);
+}
+
+// Set only on the run that generated a new installation; consumed and
+// cleared by surfaceFirstRunCredentials so the password is shown once.
+let firstRunOwnerPassword = null;
+let firstRunStorePath = null;
+
+// Provisions (or reuses) the secret for a packaged installation and returns
+// the two settings as spawn environment variables. Returns null when no
+// secret could be provisioned: the backend then cannot even import
+// app.core.config, so starting it would be a 45-second wait for a port that
+// is never going to open.
+function packagedSecretEnv(dataDir) {
+  if (!firstRunSecrets) return null;
+  try {
+    const provisioned = firstRunSecrets.provisionSecrets({ dataDir });
+    firstRunStorePath = provisioned.storePath;
+    if (provisioned.created) {
+      // The secret and the password never reach a log file: only the fact
+      // that a new installation was provisioned, and where the store is.
+      log('[Secrets] provisioned a new installation secret at', provisioned.storePath);
+      firstRunOwnerPassword = provisioned.superuserPassword;
+    } else {
+      log('[Secrets] reusing the stored installation secret at', provisioned.storePath);
+    }
+    return firstRunSecrets.buildBackendEnv({}, {
+      secretKey: provisioned.secretKey,
+      superuserPassword: provisioned.superuserPassword,
+    });
+  } catch (e) {
+    logErr('[Secrets] provisioning failed:', e && e.message);
+    return null;
+  }
+}
+
+// A startup failure the owner has to see: the shell would otherwise wait for
+// a backend that cannot boot.
+function showFatalStartupError(title, message) {
+  try {
+    dialog.showErrorBox(title, message);
+  } catch {}
+}
+
+// The owner password is shown exactly once, in a modal dialog on the first
+// launch. It is never written to a log file; it stays in the store file for
+// later runs and is cleared from memory right after the dialog.
+function surfaceFirstRunCredentials() {
+  if (!firstRunOwnerPassword) return;
+  const password = firstRunOwnerPassword;
+  firstRunOwnerPassword = null;
+  const options = {
+    type: 'info',
+    title: 'كلمة مرور المالك (مرة واحدة)',
+    message: 'تم إنشاء كلمة مرور المالك لأول مرة. س تظهر مرة واحدة فقط.',
+    detail:
+      'كلمة المرور: ' + password +
+      '\n\nاحفظها الآن، ثم غيّرها من داخل التطبيق بعد أول دخول.' +
+      '\nمحفوظة في: ' + (firstRunStorePath || ''),
+    buttons: ['حفظت', 'إغلاق'],
+    defaultId: 0,
+    noLink: true,
+  };
+  try {
+    if (mainWindow) dialog.showMessageBoxSync(mainWindow, options);
+    else dialog.showMessageBoxSync(options);
+  } catch {
+    // The error is deliberately not logged: this path must never put the
+    // password into electron.log, and a leaked owner password costs more than
+    // a missing dialog does.
+  }
+}
+
 function startBackend() {
   const { externalDataDir: extDir, dataDir, uploadsDir, invoicesDir, receiptsDir } = ensureExternalDataStructure();
   const backendDir = getBackendPath();
@@ -307,6 +397,20 @@ function startBackend() {
   if (app.isPackaged) {
     const exeCandidates = backendExeCandidates();
     const exePath = findBackendExe();
+    // The packaged backend has no .env to read SECRET_KEY and
+    // FIRST_SUPERUSER_PASSWORD from, so they are injected into the spawn
+    // environment here. They are spread LAST on purpose: they must win over
+    // anything the shell inherited from the desktop environment.
+    const secretEnv = packagedSecretEnv(dataDir);
+    if (!secretEnv) {
+      logErr('[Backend] no SECRET_KEY available; refusing to start the backend');
+      showFatalStartupError(
+        'تعذّر تشغيل الخادم',
+        'لم يتم تجهيز مفتاح التوقيع (SECRET_KEY) المطلوب لتشغيل الخادم، لذلك لم يتم تشغيل التطبيق.' +
+        '\n\nراجع سجل الأخطاء في مجلد logs، وتأكد من أن ملف electron-first-run-secrets.cjs مضمّن في حزمة التطبيق.'
+      );
+      return;
+    }
     if (exePath) {
       cmd = exePath; args = []; cwd = backendDir;
       env = {
@@ -317,6 +421,7 @@ function startBackend() {
         PDF_DIR: invoicesDir,
         RECEIPT_DIR: receiptsDir,
         DATABASE_URL: dbUrl,
+        ...secretEnv,
       };
       log('[Backend] Packaged mode:', cmd);
     } else {
@@ -324,7 +429,7 @@ function startBackend() {
       cmd = 'python';
       args = ['-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', '8000'];
       cwd = backendDir;
-      env = { ...process.env, SALON_DATA_DIR: extDir, UPLOADS_DIR: uploadsDir, PDF_DIR: invoicesDir, RECEIPT_DIR: receiptsDir, DATABASE_URL: dbUrl };
+      env = { ...process.env, SALON_DATA_DIR: extDir, UPLOADS_DIR: uploadsDir, PDF_DIR: invoicesDir, RECEIPT_DIR: receiptsDir, DATABASE_URL: dbUrl, ...secretEnv };
     }
   } else {
     cmd = 'python';
@@ -456,8 +561,10 @@ function checkForUpdates() {
     const current = app.getVersion();
     const latest = String(info.version || info.latestVersion || '');
     const notes = info.notes || info.description || '';
-    if (!/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(latest)) return;
-    if (latest === current || latest <= current) return;
+    // Compared by parsed numeric components, not as strings: "1.10.0" <= "1.9.0"
+    // is TRUE as a string comparison, so a 1.10 release was never offered to a
+    // 1.9 installation. A malformed version on either side means "no update".
+    if (!firstRunSecrets || !firstRunSecrets.isNewerVersion(latest, current)) return;
     const updateZip = path.join(updatesDir, `update-${latest}.zip`);
     if (!fs.existsSync(updateZip)) return;
     verifyUpdateArtifact(updatesDir, info, updateZip, latest);
@@ -752,6 +859,9 @@ app.whenReady().then(async () => {
   const ok = backendDied ? await Promise.race([backendWait, backendDied]) : await backendWait;
   if (!ok) logErr('Continuing without confirmed backend — login may retry');
   createWindow();
+  // A newly provisioned installation shows its owner password exactly once,
+  // here, in the startup path.
+  surfaceFirstRunCredentials();
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
 
