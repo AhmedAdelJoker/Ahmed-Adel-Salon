@@ -551,7 +551,8 @@ src/features/cashbox/components/CashboxOverviewTab.tsx
 |---|---|---|---|
 | **الباك (كامل)** | `backend\.venv\Scripts\python.exe -m pytest -q` | **1713 نجحت · 32 مُتخطّاة · 0 فاشلة** (217 ملف اختبار) — **شُغِّل مرتين كاملتين**: قبل الموجة (715s) · بعد تعديل `config.py` (1081s) | 715s / 1081s |
 | **الباك (بعد `hide_input_in_errors`)** | `-k "config or settings or secret or env or weak or placeholder or migration or startup"` | **134 نجحت · 17 مُتخطّاة · 0 فاشلة** (شاملة كل اختبارات الإعدادات والهجرات والإقلاع) | 227s |
-| **الواجهة (كامل)** | `npx vitest run --pool=threads --maxWorkers=2` | **182 ملفًا · 1374 اختبارًا · كلها خضراء · 0 فاشلة** | 534s (8:54) |
+| **الواجهة (كامل)** | `npx vitest run --pool=threads --maxWorkers=2` | **182 ملفًا · 1374 اختبارًا · كلها خضراء · 0 فاشلة** (المرة الأولى، قبل الموجة 2) | 534s (8:54) |
+| **الواجهة (كامل، بعد الموجة 2)** | نفس الأمر | **182 ملفًا · 1401 اختبارًا · كلها خضراء · 0 فاشلة** (الزيادة من اختبارات جلستك المتوازية + اختبار XSS الجديد) | 393s (6:33) |
 | **التحقق من الأنواع** | `npx tsc --noEmit --incremental false` | **0 أخطاء** | — |
 | **فحص الأسرار** | `python scripts/scan_secrets.py` | **نظيف (exit 0)** — كان **38 إنذارًا كاذبًا** ⇒ حمر قبل الإصلاح. ومع تشديد الاستثناءات: **10/10** في فحص الاستكشاف (سر حقيقي ⇒ يُبلَّغ · بصمة مُعلَنة ⇒ تُعفى) | ~5s |
 | **ESLint** | `npm run lint` | **0 أخطاء في ملفات الموجة** · 17 تحذيرًا قديمًا · **2 أخطاء في ملف غير ours** | — |
@@ -755,8 +756,14 @@ AssertionError: assert '2026-12-29' == '2026-12-28'
 | `fb1e5613` | fix(secrets): keep secret values out of settings validation errors | P2-2 |
 | `f3213613` | ci: bound the accessibility job as well | P2-4 |
 | `3d3798db` | fix(release): assert what the packaged backend actually reads | P2-5 + فحص A9 |
+| `d674848b` | test(hr): write the onboarding hire date the way the column stores it | اختبار يفشل كل ليلة بين 22:00 و24:00 |
+| `e13d4bfd` | fix(bookings): escape every dynamic value in the bookings print window | **SYS-039** (XSS) — 14 موضعًا + اختبار يلتقط العيب |
+| `bb16d635` | fix(ui): make the dark theme primary action meet WCAG AA | **SYS-085** — 3.65:1 ⇒ 5.76:1 + بوابة token-level |
+| `71e7749c` | chore(cleanup): remove the tracked junk and the stray pytest databases | 7 ملفات ميتة + 58 قاعدة (56.9MB) + **4202 سطر** |
+| `a467dbb1` | chore(agents): add AGENTS.md and activate the project skills | تفعيل 30 مهارة (junction) + AGENTS.md |
+| `99648120` | docs(delivery): README + LICENSE + CHANGELOG + docs/audit-index.md | بوابة التسليم (D3) |
 
-**13 commit، كل واحد إصلاح واحد** — والفصل بينهما هو ما يجعل مراجعة كل إصلاح على حدة ممكنة (وهو ما أنقذ الموجة من_reviews P0).
+**21 commit** — إصلاح لكل commit. والضبط السالب (إعادة الترميز فقط ⇒ الاختبار يفشل) في إصلاحي XSS والتباين هو ما يثبت أن الاختبار يلتقط العيب لا أنه يمرّ صدفةً.
 
 ---
 
