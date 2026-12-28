@@ -215,15 +215,31 @@ RULES: list[tuple[str, re.Pattern[str], str]] = [
 # Here the marker is either immediately next to the value or in the file name,
 # and the value has to be exactly a digest's length.
 DIGEST_KEY_PATTERN = re.compile(
-    r"""["']?(?:sha-?256|sha256sum|checksum|checksums|digest|filehash|file_hash|content_hash|fingerprint)["']?\s*[:=]\s*["']?""",
+    r"""(?<![\w-])(?:sha-?256|sha256sum|checksum|checksums|digest|fingerprint|filehash|file_hash|content_hash)(?![\w-])["']?\s*[:=]\s*["']?""",
     re.IGNORECASE,
 )
 DIGEST_PREFIX_PATTERN = re.compile(r"sha-?256\s*[:=]\s*[\"']?", re.IGNORECASE)
-CHECKSUM_MANIFEST_TOKENS = ("checksums", "sha256sums", ".sha256")
+# A checksum manifest row: whitespace-separated tokens with the 64-character
+# digest as the LAST one, and nothing else on the line. This is what
+# `engine-checksums.txt` looks like ("0.1.27 impeccable-linux-x64 <sha256>").
+#
+# The file name is NOT enough on its own: a file called secrets-checksums.txt
+# could hold a real API_TOKEN, and exempting a whole file by its name is the
+# kind of blanket allowance this scanner refuses to make. A quoted value or a
+# `KEY =` assignment does not match, so only real manifest rows are exempt.
+MANIFEST_ROW_PATTERN = re.compile(
+    r"^\s*\S+(?:\s+\S+)*\s+[0-9a-fA-F]{64}\s*$"
+)
 
 
-def is_declared_digest(line: str, literal: str, path: Path) -> bool:
-    """True when the line itself declares this hex literal to be a digest.
+def is_declared_digest(line: str, literal: str, path: Path, segment: str) -> bool:
+    """True when THIS literal is declared to be a digest by the text in front
+    of it.
+
+    `segment` is the text between the previous literal on the line and this
+    one -- not the whole line. A line can carry two hex literals (a checksum
+    and a real key), and the declaration of the first one must not exempt the
+    second.
 
     Only the exact length of a sha256 digest (64 hex characters) qualifies, so
     a 48-to-63 character blob -- where a pasted key is more likely to land --
@@ -231,20 +247,18 @@ def is_declared_digest(line: str, literal: str, path: Path) -> bool:
     """
     if len(literal) != 64:
         return False
-    name = path.name.lower()
-    if any(token in name for token in CHECKSUM_MANIFEST_TOKENS):
-        return True
-    index = line.find(literal)
-    if index < 0:
-        return False
-    before = line[max(0, index - 48):index]
     # The marker has to be the last thing before the value, so a digest
     # mentioned earlier in the line does not exempt an unrelated literal.
-    tail = before[-24:]
+    tail = segment[-24:]
     if DIGEST_PREFIX_PATTERN.search(tail):
         return True
-    if DIGEST_KEY_PATTERN.search(tail):
+    if DIGEST_KEY_PATTERN.search(segment):
         return True
+    # A manifest row, in a file that says it is one.
+    name = path.name.lower()
+    if any(token in name for token in ("checksums", "sha256sums")):
+        if MANIFEST_ROW_PATTERN.match(line):
+            return True
     return False
 
 
@@ -390,17 +404,31 @@ def scan(root: Path) -> list[tuple[Path, int, str, str]]:
             elif "fromhex(" in line:
                 in_fromhex = ")" not in line
             for name, pattern, why in RULES:
+                if name == "high-entropy-hex-blob":
+                    # Every hex literal on the line is examined, not just the
+                    # first one: a line that carries a checksum AND a real
+                    # key must still report the key. Each literal is judged
+                    # against the text in front of IT, so the first literal's
+                    # declaration cannot exempt the second.
+                    previous_end = 0
+                    for match in pattern.finditer(line):
+                        literal = match.group(0)
+                        segment = line[previous_end:match.start()]
+                        previous_end = match.end()
+                        if literal in ALLOWED_LITERALS:
+                            continue
+                        if binary_fixture:
+                            continue
+                        if is_declared_digest(line, literal, path, segment):
+                            continue
+                        findings.append((path, lineno, name, literal[:24]))
+                    continue
                 match = pattern.search(line)
                 if not match:
                     continue
                 literal = match.group(0)
                 if literal in ALLOWED_LITERALS:
                     continue
-                if name == "high-entropy-hex-blob":
-                    if binary_fixture:
-                        continue
-                    if is_declared_digest(line, literal, path):
-                        continue
                 findings.append((path, lineno, name, literal[:24]))
                 break
     return findings
