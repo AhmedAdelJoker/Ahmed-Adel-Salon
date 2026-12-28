@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { useBulkAction } from "@/hooks/useAppointments";
 import { formatDate, formatTime12h } from "@/lib/core/utils";
+import { escapeHtml } from "@/lib/print/a4";
 import { getBookingCustomerName, timeOnly } from "@/features/bookings";
 import { canWriteBookings } from "@/features/bookings/utils/board";
 import { useAuth } from "@/context/AuthContext";
@@ -68,30 +69,36 @@ export default function BulkActionBar() {
   const printSelected = () => {
     const win = window.open("", "_blank", "width=820,height=900");
     if (!win) return;
+    // The sheet is assembled as HTML strings and written into a real document,
+    // so every value that reaches it has to be escaped: a customer or service
+    // named `<img src=x onerror=...>` must reach the paper as text, not markup.
+    // The filter runs before the escape so a snapshot with no name is still
+    // dropped from the cell instead of becoming a placeholder.
     const rows = selectedBookings
       .map(
         (b: any) =>
-          `<tr><td>${formatDate(b.appointment_date)}</td><td>${formatTime12h(
-            timeOnly(b.appointment_time),
-          )}</td><td>${getBookingCustomerName(b)}</td><td>${
-            b.barber_name || ""
-          }</td><td>${(b.services || [])
+          `<tr><td>${escapeHtml(formatDate(b.appointment_date))}</td><td>${escapeHtml(
+            formatTime12h(timeOnly(b.appointment_time)),
+          )}</td><td>${escapeHtml(getBookingCustomerName(b))}</td><td>${escapeHtml(
+            b.barber_name || "",
+          )}</td><td>${(b.services || [])
             .map((s: any) => s.service_name_snapshot)
             .filter(Boolean)
+            .map((s: any) => escapeHtml(s))
             .join("، ")}</td></tr>`,
       )
       .join("");
     win.document.write(
-      `<!doctype html><html dir="rtl" lang="ar"><head><title>${t(
-        "bulk.printTitle",
-      )}</title><style>body{font-family:system-ui;padding:24px}table{width:100%;border-collapse:collapse}td,th{border:1px solid #ccc;padding:6px;font-size:12px;text-align:right}h1{font-size:18px}</style></head><body><h1>${t(
-        "bulk.printTitle",
-      )} (${count})</h1><table><thead><tr><th>${t(
-        "details.date",
-      )}</th><th>${t("details.time")}</th><th>${t(
-        "cancel.customer",
-      )}</th><th>${t("details.barber")}</th><th>${t(
-        "details.services",
+      `<!doctype html><html dir="rtl" lang="ar"><head><title>${escapeHtml(
+        t("bulk.printTitle"),
+      )}</title><style>body{font-family:system-ui;padding:24px}table{width:100%;border-collapse:collapse}td,th{border:1px solid #ccc;padding:6px;font-size:12px;text-align:right}h1{font-size:18px}</style></head><body><h1>${escapeHtml(
+        t("bulk.printTitle"),
+      )} (${escapeHtml(count)})</h1><table><thead><tr><th>${escapeHtml(
+        t("details.date"),
+      )}</th><th>${escapeHtml(t("details.time"))}</th><th>${escapeHtml(
+        t("cancel.customer"),
+      )}</th><th>${escapeHtml(t("details.barber"))}</th><th>${escapeHtml(
+        t("details.services"),
       )}</th></tr></thead><tbody>${rows}</tbody></table></body></html>`,
     );
     win.document.close();
