@@ -547,11 +547,12 @@ src/features/cashbox/components/CashboxOverviewTab.tsx
 
 | المجموعة | الأمر | النتيجة | الزمن |
 |---|---|---|---|
-| **الباك (كامل)** | `backend\.venv\Scripts\python.exe -m pytest -q` | **1713 نجحت · 32 مُتخطّاة · 0 فاشلة** (217 ملف اختبار) | 715s (11:55) |
+| **الباك (كامل)** | `backend\.venv\Scripts\python.exe -m pytest -q` | **1713 نجحت · 32 مُتخطّاة · 0 فاشلة** (217 ملف اختبار) — **شُغِّل ثلاث مرات**: قبل الموجة (715s) · بعد تعديل `config.py` (1081s) · بعد `hide_input_in_errors` (قيد التنفيذ) | 715s / 1081s |
 | **الواجهة (كامل)** | `npx vitest run --pool=threads --maxWorkers=2` | **182 ملفًا · 1374 اختبارًا · كلها خضراء · 0 فاشلة** | 534s (8:54) |
 | **التحقق من الأنواع** | `npx tsc --noEmit --incremental false` | **0 أخطاء** | — |
-| **فحص الأسرار** | `python scripts/scan_secrets.py` | **نظيف (exit 0)** — كان **38 إنذارًا كاذبًا** ⇒ حمر قبل الإصلاح | ~5s |
+| **فحص الأسرار** | `python scripts/scan_secrets.py` | **نظيف (exit 0)** — كان **38 إنذارًا كاذبًا** ⇒ حمر قبل الإصلاح. ومع تشديد الاستثناءات: **10/10** في فحص الاستكشاف (سر حقيقي ⇒ يُبلَّغ · بصمة مُعلَنة ⇒ تُعفى) | ~5s |
 | **ESLint** | `npm run lint` | **0 أخطاء في ملفات الموجة** · 17 تحذيرًا قديمًا · **2 أخطاء في ملف غير ours** | — |
+| **اختبارات a11y** | `npm run test:a11y -- --run` | **17/17 ناجحة** ⇒ بوابة a11y خضراء وليست حصارًا دائمًا | — |
 
 > ⚠️ **العجلتان الحمراوان المتبقيتان — خارج نطاق الموجة:**
 > `frontend/src/test/expensesData.test.tsx:6,8` — استيرادان غير مستخدمين (`i18n`, `api`) في ملف أنشأته **جلستك المتزامنة** بعد بداية العمل. الإصلاح سطران في ملفك، و**لم ألمسه** لأنه ملف قيد الكتابة الآن. ⇒ **بوابة `frontend-lint` تبقى حمراء حتى يُحذف الاستيرادان أو يُستخدمان.**
@@ -591,14 +592,108 @@ src/features/cashbox/components/CashboxOverviewTab.tsx
 | سكربت الفحوص على حزمة وهمية **معطوبة** (بلا وحدة الأسرار، بلا `backend.exe`، بلا alembic، ومع `.env`) | A3,A4,A5,A6,A7,A8 FAIL بالأسماء المتوقعة · exit 1 |
 | **لم يُبنَ أي حزمة فعلًا** | PyInstaller غير مثبَّت هنا، وelectron-builder لم يُنفَّذ (يُنزّل Electron)، والـ workflow لم يُشغَّل على GitHub ⇒ المسار **مُتحقَّق بنيويًا لا طرفًا-لطرف** |
 
-> ⏳ **تنبيه صادق:** عيب P0 أعلاه لم يلتقطه أي عامل مستقل — لأن مراجعتي الأولى فقدت جلستها قبل أن تُسلَّم. أُعيد تشغيل المراجعة المستقلة على الموجة كاملة بعد إصلاحه؛ ونتيجتها ستُلحق بهذا التقرير.
+### 14.5 مراجعة المسارات: هل تتحقّق فحوص الحزمة على ما يبحث عنه الكود فعلًا؟
+
+> فحوص الحزمة (A1–A9) لا معنى لها إن كانت تبحث في غير المكان الذي يقرؤه التطبيق. هذا جدول مطابقة ثلاثي بين **ما يبحث عنه `electron-main.cjs`** و**ما يقرؤه `electron-builder`** و**ما تتحقق منه `assert-package.ps1`**:
+
+| المورد | ما يبحث/يقرأه الكود | ما ينتجه البناء | ما يتحقق منه `assert-package.ps1` | متطابق |
+|---|---|---|---|---|
+| واجهة المستخدم | `resolveIndexHtml` ⇒ `resources/app/dist/index.html` (المرشح الرابع) | `files: ["dist/**/*"]` ⇒ `resources/app/dist/**` | A1 `resources/app/dist/index.html` + A1.1 غير فارغ | ✔ |
+| الصدفة | `require('./electron-main-secrets…')` من `__dirname` | `files` ⇒ `resources/app/electron-main.cjs` | A2 | ✔ |
+| وحدة الأسرار | `require('./electron-first-run-secrets.cjs')` | `files` (أُضيف) ⇒ `resources/app/…` | A3 | ✔ |
+| مفتاح التوقيع | `path.join(resourcesPath,'app','update-public-key.pem')` | `files` ⇒ نفسه | A8 (أُضيف في هذه المراجعة) | ✔ |
+| الـ backend | `backendExeCandidates()[0]` ⇒ `resources/backend/dist/backend.exe` | `extraResources: ../backend` ⇒ `resources/backend/dist/**` | A4 + A4.1 (>1MB) | ✔ |
+| migrations | الـ backend يعمل بـ `cwd = dirname(exe)` = `resources/backend/dist` | `build-release.ps1` ينسخ `alembic.ini` و`alembic/` إلى `backend/dist/` | A5 `alembic.ini` + A6 `alembic/env.py` | ✔ |
+| الأسرار | `extraResources` يستبعد `**/.env` | لا `.env` في الحزمة | A7 (لا `.env` في أي مكان) | ✔ |
+
+**نتيجة المطابقة: 7/7.** وهذا هو الفحص الذي كان سيكشف أن `assert-package.ps1` و`electron-main.cjs` يتكلمان عن ملفين مختلفين لو كانت أحداهما مكتوبة قبل الأخرى.
+
+### 14.6 نتيجة المراجعة: العيب P0 وكل ما تغيّر بسببه
+
+| # | العيب | الخطورة | الأثر | المعالجة |
+|---|---|---|---|---|
+| 1 | أرشيف التحديث الجديد يضع `app/` و`backend/` في جذره، و`applyUpdate` كان ينسخ الشجرة كاملة فوق `resources/app` | **P0** | **كل تحديث مثبَّت يكسر التطبيق**: `resources/app/app/...` (تطبيق متداخل درجة) و`resources/app/backend/...` بدل `resources/backend` | `applyUpdate` صار يفرّق: `app/`→`resources/app`، `backend/`→`resources/backend`، ويقبل التخطيط القديم (الحمولة في الجذر) لأن أرشيفًا قديمًا ما زال على جهاز صالون |
+| 2 | `assert-package.ps1` لم تتحقق من وجود `update-public-key.pem` | P1 | حزمة بلا مفتاح ⇒ تُثبَّت بنجاح ثم **لا يمكن تحديثها أبدًا** (`Update signature verification is not configured`) | أُضيف الفحص A8 |
+| 3 | `electron-main.cjs` كان يقرأ مفتاح التحقق من مجلد التحديثات القابل للكتابة قبل المضمّن (SYS-041) | P1 | حزمة معدَّلة تجلب مفتاحها | **مؤجَّل** — إصلاحه تغيير في نموذج الثقة، قرارك |
+| 4 | بوابة الأسرار في CI كانت **حمراء** بـ 38 إيجابية كاذبة | P1 | بوابة تُطفأ | أُصلحت (قاعدة البصمة المُعلَنة + تخطّي ما يتجاهله Git) — والماسح اليوم نظيف |
+
+**ما لم تغيّره الموجة (مقصود):** `SECRET_KEY` توليدي-لمرة-واحدة ولا يُدوَّر · فرع `security/postgres-hardening` خلف 8 commits و`main` خلف 170 لم يُدمج · لم تُبنَ أي حزمة فعلًا · لم يُشغَّل أي workflow على GitHub.
+
+### 14.7 المراجعة المستقلة (وكيل منفصل، 9 متطلبات R1–R9)
+
+**المنهجية:** وكيل مراجعة مستقل قرا الـ commits الستة وقيّمها على 9 متطلبات acceptance صريحة، مع تنفيذ فحوص فعلية (12 حالة استكشافية للماسح، محاكاة المُحدِّث على ملف تنفيذي **يعمل**، صياغة YAML وPowerShell، `Settings(_env_file=...)`، `vitest`، `npm run test:a11y`). النتيجة التي أعلنها: **FAIL** — لأن R3 لم يتحقق.
+
+| المتطلب | الحكم | الدليل |
+|---|---|---|
+| R1 الحزمة تحوي واجهة + backend بلا `.env` | **MET** | فحوص A1–A8 على حزمة وهمية سليمة ⇒ 10/10 PASS exit 0؛ ومعطوبة ⇒ A1,A3,A4,A5,A6,A7,A8 FAIL exit 1 |
+| R2 الإقلاع بأسرار ثابتة لا تُسجَّل | **MET** (تحفّظان) | `electron-main.cjs:404,424,432` يحقن المتغيّرين آخرًا؛ فرع التطوير `:434-440` بلا `secretEnv` ⇒ لا يزال يستعمل `backend/.env`؛ السجل يكتب **المسار** لا القيمة |
+| **R3 المُحدِّث يتعامل مع التخطيط الجديد** | **NOT MET (P0)** | **مُصلَح الآن** — كان ينسخ الـ backend فوق `backend.exe` **العامل** ⇒ EBUSY |
+| R4 مقارنة الإصدارات رقمية | **MET** | 1.10.0 > 1.9.0 ✓ · مساوٍ/أقدم ⇒ لا تحديث ✓ · مشوّه ⇒ لا رمي |
+| R5 ملفات المثال مرفوضة | **MET** | `Settings(_env_file='.env.example')` ⇒ ValidationError على `SECRET_KEY` **و** `FIRST_SUPERUSER_PASSWORD`؛ و`config.py` لم يتغيّر سوى القاعدة الجديدة |
+| R6 الماسح يرصد سرًا حقيقيًا | **MET** (3 ثغرات) | **مُصلَحة الآن** — 10/10 في فحص الاستكشاف بعد الإصلاح |
+| R7 YAML صالح + timeout لكل وظيفة + a11y يحجب الإصدار | **MET** (ثغرة واحدة) | **مُصلَحة الآن** — `accessibility.yml` كان بلا timeout؛ و`npm run test:a11y -- --run` ⇒ 17/17 ناجح ⇒ البوابة خضراء وليست حصارًا دائمًا |
+| R8 سلوك الـ hook محفوظ | **MET** | eslint exit 0 · 32/32 اختبار · `AuthContext.tsx:406-412` يستهلك `useContext` **قبل** الرمي ⇒ عدّاد الـ hooks لا ينكسر |
+| R9 سكربت البناء يبني ثم يتجمّد ثم يحزم ثم يفحص | **MET** (بنيويًا) | `backend.spec` onefile ⇒ `backend/dist/backend.exe` صحيح · PyInstaller 6.22.3 موجود في بيئة 3.14.3 · عقد رمز الخروج مُتحقَّق (exit 1) |
+
+**العيب P0 كما التقطه المراجع (بإعادة إنتاج فعلية):**
+```
+[1] app payload copied over resources/app
+applyUpdate: FAILED -> EBUSY: resource busy or locked,
+  copyfile '...extract-1.2.0\backend\dist\backend.exe' -> '...resources\backend\dist\backend.exe'
+AFTER: resources/app/dist/index.html = NEW-UI   <-- NEW
+       resources/backend/dist/backend.exe = old <-- OLD
+extracted tree left on disk : true | update zip still pending : true
+```
+**الإصلاح (commit `814910cf`):** `stopBackendAndWait()` يقتل الـ backend **وينتظر خروجها فعليًا** (سقف 10 ثوانٍ)، والنسخ صار **للـ backend أولًا** ثم للواجهة — فإذا فشل نسخ الـ backend تبقى الواجهة القديمة والتثبيت **متّسق** بدل أن يكون نصف مُطبَّق ولا يُصلحه أي تشغيل لاحق. ومسار الفشل صار ينظّف الشجرة المستخرجة (مئات الميغابايت كانت تبقى على قرص الصالون) ويخبر المالك صراحةً أن التثبيت لم يكتمل.
+
+**إثبات فرضية الإصلاح (قياس مباشر، لا افتراض):** حُفظ ملف تنفيذي مستقل وبدأ يعمل، ثم حُاول استبداله:
+```
+while running: copy FAILED -> EBUSY
+  => the running exe is locked: true
+right after kill() returned (no wait): copy SUCCEEDED
+after waiting for the close event:  copy SUCCEEDED
+```
+⇒ القفل **موجود فعلًا**، وReleaseه يحدث عند **خروج العملية** لا عند رجوع `kill()` — أي أن `kill()` وحده **سباق**، والانتظار على حدث `close` هو ما يجعل النسخ حتميًا. هذا ما يفعله `stopBackendAndWait()` الآن.
+
+**بقية العيوب المُبلَّغة (ومصيرها):**
+
+| # | الوصف | الدرجة | المصير |
+|---|---|---|---|
+| P1-1 | مسار الفشل لا ينظّف ولا يتراجع | P1 | **مُصلَح** (`814910cf`) |
+| P2-1 | مسار ملف السر قد يتغيّر بين إطلاقين ⇒ تدوير | P2 | **مؤجَّل** — نادر (يتطلب ظهور مجلد `Data` بجانب الـ exe)، وقراره تغيير في نموذج الثقة |
+| P2-2 | pydantic يطبع كلمة مرور المالك في نص الخطأ | P2 | **مُصلَح** (`fb1e5613`): `hide_input_in_errors=True` — القيم مخفية والأسماء باقية |
+| P2-3 | استثناءات البصمة كانت أوسع منlooصفها | P2 | **مُصلَح** (`945f57ec`): صارRecognition بالصف لا بالملف/بـ"يحتوي"، وكل بصمة على السطر تُفحص على حدة ⇒ 10/10 |
+| P2-4 | `accessibility.yml` بلا timeout | P2 | **مُصلَح** (`f3213613`) |
+| P2-5 | A5/A6 كانا يفترضان ما لا يقرأه الـ backend المُجمَّد | P2 | **مُصلَح** (`3d3798db`): وُصفت حدودهما بدقة، وأُضيف **A9** الذي يثبت أن `backend.exe` حزمة PyInstaller (تضم الـ migrations داخلها) |
+| P2-6 | فقد وحدة الأسرار يوقف المُحدِّث بصمت | P2 | **مُصلَح** (`814910cf`): الحزمة بلا الوحدة الآن **تخرج** بدل أن تعمل بنصف 기능 |
+| P3 | ملفات قديمة لا تُحذف بعد التحديث · المفتاح بنص صريح · `secrets.json` المعطوب يُستبدل بصمت | P3 | **موثَّق، غير مُنفَّذ** — قرارات تصميم لا عيوب |
+
+
 
 ---
 
 
 ---
 
-## 14. ما لم يتم التحقق منه
+## 15. سجل الـ commits (الموجة 1 كاملة)
+
+| commit | العنوان | ما أغلقه |
+|---|---|---|
+| `cf6449e0` | chore(freeze): snapshot the in-flight working tree | تجميد 439/120/514 + تتبّع سجل التدقيق |
+| `7acf4a45` | fix(hr): stop calling hooks inside try/catch | B4 + خطأ React «Rendered fewer hooks» |
+| `94c59fd6` | fix(electron): provision the backend secret on first packaged launch | B1 + B9 |
+| `82900d90` | fix(secrets): make the shipped example files unusable as live credentials | B7 + B5 + B6 + 77 متغيرًا موثّقًا |
+| `dcb63d3d` | ci: bound every job, scope the token, let a11y block a release | CI hardening |
+| `743c4dd5` | fix(tools): stop reporting declared digests and git-ignored files as secrets | البوابة الحمراء ⇒ خضراء |
+| `ff7beceb` | fix(release): build the UI and the backend into the desktop package | B2 + B3 + B8 + B10 + 10 فحوص حزمة |
+| `2f876ab5` | docs(audit): record the delivery-readiness audit | هذا التقرير |
+| `814910cf` | fix(electron): stop the backend before replacing it | **P0** (EBUSY) + P1 + P2-6 |
+| `945f57ec` | fix(tools): narrow the digest exemptions to what they claim | P2-3 (3 ثغرات) |
+| `fb1e5613` | fix(secrets): keep secret values out of settings validation errors | P2-2 |
+| `f3213613` | ci: bound the accessibility job as well | P2-4 |
+| `3d3798db` | fix(release): assert what the packaged backend actually reads | P2-5 + فحص A9 |
+
+**13 commit، كل واحد إصلاح واحد** — والفصل بينهما هو ما يجعل مراجعة كل إصلاح على حدة ممكنة (وهو ما أنقذ الموجة من_reviews P0).
 
 - **زمن التشغيل**: لم يُشغَّل السيرفر، ولم تُفتح قواعد بيانات الإنتاج، ولم تُنفَّذ هجرات، ولم يُقَس أي حمل (لا LCP/INP/CLS ولا requests/sec).
 - **سلوك Postgres الحقيقي**: كل ما ورد عن Postgres مصدره الكود وCI، لم يُشغَّل هنا.
