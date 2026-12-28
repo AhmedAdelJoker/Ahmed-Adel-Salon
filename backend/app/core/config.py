@@ -234,6 +234,12 @@ class Settings(BaseSettings):
         env_file=".env",
         case_sensitive=True,
         extra="ignore",
+        # A validation error renders the WHOLE settings dict by default, so a
+        # missing DATABASE_URL printed SECRET_KEY and FIRST_SUPERUSER_PASSWORD
+        # in clear text -- and the Electron shell logs the backend's stderr
+        # verbatim. The invariant "a secret never reaches an error message"
+        # was enforced by nothing; this enforces it.
+        hide_input_in_errors=True,
     )
 
     @field_validator("BACKEND_CORS_ORIGINS", mode="before")
