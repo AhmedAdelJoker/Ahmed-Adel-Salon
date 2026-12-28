@@ -5,7 +5,7 @@ This repository is NOT currently covered by an open-source licence.
 
 The root `package.json` declares `"license": "ISC"` in its metadata. That field
 is what npm tooling reads to decide how the package may be redistributed. It
-is a declaration in a metadata file, not a grant of rights, and it has not
+is a declaration in a metadata file, not a grant of rights, and it has never
 been reconciled with a `LICENSE` file — before this file existed there was no
 `LICENSE` file in the repository at all.
 
@@ -17,8 +17,8 @@ WHAT TO DO
 ----------
 1. Decide which licence to apply (for example MIT, Apache-2.0, GPL-3.0, or a
    proprietary/all-rights-reserved notice) and who the copyright holder is.
-2. Replace everything below this line with the full, unmodified text of that
-   licence, and set the `license` field in `package.json` to match.
+2. Replace the block below with the full, unmodified text of that licence,
+   and set the `license` field in `package.json` to match.
 3. If the intent is NOT to publish the code, delete this file and instead
    state that all rights are reserved, so the absence of a licence is
    unambiguous.
@@ -28,7 +28,5 @@ WHAT TO DO
 Replace the lines below with the licence text:
 
 [ LICENCE TEXT GOES HERE ]
-
---------------------------------------------------------------------------
 
 Until that happens, this repository has no licence and no rights are granted.

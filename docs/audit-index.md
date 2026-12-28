@@ -50,59 +50,71 @@ the wave-1 and wave-2 fixes.
 ## Mapping: deleted report → successor
 
 Each row names a deleted file under `docs/reports/` and what covers the same
-material today. "No successor" means the topic was **not** re-audited — that
-is stated rather than filled with a near-miss.
+material today. Every one of the 25 Markdown reports appears in exactly one of
+the two tables below.
 
 ### Reports with a successor
 
-| Deleted report | Replaced by | Where it is now |
+| Deleted report (path) | What replaced it | Where that is now |
 |---|---|---|
-| `2026-11-29-full-project-audit-ar.md` | Full-project audit, 4 structural gaps (no `tenant_id`, incomplete translation, dual design systems, production readiness) | `MASTER_PROJECT_AUDIT.md` (root, 2026-12-15) + `AUDIT_V3.1/PROJECT_DISCOVERY.md` |
-| `2026-11-20-six-pages-audit-ar.md` (`/owner/cashbox`, `/inventory`, `/owner/payroll`, `/expenses`, `/owner/employee-reports`, `/owner/daily-summary`) | Per-page audits for the same pages | `PAGE_AUDITS/cashbox.md`, `PAGE_AUDITS/payroll.md`, `PAGE_AUDITS/expenses.md`, `AUDIT_V3.1_HR_INVENTORY/PAGE_AUDITS/inventory.md` |
-| `2026-11-26-daily-summary-backend-db-review-ar.md` (W0–W4 backend + DB review of `GET /pos-shifts/daily-summary`) | Daily-summary / settlement review | `PAGE_AUDITS/cashbox-settlement.md`; the rollup work is in `AUDIT_V3.1/IMPLEMENTATION_BATCH_28.md` (rollup freshness policy) |
-| `2026-12-05-finance-five-pages-audit-ar.md` (`/owner/cashbox`, `/owner/financial`, `/owner/cashbox-settlement`, `/expenses`, `/expenses/archive`) | Per-page audits for the same five pages | `PAGE_AUDITS/cashbox.md`, `PAGE_AUDITS/financial-reports.md`, `PAGE_AUDITS/cashbox-settlement.md`, `PAGE_AUDITS/expenses.md`, `PAGE_AUDITS/expenses-archive.md` |
-| `2026-12-05-frontdesk-six-pages-audit-ar.md` (`/pos`, `/reception-board`, `/bookings`, `/schedule`, `/customers`, `/invoices`) | Per-page audits for the front desk | `AUDIT_V3.1/PAGE_AUDITS/pos.md`, `reception-board.md`, `customers.md`, `invoices.md`; `/bookings` and `/schedule` are redirects into `/appointments` and are covered by `AUDIT_V3.1/PAGE_AUDITS/appointments.md` |
-| `2026-12-05-owner-settings-pages-audit-ar.md` (`/owner/settings` + 6 other settings pages) | Settings and role-dashboard audits | `AUDIT_V3.1_MANAGER_SETTINGS/PAGE_AUDITS/settings.md`, `AUDIT_V3.1_BARBER/PAGE_AUDITS/personal-settings.md`, `PAGE_AUDITS/activity-logs.md` |
-| `2026-12-05-phase0-implementation-ar.md` / `phase1-implementation-ar.md` / `phase2-implementation-ar.md` / `remaining-plan-implementation-ar.md` (Phase 0–2 + remaining plan of the finance five pages) | The V3.1 implementation rounds that closed the same findings | `AUDIT_V3.1/IMPLEMENTATION_BATCH_*.md` (B1–B35) — the payroll, financial-rules and approvals batches |
-| `2026-12-06-final-round-implementation-ar.md` (four remaining items: statutory defaults, activation, heatmap/cohorts, WhatsApp, service charge) | Round-3 payroll/financial-rules work and the archive virtualisation | `AUDIT_V3.1/IMPLEMENTATION_BATCH_34.md`, `AUDIT_V3.1/IMPLEMENTATION_BATCH_35.md` |
-| `2026-12-06-remaining-items-implementation-ar.md` | Deferred items closed | `AUDIT_V3.1/AGENT_REPORTS/deferred-migrations.md`, `AUDIT_V3.1/IMPLEMENTATION_BATCH_35.md` |
-| `2026-12-06-payroll-tax-review-ar.md` (payroll tax and insurance rates, a worksheet for the accountant) | Payroll page audit and the financial-rules sections for taxes/deductions | `PAGE_AUDITS/payroll.md`, `PAGE_AUDITS/financial-rules.md` |
-| `2026-12-06-roles-dashboards-phase0-ar.md` … `phase3-ar.md` (five role dashboards: `/owner`, `/manager`, `/cashier`, `/barber`, `/accountant`) | Per-role dashboard audits | `PAGE_AUDITS/owner-dashboard.md`, `PAGE_AUDITS/cashier.md`, `PAGE_AUDITS/accountant.md`, `AUDIT_V3.1_MANAGER_SETTINGS/PAGE_AUDITS/manager.md`, `AUDIT_V3.1_BARBER/PAGE_AUDITS/barber-dashboard.md` |
-| `2026-12-09-hr-pre-implementation-ar.md` (`/manager/hr`, `/manager/hr/archive`) | HR page audits + the HR/inventory implementation report | `AUDIT_V3.1_HR_INVENTORY/PAGE_AUDITS/manager-hr.md`, `manager-hr-archive.md`, `AUDIT_V3.1_HR_INVENTORY/IMPLEMENTATION_REPORT.md` |
-| `2026-12-09-inventory-three-pages-pre-implementation-ar.md` (`/inventory`, `/inventory/bundles`, `/inventory/archive`) | Inventory page audit | `AUDIT_V3.1_HR_INVENTORY/PAGE_AUDITS/inventory.md` |
-| `2026-12-09-inventory-implementation-ar.md` | The inventory implementation itself | `AUDIT_V3.1_HR_INVENTORY/IMPLEMENTATION_REPORT.md` (batches 1–6) |
-| `2026-12-13-appointments-world-class-review-ar.md` | Appointments page audit | `AUDIT_V3.1/PAGE_AUDITS/appointments.md`, `PAGE_AUDITS/appointments.md` |
-| `2026-12-13-financial-implementation-ar.md` (`/owner/financial` rebuild) | Financial reports page audit | `PAGE_AUDITS/financial-reports.md` |
-| `2026-12-13-payroll-pages-pre-implementation-ar.md` (`/owner/payroll`, `/owner/payroll/archive`) | Payroll page audits | `PAGE_AUDITS/payroll.md`, `PAGE_AUDITS/payroll-archive.md` |
-| `2026-12-13-settings-pages-pre-implementation-ar.md` (`/settings`, `/appearance`, `/owner/settings?tab=shop`) | Settings page audits | `AUDIT_V3.1_MANAGER_SETTINGS/PAGE_AUDITS/settings.md`, `AUDIT_V3.1_BARBER/PAGE_AUDITS/personal-settings.md` |
-| `rollup-equivalence-2026-12-13.md` (Daily Rollup vs Operational Report equivalence study) | The equivalence **test** survives; the study document does not | `backend/tests/test_rollup_equivalence.py` (test kept, report not re-written) |
+| `docs/reports/2026-11-29-full-project-audit-ar.md` | Full-project audit, 4 structural gaps (no `tenant_id`, incomplete translation, dual design systems, production readiness) | `MASTER_PROJECT_AUDIT.md` (root, 2026-12-15) + `AUDIT_V3.1/PROJECT_DISCOVERY.md` |
+| `docs/reports/2026-11-20-six-pages-audit-ar.md` (`/owner/cashbox`, `/inventory`, `/owner/payroll`, `/expenses`, `/owner/employee-reports`, `/owner/daily-summary`) | Per-page audits for 4 of the 6 pages (2 pages uncovered — see below) | `PAGE_AUDITS/cashbox.md`, `PAGE_AUDITS/payroll.md`, `PAGE_AUDITS/expenses.md`, `AUDIT_V3.1_HR_INVENTORY/PAGE_AUDITS/inventory.md` |
+| `docs/reports/2026-11-26-daily-summary-backend-db-review-ar.md` (W0–W4 backend + DB review of `GET /pos-shifts/daily-summary`) | Daily-summary / settlement review | `PAGE_AUDITS/cashbox-settlement.md`; the rollup work is in `AUDIT_V3.1/IMPLEMENTATION_BATCH_28.md` (rollup freshness policy) |
+| `docs/reports/2026-12-05-finance-five-pages-audit-ar.md` (`/owner/cashbox`, `/owner/financial`, `/owner/cashbox-settlement`, `/expenses`, `/expenses/archive`) | Per-page audits for the same five pages | `PAGE_AUDITS/cashbox.md`, `PAGE_AUDITS/financial-reports.md`, `PAGE_AUDITS/cashbox-settlement.md`, `PAGE_AUDITS/expenses.md`, `PAGE_AUDITS/expenses-archive.md` |
+| `docs/reports/2026-12-05-frontdesk-six-pages-audit-ar.md` (`/pos`, `/reception-board`, `/bookings`, `/schedule`, `/customers`, `/invoices`) | Per-page audits for the front desk | `AUDIT_V3.1/PAGE_AUDITS/pos.md`, `AUDIT_V3.1/PAGE_AUDITS/reception-board.md`, `AUDIT_V3.1/PAGE_AUDITS/customers.md`, `AUDIT_V3.1/PAGE_AUDITS/invoices.md`; `/bookings` and `/schedule` are redirects into `/appointments` and are covered by `AUDIT_V3.1/PAGE_AUDITS/appointments.md` |
+| `docs/reports/2026-12-05-owner-settings-pages-audit-ar.md` (`/owner/settings` + 6 other settings pages) | Settings and role-dashboard audits (3 of the 7 pages uncovered — see below) | `AUDIT_V3.1_MANAGER_SETTINGS/PAGE_AUDITS/settings.md`, `AUDIT_V3.1_BARBER/PAGE_AUDITS/personal-settings.md`, `PAGE_AUDITS/activity-logs.md` |
+| `docs/reports/2026-12-05-phase0-implementation-ar.md` | The V3.1 implementation rounds that closed the same findings | `AUDIT_V3.1/IMPLEMENTATION_BATCH_*.md` — the payroll, financial-rules and approvals batches |
+| `docs/reports/2026-12-05-phase1-implementation-ar.md` | Same round, continued | `AUDIT_V3.1/IMPLEMENTATION_BATCH_*.md` |
+| `docs/reports/2026-12-05-phase2-implementation-ar.md` | Same round, continued | `AUDIT_V3.1/IMPLEMENTATION_BATCH_*.md` |
+| `docs/reports/2026-12-05-remaining-plan-implementation-ar.md` | The remaining-plan items closed in the same rounds | `AUDIT_V3.1/IMPLEMENTATION_BATCH_*.md` |
+| `docs/reports/2026-12-06-final-round-implementation-ar.md` (four remaining items: statutory defaults, activation, heatmap/cohorts, WhatsApp, service charge) | Round-3 payroll/financial-rules work and the archive virtualisation | `AUDIT_V3.1/IMPLEMENTATION_BATCH_34.md`, `AUDIT_V3.1/IMPLEMENTATION_BATCH_35.md` |
+| `docs/reports/2026-12-06-remaining-items-implementation-ar.md` | Deferred items closed | `AUDIT_V3.1/AGENT_REPORTS/deferred-migrations.md`, `AUDIT_V3.1/IMPLEMENTATION_BATCH_35.md` |
+| `docs/reports/2026-12-06-payroll-tax-review-ar.md` (payroll tax and insurance rates, a worksheet for the accountant) | Payroll page audit and the financial-rules sections for taxes/deductions | `PAGE_AUDITS/payroll.md`, `PAGE_AUDITS/financial-rules.md` |
+| `docs/reports/2026-12-06-roles-dashboards-phase0-ar.md` (five role dashboards: `/owner`, `/manager`, `/cashier`, `/barber`, `/accountant`) | Per-role dashboard audits | `PAGE_AUDITS/owner-dashboard.md`, `PAGE_AUDITS/cashier.md`, `PAGE_AUDITS/accountant.md`, `AUDIT_V3.1_MANAGER_SETTINGS/PAGE_AUDITS/manager.md`, `AUDIT_V3.1_BARBER/PAGE_AUDITS/barber-dashboard.md` |
+| `docs/reports/2026-12-06-roles-dashboards-phase1-ar.md` | Same round, continued | Same five per-role audits |
+| `docs/reports/2026-12-06-roles-dashboards-phase2-ar.md` | Same round, continued | Same five per-role audits |
+| `docs/reports/2026-12-06-roles-dashboards-phase3-ar.md` | Same round, continued | Same five per-role audits |
+| `docs/reports/2026-12-09-hr-pre-implementation-ar.md` (`/manager/hr`, `/manager/hr/archive`) | HR page audits + the HR/inventory implementation report | `AUDIT_V3.1_HR_INVENTORY/PAGE_AUDITS/manager-hr.md`, `AUDIT_V3.1_HR_INVENTORY/PAGE_AUDITS/manager-hr-archive.md`, `AUDIT_V3.1_HR_INVENTORY/IMPLEMENTATION_REPORT.md` |
+| `docs/reports/2026-12-09-inventory-three-pages-pre-implementation-ar.md` (`/inventory`, `/inventory/bundles`, `/inventory/archive`) | Inventory page audit | `AUDIT_V3.1_HR_INVENTORY/PAGE_AUDITS/inventory.md` |
+| `docs/reports/2026-12-09-inventory-implementation-ar.md` | The inventory implementation itself | `AUDIT_V3.1_HR_INVENTORY/IMPLEMENTATION_REPORT.md` (batches 1–6) |
+| `docs/reports/2026-12-13-appointments-world-class-review-ar.md` | Appointments page audit | `AUDIT_V3.1/PAGE_AUDITS/appointments.md`, `PAGE_AUDITS/appointments.md` |
+| `docs/reports/2026-12-13-financial-implementation-ar.md` (`/owner/financial` rebuild) | Financial reports page audit | `PAGE_AUDITS/financial-reports.md` |
+| `docs/reports/2026-12-13-payroll-pages-pre-implementation-ar.md` (`/owner/payroll`, `/owner/payroll/archive`) | Payroll page audits | `PAGE_AUDITS/payroll.md`, `PAGE_AUDITS/payroll-archive.md` |
+| `docs/reports/2026-12-13-settings-pages-pre-implementation-ar.md` (`/settings`, `/appearance`, `/owner/settings?tab=shop`) | Settings page audits | `AUDIT_V3.1_MANAGER_SETTINGS/PAGE_AUDITS/settings.md`, `AUDIT_V3.1_BARBER/PAGE_AUDITS/personal-settings.md` |
 
 ### Reports with no successor
 
-These were deleted and their subject was **not** re-audited. The code they
-reviewed is still in the repository; only the written analysis is gone.
-
-| Deleted report | Why there is no successor |
+| Deleted report (path) | Why there is no successor |
 |---|---|
-| `2026-12-05-phase0-implementation-ar.md` (as a *document*) | The Phase 0/1/2 **implementation notes** for the finance five pages have no equivalent write-up. The findings they closed are covered by the V3.1 batches, but the narrative record of that particular round does not exist any more. |
-| `2026-12-06-remaining-items-implementation-ar.md` (as a *document*) | Same shape: the round is described in the batches, the round document is not. |
-| `rollup-equivalence-2026-12-13.md` | The executable test (`backend/tests/test_rollup_equivalence.py`) and the staleness test (`test_rollup_staleness.py`) remain, but the written equivalence matrix does not. |
-| `/owner/employee-reports` and `/owner/daily-summary` page audits | The six-pages audit of 2026-11-20 covered these two pages; neither page has its own audit in the current corpus (the pages are `frontend/src/pages/owner/EmployeeReports.tsx` and `DailySummaryReport.tsx`). The closest coverage is `PAGE_AUDITS/cashbox-settlement.md` for the settlement side. |
-| `/owner/business-settings`, `/owner/security-access`, `/owner/alerts`, `/appearance` (as standalone pages) | The 2026-12-05 settings audit covered seven settings pages. `/settings` and `/appearance` are covered by the settings page audits; `/owner/business-settings`, `/owner/security-access` and `/owner/alerts` have no dedicated audit today. |
+| `docs/reports/rollup-equivalence-2026-12-13.md` (Daily Rollup vs Operational Report equivalence study) | The executable test survives (`backend/tests/test_rollup_equivalence.py`, and `backend/tests/test_rollup_staleness.py`), but the written equivalence matrix does not. The study was a one-off document and was not re-written. |
+
+**25 Markdown reports mapped: 24 with a successor, 1 without.**
+
+### Page-level gaps inside reports that do have a successor
+
+Two of the deleted reports covered pages that were **not** re-audited. The
+reports themselves have successors; these pages do not:
+
+| Page | Covered by (deleted) | Status today |
+|---|---|---|
+| `/owner/employee-reports` (`frontend/src/pages/owner/EmployeeReports.tsx`) | `docs/reports/2026-11-20-six-pages-audit-ar.md` | No page audit. |
+| `/owner/daily-summary` (`frontend/src/pages/owner/DailySummaryReport.tsx`) | `docs/reports/2026-11-20-six-pages-audit-ar.md` | No page audit; the settlement side is covered by `PAGE_AUDITS/cashbox-settlement.md`. |
+| `/owner/business-settings` | `docs/reports/2026-12-05-owner-settings-pages-audit-ar.md` | No page audit. |
+| `/owner/security-access` | `docs/reports/2026-12-05-owner-settings-pages-audit-ar.md` | No page audit. |
+| `/owner/alerts` | `docs/reports/2026-12-05-owner-settings-pages-audit-ar.md` | No page audit; the `/owner/alerts` **endpoint** is covered by `PAGE_AUDITS/owner-dashboard.md`. |
 
 ### Evidence and screenshots
 
 | Deleted | Successor |
 |---|---|
-| `docs/reports/evidence/*.py`, `*.mjs`, `*.json` (7 files: the daily-summary evidence scripts, the frontdesk capture scripts, the HR a11y JSON) | **No successor.** None of these files exist on disk today; the scripts are not in the corpus. The HR/inventory suite does carry its own machine-readable evidence in `AUDIT_V3.1_HR_INVENTORY/evidence/` (6 JSON summaries), and the frontdesk page audits carry live-capture evidence inside the audit documents. |
-| `docs/reports/screenshots/frontdesk-*.png` (44 files) | **No file-for-file successor.** The frontdesk pages were re-audited (`AUDIT_V3.1/PAGE_AUDITS/`), but the captured PNGs were not carried over. |
+| `docs/reports/evidence/*.py`, `*.mjs`, `*.json` (7 files: `daily_summary_evidence.py`, `daily_summary_evidence_index_drift.py`, `daily_summary_evidence_queries.py`, `frontdesk-compact-shot.mjs`, `frontdesk-final-capture.json`, `frontdesk-final-capture.mjs`, `hr-2026-12-09-a11y.json`) | **No successor.** None of these files exist on disk today; the scripts are not in the corpus. The HR/inventory suite does carry its own machine-readable evidence in `AUDIT_V3.1_HR_INVENTORY/evidence/` (6 JSON summaries), and the frontdesk page audits carry live-capture evidence inside the audit documents. |
+| `docs/reports/screenshots/frontdesk-*.png` (33 files) | **No file-for-file successor.** The frontdesk pages were re-audited (`AUDIT_V3.1/PAGE_AUDITS/`), but the captured PNGs were not carried over. |
 | `docs/reports/screenshots/hr-2026-12-09/*.png` (12 files) | `AUDIT_V3.1_HR_INVENTORY/evidence/live/` and `evidence/post-fix/` — 26 images, including HR manager, attendance, inventory and invoice-archive captures. |
 | `docs/reports/screenshots/operational-reports-*.jpeg` (11 files) | **No successor.** The operational-reports page has no page audit in the current corpus. |
-| `docs/reports/screenshots/ops-*.png` (12 files: cashbox, daily-summary, employee-reports, expenses, inventory, payroll) | **No file-for-file successor.** The pages were re-audited (`PAGE_AUDITS/cashbox.md`, `expenses.md`, `payroll.md`, `financial-reports.md`), but these captures were not carried over. |
+| `docs/reports/screenshots/ops-*.png` (12 files: cashbox, daily-summary, employee-reports, expenses, inventory, payroll) | **No file-for-file successor.** The pages were re-audited (`PAGE_AUDITS/cashbox.md`, `PAGE_AUDITS/expenses.md`, `PAGE_AUDITS/payroll.md`, `PAGE_AUDITS/financial-reports.md`), but these captures were not carried over. |
 
-**Totals: 25 Markdown reports mapped — 20 with a successor, 5 without. The 7
-evidence files and 68 screenshots have no file-for-file successor, except the
-12 HR screenshots.**
+**Totals: 25 Markdown reports (24 with a successor, 1 without) + 7 evidence
+files (no successor) + 68 screenshots (no successor, except the 12 HR ones).**
 
 ---
 
@@ -123,8 +135,8 @@ evidence files and 68 screenshots have no file-for-file successor, except the
    and every finding keeps its ID (`APPR-01`, `OWNER-04`, `INV-13`) across the
    audit, the batch and the test that verifies it. Note that
    `IMPLEMENTATION_BATCH_15.md` is absent from the sequence — the gap is
-   recorded in `AUDIT_V3.1/MODERNIZATION_ROADMAP.md` and must not be silently
-   renumbered.
+   recorded in `docs/reports/2026-12-27-delivery-readiness-audit-ar.md` and
+   must not be silently renumbered.
 
 ### Tracking state — and why this index matters
 

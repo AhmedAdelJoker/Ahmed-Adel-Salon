@@ -102,9 +102,9 @@ GitHub — the release path is verified structurally, not end to end.
 ### 2026-12-16 → 2026-12-22 — Audit V3.1 implementation rounds
 
 Thirty-four of the planned thirty-five batches were implemented
-(`IMPLEMENTATION_BATCH_15.md` is absent from the sequence; the gaps are
-recorded in `AUDIT_V3.1/MODERNIZATION_ROADMAP.md`). Each batch is a small,
-scoped change with its own verification, recorded in
+(`IMPLEMENTATION_BATCH_15.md` is absent from the sequence; the gap is recorded
+in `docs/reports/2026-12-27-delivery-readiness-audit-ar.md`). Each batch is a
+small, scoped change with its own verification, recorded in
 `AUDIT_V3.1/IMPLEMENTATION_BATCH_*.md`.
 
 - **B1–B14, B16–B29 (2026-12-16)** — Approvals truthfulness (APPR-01/03);
