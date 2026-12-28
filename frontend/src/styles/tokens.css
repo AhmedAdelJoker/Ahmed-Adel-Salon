@@ -377,7 +377,7 @@
   --action-primary: var(--accent-500);
   --action-primary-hover: var(--accent-400);
   --action-primary-active: var(--accent-300);
-  --action-primary-content: #000000;
+  --action-primary-content: #ffffff;
   --action-secondary: var(--surface-raised);
   --action-secondary-hover: var(--surface-hover);
   --action-secondary-content: var(--content-primary);
