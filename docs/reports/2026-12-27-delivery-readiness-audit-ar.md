@@ -807,8 +807,11 @@ AssertionError: assert '2026-12-29' == '2026-12-28'
 | `71e7749c` | chore(cleanup): remove the tracked junk and the stray pytest databases | 7 ملفات ميتة + 58 قاعدة (56.9MB) + **4202 سطر** |
 | `a467dbb1` | chore(agents): add AGENTS.md and activate the project skills | تفعيل 30 مهارة (junction) + AGENTS.md |
 | `99648120` | docs(delivery): README + LICENSE + CHANGELOG + docs/audit-index.md | بوابة التسليم (D3) |
+| `999eaf39` | fix(ui): make the shipped buttons pass, and gate what they actually paint | **D1 + D2** من المراجعة المستقلة |
+| `380e3d2b` | test(ui): pin the button to the action surface it actually paints | اختبار مقصوص على نصّ الأزرار القديم |
+| `fbbb97b1` | test(offline): make the queue vault test independent of the file order | **تسريب حالة عالمي** كان أخفيًا خلف ترتيب التشغيل |
 
-**21 commit** — إصلاح لكل commit. والضبط السالب (إعادة الترميز فقط ⇒ الاختبار يفشل) في إصلاحي XSS والتباين هو ما يثبت أن الاختبار يلتقط العيب لا أنه يمرّ صدفةً.
+**26 commit** — إصلاح لكل commit. والضبط السالب (إعادة الترميز فقط ⇒ الاختبار يفشل) في إصلاحي XSS والتباين هو ما يثبت أن الاختبار يلتقط العيب لا أنه يمرّ صدفةً.
 
 ---
 
