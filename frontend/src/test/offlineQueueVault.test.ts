@@ -33,7 +33,21 @@ vi.mock("@/context/AuthContext", () => ({
   useAuth: () => ({ user: { id: 7 } }),
 }));
 
-vi.stubGlobal("crypto", webcrypto);
+/**
+ * The crypto and storage stubs are installed per test, not once per module.
+ *
+ * They used to be installed at module scope, which made this file depend on
+ * the ORDER it ran in: another test file calls vi.unstubAllGlobals() in its
+ * afterEach, and that removed the crypto stub from under this file, so
+ * hasWebCrypto() went false and openSealedQueue() started answering null.
+ * Installing them in beforeEach makes the file self-sufficient: it no longer
+ * matters which file runs first, or how many files are added later.
+ */
+function installStubs() {
+  vi.stubGlobal("crypto", webcrypto);
+  vi.stubGlobal("localStorage", memoryStorage);
+  (window as unknown as { localStorage: Storage }).localStorage = memoryStorage;
+}
 
 const memory = new Map<string, string>();
 const memoryStorage: Storage = {
@@ -52,8 +66,7 @@ const memoryStorage: Storage = {
     memory.clear();
   },
 };
-vi.stubGlobal("localStorage", memoryStorage);
-(window as unknown as { localStorage: Storage }).localStorage = memoryStorage;
+installStubs();
 
 interface MemoryBackend extends QueueVaultBackend {
   records: Map<string, SealedQueueRecord>;
@@ -89,6 +102,7 @@ function memoryBackend(): MemoryBackend {
 let backend: MemoryBackend;
 
 beforeEach(() => {
+  installStubs();
   memory.clear();
   backend = memoryBackend();
   __setQueueVaultBackendForTests(backend);
