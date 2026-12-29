@@ -8,108 +8,64 @@
  * `end-*`, `border-s-*`, `border-e-*`); this reports the physical ones so they
  * can be migrated file by file.
  *
- * Excluded on purpose:
- *   - `left-` / `right-` used with a value that also carries `rtl:`/`ltr:`
- *     variants, since those are explicitly direction-aware.
- *   - `text-left` / `text-right`, which control the text alignment the author
- *     actually asked for, not a layout edge.
- *   - `rounded-l-*` / `rounded-r-*`, which are commonly used for affordances
- *     (a notch on the trailing edge of a card) rather than as spacing.
- */
-
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
-
-const SRC = join(process.cwd(), "src");
-
-/**
- * Physical spacing/inset utilities that have a logical equivalent.
+ * The counting rules live in `scripts/rtl-logical.mjs`, which the vitest guard
+ * (`src/test/rtl-logical-spacing.test.ts`) imports too. The two have to quote
+ * the same number — the guard's baseline is a promise about how many physical
+ * utilities the code contains, and this report is the to-do list that says
+ * which ones to migrate.
  *
- * Symmetric utilities are deliberately excluded. `px-4`, `mx-auto` and
- * `inset-x-0` apply to both edges, so they behave identically in RTL and
- * listing them tripled the report and buried the real defects. A first pass
- * that included them reported 904 hits; the actual asymmetric count is a
- * fraction of that, and those are the ones that break when the locale flips.
- */
-const PHYSICAL = [
-  // margin — asymmetric only
-  "ml-", "mr-",
-  // padding — asymmetric only
-  "pl-", "pr-",
-  // inset
-  "left-", "right-",
-  // border side
-  "border-l", "border-r", "border-l-", "border-r-",
-  // scroll margin
-  "scroll-ml-", "scroll-mr-", "scroll-ml", "scroll-mr",
-];
-
-/**
- * Utilities where the physical direction is the author's explicit intent, or
- * where the value is inherently direction-neutral.
+ * A physical-side prefix is not enough to count. `border-l` matches the
+ * semantic colour tokens `border-line`, `border-line/10` and `border-red-200`,
+ * and `left-` matches the English phrase `left-to-right`; a physical utility
+ * has to carry a real width or inset value (`border-l-2`, `left-0`) to count.
+ * The report says how many candidates it examined and how many are real, so a
+ * reader can tell the difference between a to-do list and a verdict.
  *
- * `left-1/2` paired with a translate is the standard centring idiom and is
- * already correct in both directions: the element is centred, so the physical
- * left offset and the compensating physical translate cancel out. Migrating
- * it to `start-1/2` without also flipping the translate would break centring.
+ * Usage:
+ *   node scripts/audit-rtl.mjs              report, largest file first
+ *   node scripts/audit-rtl.mjs --details    also list every occurrence as file:line
  */
-const INTENTIONAL =
-  /\b(?:text-left|text-right|rounded-l-|rounded-r-|space-x-reverse|translate-x-)\b|(?:^|:)left-1\/2$/;
 
-function walk(dir, out = []) {
-  for (const entry of readdirSync(dir)) {
-    if (entry === "node_modules" || entry === "dist") continue;
-    const full = join(dir, entry);
-    if (statSync(full).isDirectory()) walk(full, out);
-    else if (/\.(ts|tsx)$/.test(entry)) out.push(full);
-  }
-  return out;
-}
+import { scanSource, SRC_ROOT } from "./rtl-logical.mjs";
 
-/** Pulls every className string out of a source file. */
-function classNames(code) {
-  const found = new Set();
-  const patterns = [
-    /className\s*=\s*(?:"([^"]*)"|'([^']*)'|\{`([^`]*)`\})/g,
-    /\bcn\([^)]*?"([^"]*)"/g,
-    /"(?:[^"\\]|\\.)*\b(?:m[lrx]|p[lrx]|left|right|inset-x|border-[lr]|scroll-m[lr]|translate-x)-[^"\\]*(?:[^"\\]|\\.)*"/g,
-  ];
-  for (const pattern of patterns) {
-    for (const m of code.matchAll(pattern)) {
-      const raw = m[1] ?? m[2] ?? m[3] ?? m[0];
-      for (const token of raw.split(/\s+/)) {
-        const name = token.replace(/^[`'"]|[`'".,:;()]+$/g, "");
-        if (name) found.add(name);
-      }
-    }
-  }
-  return [...found];
-}
+const DETAILS = process.argv.includes("--details");
 
-const rows = [];
+const report = scanSource(SRC_ROOT);
 
-for (const file of walk(SRC)) {
-  const rel = relative(SRC, file).replace(/\\/g, "/");
-  const code = readFileSync(file, "utf8");
-  const hits = new Set();
+const rows = [...report.byFile.entries()]
+  .map(([file, info]) => ({ file, count: info.count, classes: info.classes }))
+  .sort((a, b) => b.count - a.count);
 
-  for (const name of classNames(code)) {
-    if (INTENTIONAL.test(name)) continue;
-    // A class paired with an explicit direction variant is fine.
-    if (/-(?:rtl|ltr):/.test(name)) continue;
-    const base = name.replace(/^(?:hover|focus|focus-visible|active|disabled|group-hover|peer-focus|dark|sm|md|lg|xl|2xl|print|aria-selected|data-\[[^\]]+\]):/g, "");
-    if (PHYSICAL.some((p) => base.startsWith(p))) hits.add(name);
-  }
+const suppressedTotal = [...report.suppressed.values()].reduce((s, n) => s + n, 0);
+const suppressedParts = [...report.suppressed.entries()]
+  .sort((a, b) => b[1] - a[1])
+  .map(([reason, n]) => `${n} ${reason}`)
+  .join(", ");
 
-  if (hits.size) rows.push({ file: rel, classes: [...hits].sort() });
-}
+console.log(`physical-direction utilities: ${report.total} across ${rows.length} file(s)`);
+console.log(
+  `examined ${report.candidates} physical-prefix candidate(s) — ` +
+    `${report.total} physical, ${suppressedTotal} suppressed`,
+);
+if (suppressedParts) console.log(`suppressed: ${suppressedParts}`);
+console.log(`scanned ${report.filesScanned} file(s), ${report.tokensExamined} class token(s)`);
 
-const totalClasses = rows.reduce((sum, r) => sum + r.classes.length, 0);
-rows.sort((a, b) => b.classes.length - a.classes.length);
+const topSuppressed = [...report.suppressedTokens.entries()]
+  .sort((a, b) => b[1] - a[1])
+  .slice(0, 5)
+  .map(([token, n]) => `${token} (${n})`)
+  .join(", ");
+if (topSuppressed) console.log(`largest suppressed: ${topSuppressed}`);
 
-console.log(`physical-direction utilities: ${totalClasses} across ${rows.length} file(s)\n`);
 for (const row of rows.slice(0, 40)) {
-  console.log(`  ${row.file}  (${row.classes.length})`);
+  console.log(`  ${row.file}  (${row.count})`);
   console.log(`      ${row.classes.slice(0, 8).join(" ")}${row.classes.length > 8 ? " …" : ""}`);
 }
 if (rows.length > 40) console.log(`\n  … and ${rows.length - 40} more files`);
+
+if (DETAILS) {
+  console.log("\nevery occurrence (file:line, class):");
+  for (const f of report.findings) {
+    console.log(`  ${f.file}:${f.line}  ${f.utility}`);
+  }
+}
