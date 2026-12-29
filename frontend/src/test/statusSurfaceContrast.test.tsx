@@ -239,6 +239,66 @@ function actionPair(theme: "light" | "dark") {
   return { background, content, ratio: contrastRatio(content, background) };
 }
 
+/* ---------------------------------------------------------------------------
+ * Per-accent gate
+ *
+ * The accent is swappable: `--accent-500` resolves to indigo, violet, cyan,
+ * emerald or gold depending on `data-accent`. A gate that only measures the
+ * default accent therefore measures one fifth of the shipped themes, and the
+ * other four can regress unnoticed -- which is exactly how white text on the
+ * accent slipped through: it reads 5.76:1 on indigo-500 but 2.42:1 on gold-500.
+ *
+ * Every accent block is therefore measured on its own, in the theme that owns
+ * the filled surfaces (the dark theme), on every step a filled accent surface
+ * can take.
+ * ------------------------------------------------------------------------- */
+
+/** The accent names the repository ships. */
+const ACCENTS = ["indigo", "violet", "cyan", "emerald", "gold"] as const;
+
+/**
+ * The scope of one accent block.
+ *
+ * The indigo block doubles as the `:root` default (`:root,
+ * [data-accent="indigo"]`), so the same helper serves both the default accent
+ * and the four swappable ones.
+ */
+function accentScope(accent: string): Scope {
+  const attribute = `[data-accent="${accent}"]`;
+  const owners = BLOCKS.filter((block) => selectorList(block.selector).includes(attribute));
+  if (owners.length === 0) {
+    throw new Error(`no ${attribute} block declares the accent`);
+  }
+  return owners[owners.length - 1].scope;
+}
+
+/** Resolves a token inside one theme and one accent. */
+function resolveIn(theme: "light" | "dark", accent: string, name: string): string {
+  return resolve(name, [themeScope(theme), accentScope(accent), ROOT_SCOPE]);
+}
+
+/** Resolves a token that does not depend on the accent. */
+function resolveTheme(theme: "light" | "dark", name: string): string {
+  return resolve(name, [themeScope(theme), ROOT_SCOPE]);
+}
+
+/** A measured pair: the two colours and the ratio between them. */
+function pair(foreground: string, background: string) {
+  return { foreground, background, ratio: contrastRatio(foreground, background) };
+}
+
+/** The four pairs a filled accent surface ships with in the dark theme. */
+function filledAccentPairs(accent: string) {
+  const content = resolveIn("dark", accent, "--action-primary-content");
+  const onAccent = resolveIn("dark", accent, "--content-on-accent");
+  return {
+    "primary action": pair(content, resolveIn("dark", accent, "--action-primary")),
+    "primary action hover": pair(content, resolveIn("dark", accent, "--action-primary-hover")),
+    "primary action active": pair(content, resolveIn("dark", accent, "--action-primary-active")),
+    "content on accent": pair(onAccent, resolveIn("dark", accent, "--accent-500")),
+  };
+}
+
 describe("primary action contrast contract", () => {
   it("dark theme primary action content meets WCAG AA on its background", () => {
     const { background, content, ratio } = actionPair("dark");
@@ -260,5 +320,80 @@ describe("primary action contrast contract", () => {
       ratio,
       `light --action-primary-content ${content} on --action-primary ${background} measures ${ratio.toFixed(2)}:1, below WCAG AA 4.5:1`,
     ).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe("swappable accent contrast contract", () => {
+  it.each(ACCENTS)(
+    "dark theme %s accent keeps every filled accent surface at WCAG AA",
+    (accent) => {
+      // The per-accent ink has to live in the accent block itself: the same
+      // accent-500 step needs a light label on indigo and a dark one on gold.
+      // Without it the dark theme would ship white labels on four of the five
+      // accents (2.42:1 on gold-500).
+      expect(
+        Object.keys(accentScope(accent)),
+        `[data-accent="${accent}"] must declare --accent-content`,
+      ).toContain("--accent-content");
+
+      const pairs = filledAccentPairs(accent);
+
+      // Logged before the assertions so one run prints the whole table even
+      // when the first pair already fails.
+      for (const [label, measured] of Object.entries(pairs)) {
+        console.log(
+          `dark  ${accent.padEnd(7)} ${label.padEnd(21)} ${measured.foreground} on ${measured.background} -> ${measured.ratio.toFixed(2)}:1`,
+        );
+      }
+
+      for (const [label, measured] of Object.entries(pairs)) {
+        expect(
+          measured.ratio,
+          `dark ${accent} ${label}: ${measured.foreground} on ${measured.background} measures ${measured.ratio.toFixed(2)}:1, below WCAG AA 4.5:1`,
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    },
+  );
+
+  it("dark theme danger action label reads on the danger surface and its hover step", () => {
+    const content = resolveTheme("dark", "--action-danger-content");
+    const pairs = {
+      "danger action": pair(content, resolveTheme("dark", "--action-danger")),
+      "danger action hover": pair(content, resolveTheme("dark", "--action-danger-hover")),
+    };
+
+    for (const [label, measured] of Object.entries(pairs)) {
+      console.log(
+        `dark  ${"rose".padEnd(7)} ${label.padEnd(21)} ${measured.foreground} on ${measured.background} -> ${measured.ratio.toFixed(2)}:1`,
+      );
+    }
+
+    for (const [label, measured] of Object.entries(pairs)) {
+      expect(
+        measured.ratio,
+        `dark ${label}: ${measured.foreground} on ${measured.background} measures ${measured.ratio.toFixed(2)}:1, below WCAG AA 4.5:1`,
+      ).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it("dark theme tertiary content reads on the canvas and on the sunken surface", () => {
+    const tertiary = resolveTheme("dark", "--content-tertiary");
+    const pairs = {
+      "--surface-canvas": pair(tertiary, resolveTheme("dark", "--surface-canvas")),
+      "--surface-sunken": pair(tertiary, resolveTheme("dark", "--surface-sunken")),
+    };
+
+    for (const [label, measured] of Object.entries(pairs)) {
+      console.log(
+        `dark  ${"tertiary".padEnd(7)} ${label.padEnd(21)} ${measured.foreground} on ${measured.background} -> ${measured.ratio.toFixed(2)}:1`,
+      );
+    }
+
+    for (const [label, measured] of Object.entries(pairs)) {
+      expect(
+        measured.ratio,
+        `dark --content-tertiary ${tertiary} on ${label} ${measured.background} measures ${measured.ratio.toFixed(2)}:1, below WCAG AA 4.5:1`,
+      ).toBeGreaterThanOrEqual(4.5);
+    }
   });
 });

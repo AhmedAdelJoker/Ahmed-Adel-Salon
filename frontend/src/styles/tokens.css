@@ -145,8 +145,11 @@
 
 /* ============================================================
    2. ACCENT THEMES
-   Swappable brand identity. Only the accent ramp + glow change;
-   every semantic token in section 3 follows automatically.
+   Swappable brand identity. The accent ramp + glow change, plus
+   the two things a ramp alone cannot decide: the label colour
+   that reads on the accent's 500 step, and the steps a filled
+   accent surface moves to on hover/press. Every other semantic
+   token in section 3 follows automatically.
    ============================================================ */
 :root,
 [data-accent="indigo"] {
@@ -162,6 +165,15 @@
   --accent-900: var(--indigo-900);
   --accent-950: var(--indigo-950);
   --accent-hue: 243;
+  /* The label colour that reads on the accent's 500 step. Indigo's 500
+     (#4f52e3) is dark enough that the light ink wins (5.76:1); the dark ink
+     would only reach 3.46:1 on it. */
+  --accent-content: #ffffff;
+  /* The steps a filled accent surface moves to on hover/press. Indigo's 400
+     and 300 steps are too light for the white label (2.98:1 / 1.99:1), so the
+     filled surface deepens instead of lightening and keeps the label legible. */
+  --accent-hover-step: var(--indigo-700);
+  --accent-active-step: var(--indigo-800);
 }
 
 [data-accent="violet"] {
@@ -177,6 +189,11 @@
   --accent-900: var(--violet-900);
   --accent-950: var(--violet-950);
   --accent-hue: 258;
+  /* Violet's 500 (#8b5cf6) is light enough that the dark ink wins (4.70:1);
+     the white ink only reaches 4.23:1. */
+  --accent-content: var(--zinc-950);
+  --accent-hover-step: var(--violet-400);
+  --accent-active-step: var(--violet-300);
 }
 
 [data-accent="cyan"] {
@@ -192,6 +209,11 @@
   --accent-900: var(--sky-900);
   --accent-950: var(--sky-950);
   --accent-hue: 199;
+  /* Cyan's 500 (#0ea5e9) reads white at 2.77:1, so it carries the dark ink
+     (7.18:1) and lightens on hover. */
+  --accent-content: var(--zinc-950);
+  --accent-hover-step: var(--sky-400);
+  --accent-active-step: var(--sky-300);
 }
 
 [data-accent="emerald"] {
@@ -207,6 +229,11 @@
   --accent-900: var(--emerald-900);
   --accent-950: var(--emerald-950);
   --accent-hue: 160;
+  /* Emerald's 500 (#10b981) reads white at 2.54:1, so it carries the dark ink
+     (7.84:1) and lightens on hover. */
+  --accent-content: var(--zinc-950);
+  --accent-hover-step: var(--emerald-400);
+  --accent-active-step: var(--emerald-300);
 }
 
 [data-accent="gold"] {
@@ -222,6 +249,11 @@
   --accent-900: var(--gold-900);
   --accent-950: var(--gold-950);
   --accent-hue: 42;
+  /* Gold's 500 (#c9a227) reads white at 2.42:1, so it carries the dark ink
+     (8.22:1) and lightens on hover. */
+  --accent-content: var(--zinc-950);
+  --accent-hover-step: var(--gold-400);
+  --accent-active-step: var(--gold-300);
 }
 
 /* ============================================================
@@ -338,11 +370,17 @@
 
   --content-primary: #fafafa;
   --content-secondary: #a1a1aa;
-  --content-tertiary: #71717a;
+  /* zinc-400 (not 500): zinc-500 measured 4.14:1 on the canvas and 4.02:1 on
+     the sunken surface -- below WCAG AA for the small tertiary labels that
+     cover every table header/hint. Matches the light theme, where the
+     tertiary ink is the secondary ink. */
+  --content-tertiary: #a1a1aa;
   --content-disabled: #52525b;
   --content-inverse: var(--zinc-900);
   --content-accent: var(--accent-400);
-  --content-on-accent: var(--zinc-950);
+  /* The label colour on the accent's 500 step. It is per accent: indigo-500
+     carries white, the other four carry the dark ink. */
+  --content-on-accent: var(--accent-content);
 
   --line-subtle: rgba(255, 255, 255, 0.06);
   --line-default: rgba(255, 255, 255, 0.11);
@@ -375,16 +413,21 @@
   --status-neutral-content: var(--zinc-300);
 
   --action-primary: var(--accent-500);
-  --action-primary-hover: var(--accent-400);
-  --action-primary-active: var(--accent-300);
-  --action-primary-content: #ffffff;
+  /* The hover/press steps are per accent: the dark theme lightens a filled
+     accent surface, which forces the label to the dark ink -- except on
+     indigo, whose 500 step is too dark for that ink, so its surface deepens
+     and keeps the white label. */
+  --action-primary-hover: var(--accent-hover-step);
+  --action-primary-active: var(--accent-active-step);
+  --action-primary-content: var(--accent-content);
   --action-secondary: var(--surface-raised);
   --action-secondary-hover: var(--surface-hover);
   --action-secondary-content: var(--content-primary);
   --action-ghost-hover: var(--surface-hover);
   --action-danger: var(--rose-500);
   --action-danger-hover: var(--rose-400);
-  --action-danger-content: #ffffff;
+  /* The dark ink: white reads 3.67:1 on rose-500 and 2.69:1 on rose-400. */
+  --action-danger-content: var(--zinc-950);
 
   --focus-ring: var(--accent-400);
   --focus-ring-offset: var(--surface-canvas);
