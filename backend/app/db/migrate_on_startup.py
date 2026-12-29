@@ -25,7 +25,18 @@ provisions the database the same way a deployment does:
          migration carried. Blind ``upgrade`` from base against live
          packaged data is NOT proven safe chain-wide and is never
          attempted here.
-3. Verify ``current == head`` afterwards; raise on any mismatch so a
+3. Copy the database aside **before** anything writes to it. A migration
+   that drops or rebuilds a table is unrecoverable without that copy
+   (SYS-034), and the app holds the file open in WAL mode -- so the copy
+   is SQLite's own online-backup API, not a file copy (see
+   ``_copy_sqlite``). The copy lands in the backups folder that belongs
+   with the database: the installation's own ``<external>/backups`` for
+   the live database, a ``backups`` folder beside the file for anything
+   else (a test's temporary database). Only a file-backed SQLite
+   database is copied: an in-memory database has no file, PostgreSQL has
+   no file, and a database with no application tables has nothing to
+   lose.
+4. Verify ``current == head`` afterwards; raise on any mismatch so a
    half-provisioned database fails boot loudly instead of serving
    requests against a schema it does not have.
 
@@ -188,6 +199,235 @@ def _probe_engine(url: str):
     return create_engine(url, **kwargs)
 
 
+# ---------------------------------------------------------------------------
+# Backup before the migration writes to the database
+# ---------------------------------------------------------------------------
+
+#: How many automatic migration backups are kept per database.
+#:
+#: The audit's fix for SYS-034 asks for "N copies" without naming N. A
+#: backup is only taken when the database is actually behind head, so ten
+#: copies is ten *schema changes* of history -- years of upgrade points
+#: for a single installation -- while the directory stays bounded to a
+#: handful of database files instead of growing once per boot.
+_BACKUP_RETENTION = 10
+
+#: Infix of the automatic backup file names, per database stem.
+_BACKUP_INFIX = "-before-migrate-"
+
+#: Escape hatch for an operator who has made their own copy: set to "1"
+#: and the migration runs even when the automatic backup fails. Logged
+#: loudly either way, because a migration without a backup is the state
+#: this whole mechanism exists to prevent.
+_SKIP_BACKUP_ENV = "SALON_SKIP_MIGRATION_BACKUP"
+
+
+def _sqlite_file(url: str) -> Path | None:
+    """The file a SQLite URL points at, or None when there is no file.
+
+    PostgreSQL has no file to copy, and neither has an in-memory SQLite
+    database (``sqlite://``, ``sqlite:///:memory:``, ``?mode=memory``).
+    Both are "nothing to back up" -- the migration path must not treat
+    them as a failure.
+    """
+    from sqlalchemy.engine import make_url
+
+    try:
+        parsed = make_url(url)
+    except Exception:
+        return None
+    if parsed.get_backend_name() != "sqlite":
+        return None
+    database = parsed.database
+    if not database or database == ":memory:":
+        return None
+    if (parsed.query.get("mode") or "") == "memory":
+        return None
+    path = Path(database)
+    if not path.is_absolute():
+        # SQLite resolves a relative database path against the working
+        # directory; the URL is normally made absolute by
+        # ``resolve_database_url`` long before this point.
+        path = Path.cwd() / path
+    return path
+
+
+def _backups_dir(db_path: Path) -> Path:
+    """The backups folder that belongs with *db_path*.
+
+    The canonical one -- ``get_backups_dir()`` -- is the installation's
+    own ``<external>/backups``: the folder the hand-made copies already
+    live in, and the one the packaged shell creates
+    (``electron-main.cjs``). It belongs to the installation whose
+    database lives under the external data dir.
+
+    A database that lives somewhere else -- a test's temporary file, a
+    scratch copy -- does not belong to that installation, and writing its
+    copy into the installation's backups folder would put a stranger's
+    file in the user's own data. Such a database keeps its copy beside
+    itself, in a ``backups`` folder next to it.
+    """
+    from app.core.paths import get_backups_dir, get_external_data_dir
+
+    try:
+        db_path.resolve().relative_to(get_external_data_dir().resolve())
+    except ValueError:
+        target = db_path.parent / "backups"
+    else:
+        target = get_backups_dir()
+    target.mkdir(parents=True, exist_ok=True)
+    return target
+
+
+def _copy_sqlite(source: Path, dest: Path) -> None:
+    """Copy a live SQLite database into ``dest`` as a consistent snapshot.
+
+    Not ``shutil.copy2``: the app keeps the database open in WAL mode, so
+    the file on disk can be missing every transaction that still lives in
+    the ``-wal`` sidecar. Measured, not theorised -- a plain copy of a
+    WAL database whose transactions were not checkpointed opens and
+    reports "no such table" for the very tables it is supposed to hold,
+    which is a backup that silently protects nothing.
+
+    SQLite's own online-backup API copies the *logical* database, reading
+    through the WAL, and restarts the copy if the source changes
+    underneath it. That is the only copy of a database which is open at
+    this moment that is guaranteed to be openable afterwards.
+
+    The copy lands on a temporary name first and is renamed into place
+    only once it is complete: a half-written file called ``.db`` would be
+    indistinguishable from a good backup.
+    """
+    import os
+    import sqlite3
+
+    tmp = dest.with_name(dest.name + ".tmp")
+    source_conn = sqlite3.connect(str(source), timeout=30)
+    try:
+        target_conn = sqlite3.connect(str(tmp))
+        try:
+            source_conn.backup(target_conn)
+        finally:
+            target_conn.close()
+        os.replace(tmp, dest)
+    except Exception:
+        # Nothing usable is left behind: a half-written ``.db`` would be
+        # indistinguishable from a good backup.
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+        raise
+    finally:
+        source_conn.close()
+
+
+def _backup_name(path: Path) -> str:
+    """``salon_pro-before-migrate-20261229-072600.db``.
+
+    The name carries the salon's wall-clock time, because the file is
+    read by a human deciding which copy to restore -- and the salon's
+    clock is the one the salon reasons in (``app.core.clock``).
+    """
+    from app.core.clock import salon_now
+
+    stamp = salon_now().strftime("%Y%m%d-%H%M%S")
+    return f"{path.stem}{_BACKUP_INFIX}{stamp}.db"
+
+
+def _prune_backups(backups_dir: Path, stem: str) -> list[Path]:
+    """Keep the newest ``_BACKUP_RETENTION`` backups of ``stem``.
+
+    Only the automatic migration backups of *this* database are touched.
+    The directory also holds the hand-made copies taken before a risky
+    manual migration, and those are not ours to delete.
+
+    The order is by modification time, not by name: the name carries the
+    timestamp, but the mtime is what actually says when the copy was
+    taken, and it also orders two copies made inside the same second.
+    """
+    prefix = f"{stem}{_BACKUP_INFIX}"
+    try:
+        copies = [
+            p
+            for p in backups_dir.iterdir()
+            if p.is_file() and p.name.startswith(prefix) and p.name.endswith(".db")
+        ]
+        copies.sort(key=lambda p: (p.stat().st_mtime, p.name), reverse=True)
+    except OSError as exc:
+        logger.warning("Could not list backups in %s: %s", backups_dir, exc)
+        return []
+    removed: list[Path] = []
+    for stale in copies[_BACKUP_RETENTION:]:
+        try:
+            stale.unlink()
+            removed.append(stale)
+        except OSError as exc:
+            logger.warning("Could not prune old backup %s: %s", stale.name, exc)
+    return removed
+
+
+def _backup_before_migration(url: str, *, populated: bool) -> Path | None:
+    """Copy the database aside before a migration writes to it.
+
+    ``populated`` is the same answer the migration path needs to choose
+    between the legacy stamp route and the from-base route: a database
+    with no application tables has no rows to lose, so a fresh install
+    does not need -- and must not fail on -- a backup.
+
+    Returns the backup path, or ``None`` when there was nothing to copy.
+    """
+    import os
+
+    path = _sqlite_file(url)
+    if path is None:
+        # PostgreSQL or an in-memory database: no file to copy.
+        return None
+    if not populated:
+        # Nothing to lose (fresh install): the migration builds the
+        # schema from scratch, so there is no state worth preserving.
+        return None
+    if not path.exists():
+        return None
+
+    try:
+        backups_dir = _backups_dir(path)
+        dest = backups_dir / _backup_name(path)
+        if dest.exists():
+            # Two migrations inside the same second -- the name carries
+            # second resolution. Keep both copies.
+            for n in range(2, 100):
+                candidate = dest.with_name(f"{dest.stem}-{n}{dest.suffix}")
+                if not candidate.exists():
+                    dest = candidate
+                    break
+        _copy_sqlite(path, dest)
+    except Exception as exc:
+        if os.getenv(_SKIP_BACKUP_ENV):
+            logger.error(
+                "Backup of %s failed (%s) and %s is set -- migrating anyway.",
+                path,
+                exc,
+                _SKIP_BACKUP_ENV,
+            )
+            return None
+        raise RuntimeError(
+            f"Refusing to migrate {path} without a backup: the copy failed "
+            f"({exc}). The migration was NOT run -- the database is still at "
+            f"its previous revision. Make the backups directory writable (or "
+            f"copy the database aside by hand) and restart, or set "
+            f"{_SKIP_BACKUP_ENV}=1 to migrate without a backup."
+        ) from exc
+
+    pruned = _prune_backups(backups_dir, path.stem)
+    logger.info(
+        "Database backup written to %s (%d older backup(s) pruned).",
+        dest,
+        len(pruned),
+    )
+    return dest
+
+
 def migrate_on_startup() -> None:
     """Bring the configured database to Alembic head, or fail loudly."""
     from alembic import command
@@ -205,6 +445,10 @@ def migrate_on_startup() -> None:
     try:
         with probe.connect() as connection:
             current = _current_revision(connection)
+            # The same answer the legacy branch below needs, computed once:
+            # a database with no application tables has nothing to back up
+            # and nothing to lose.
+            populated = _has_application_tables(connection)
     except Exception:
         probe.dispose()
         raise
@@ -217,9 +461,14 @@ def migrate_on_startup() -> None:
         )
         return
 
+    # Copy the database aside BEFORE anything writes to it -- the stamp of
+    # the legacy route, the upgrade, the lot. A migration that drops or
+    # rebuilds a table is unrecoverable without that copy, and the copy is
+    # cheap: a file-level snapshot of a database this small takes
+    # milliseconds.
+    _backup_before_migration(url, populated=populated)
+
     if current is None:
-        with probe.connect() as connection:
-            populated = _has_application_tables(connection)
         if populated:
             logger.warning(
                 "Unstamped populated database detected (legacy packaged "
