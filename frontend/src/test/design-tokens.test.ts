@@ -117,8 +117,12 @@ function isTestFile(rel: string): boolean {
 describe("design tokens", () => {
   it("uses the semantic action color for primary buttons", () => {
     const button = readFileSync(join(SRC, "components/ui/button.tsx"), "utf-8");
+    // The button paints the ACTION surface and its own content token, not the
+    // v1 `primary` alias: the accent is swappable, and the label that reads on
+    // a filled accent-500 surface is per accent (white on indigo, dark on
+    // gold). The action tokens carry that pair; `bg-primary` did not.
     expect(button).toContain(
-      "bg-primary text-primary-foreground shadow-lg shadow-primary/20 hover:bg-primary-strong",
+      "bg-action-primary text-action-primary-content shadow-lg shadow-primary/20 hover:bg-action-primary-hover active:bg-action-primary-active",
     );
   });
 
