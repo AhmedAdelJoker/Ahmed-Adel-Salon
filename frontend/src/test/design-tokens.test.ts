@@ -87,7 +87,6 @@ const LITERAL_COLOR_ALLOWLIST = new Set([
   "components/layout/DynamicBackground.tsx", // decorative gradient
   "components/shared/ThemeSwitcher.tsx", // inline preview swatches
   "features/settings/personal/AppearanceTab.tsx", // accent swatches must show the colour they select
-  "lib/export/utils.ts", // builds HTML/PDF strings outside the DOM
   "lib/export/customerPDF.ts", // standalone print document outside the app CSS scope
   "features/attendance/utils/attendance.ts", // standalone print document outside the app CSS scope
   "features/attendance/components/ArchiveView.tsx", // standalone print document outside the app CSS scope
