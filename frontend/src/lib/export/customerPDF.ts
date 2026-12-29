@@ -199,7 +199,7 @@ export function exportCustomerPDF(params: ExportCustomerPDFParams): void {
   <div class="customer-card">
     <div class="customer-name">
       ${escapeHtml(customer.first_name)} ${escapeHtml(customer.last_name || "")}
-      <span class="badge ${tierInfo.color.replace('text-', 'bg-') + '/' + '10'}">${escapeHtml(tierInfo.label)}</span>
+      <span class="badge ${escapeHtml(tierInfo.color.replace('text-', 'bg-') + '/' + '10')}">${escapeHtml(tierInfo.label)}</span>
     </div>
     <div class="customer-meta">
       ${customer.phone ? `<div class="meta-item">📱 ${escapeHtml(customer.phone)}</div>` : ""}

@@ -206,6 +206,29 @@ export default {
           muted: 'var(--primary-muted)',
           foreground: 'var(--primary-foreground)',
         },
+
+        // The FILLED button surfaces. These are separate from the status
+        // colours on purpose: a status colour is also used as text on the
+        // canvas, where the light step is the one that reads, while a filled
+        // button needs the step that carries its own label at AA. Exposing
+        // them is what lets the buttons be measured and fixed instead of
+        // being painted with a literal text-white over a colour that never
+        // carried white.
+        action: {
+          primary: 'var(--action-primary)',
+          'primary-hover': 'var(--action-primary-hover)',
+          'primary-active': 'var(--action-primary-active)',
+          'primary-content': 'var(--action-primary-content)',
+          danger: 'var(--action-danger)',
+          'danger-hover': 'var(--action-danger-hover)',
+          'danger-content': 'var(--action-danger-content)',
+          success: 'var(--action-success)',
+          'success-hover': 'var(--action-success-hover)',
+          'success-content': 'var(--action-success-content)',
+          warning: 'var(--action-warning)',
+          'warning-hover': 'var(--action-warning-hover)',
+          'warning-content': 'var(--action-warning-content)',
+        },
         secondary: {
           DEFAULT: 'var(--secondary)',
           soft: 'var(--secondary-soft)',

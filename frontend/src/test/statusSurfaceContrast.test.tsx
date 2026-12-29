@@ -397,3 +397,76 @@ describe("swappable accent contrast contract", () => {
     }
   });
 });
+
+/**
+ * The SHIPPED filled buttons.
+ *
+ * The token-level gate above can only see tokens a COMPONENT reads, and the
+ * review found two that nothing read: the danger and active action tokens
+ * were fixed while the painted button still went `bg-danger text-white` --
+ * white on rose-400 in the dark theme, 2.69:1. A gate that measures a dead
+ * token reports green next to a broken button, so this gate reads the
+ * component's own variant strings and measures the pair they actually paint.
+ */
+describe("shipped filled button contrast contract", () => {
+  const BUTTON_SOURCE = readFileSync(
+    join(__dirname, "..", "components", "ui", "button.tsx"),
+    "utf-8",
+  );
+
+  /** The class string of one cva variant, as it is written in the source. */
+  function variantClasses(variant: string): string {
+    const marker = new RegExp(`\\b${variant}:\\s*"([^"]*)"`).exec(BUTTON_SOURCE);
+    if (!marker) throw new Error(`button.tsx has no "${variant}" variant`);
+    return marker[1];
+  }
+
+  const FILLED = [
+    { variant: "primary", token: "primary" },
+    { variant: "danger", token: "danger" },
+    { variant: "success", token: "success" },
+    { variant: "warning", token: "warning" },
+  ] as const;
+
+  it.each(FILLED)(
+    "the $variant button paints its own action surface and content tokens",
+    ({ variant, token }) => {
+      const classes = variantClasses(variant);
+      expect(
+        classes,
+        `the ${variant} button must paint bg-action-${token}, not a status colour`,
+      ).toContain(`bg-action-${token}`);
+      expect(
+        classes,
+        `the ${variant} button must paint text-action-${token}-content, not a literal text-white`,
+      ).toContain(`text-action-${token}-content`);
+      expect(
+        classes,
+        `the ${variant} button must not paint a literal text-white over a status colour`,
+      ).not.toMatch(/\btext-white\b/);
+    },
+  );
+
+  it.each(FILLED)(
+    "the $variant button label reads on its surface and its hover step in both themes",
+    ({ token }) => {
+      for (const theme of ["light", "dark"] as const) {
+        const content = resolveTheme(theme, `--action-${token}-content`);
+        const surfaces = {
+          [`--action-${token}`]: resolveTheme(theme, `--action-${token}`),
+          [`--action-${token}-hover`]: resolveTheme(theme, `--action-${token}-hover`),
+        };
+        for (const [label, surface] of Object.entries(surfaces)) {
+          const measured = pair(content, surface);
+          console.log(
+            `${theme.padEnd(5)} ${token.padEnd(7)} ${label.padEnd(24)} ${content} on ${surface} -> ${measured.ratio.toFixed(2)}:1`,
+          );
+          expect(
+            measured.ratio,
+            `${theme} --action-${token}-content ${content} on ${label} ${surface} measures ${measured.ratio.toFixed(2)}:1, below WCAG AA 4.5:1`,
+          ).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    },
+  );
+});

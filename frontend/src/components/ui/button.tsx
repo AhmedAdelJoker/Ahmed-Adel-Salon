@@ -9,23 +9,29 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
+        // The filled buttons paint their OWN surface tokens, not a status
+        // colour with a literal text-white on top: a status colour is the
+        // light step (so it reads as text on the canvas), and white on that
+        // step is 2.69:1 for danger, 1.92:1 for success and 1.67:1 for
+        // warning in the dark theme. The action tokens are the steps that
+        // carry their label at AA.
         primary:
-          "bg-primary text-primary-foreground shadow-lg shadow-primary/20 hover:bg-primary-strong",
+          "bg-action-primary text-action-primary-content shadow-lg shadow-primary/20 hover:bg-action-primary-hover active:bg-action-primary-active",
         secondary:
           "bg-accent/10 text-accent border border-accent/20 hover:bg-accent/20",
         outline:
           "border border-line/60 bg-white/5 backdrop-blur-sm text-content hover:bg-accent/5 hover:border-accent/40",
         ghost: "text-content-secondary hover:bg-white/5 hover:text-accent",
         danger:
-          "bg-danger text-white shadow-lg shadow-danger/20 hover:opacity-90",
+          "bg-action-danger text-action-danger-content shadow-lg shadow-action-danger/20 hover:bg-action-danger-hover",
         dangerSoft:
           "bg-danger/10 text-danger hover:bg-danger/20 border border-danger/10",
         success:
-          "bg-success text-white shadow-lg shadow-success/20 hover:opacity-90",
+          "bg-action-success text-action-success-content shadow-lg shadow-action-success/20 hover:bg-action-success-hover",
         successSoft:
           "bg-success/10 text-success hover:bg-success/20 border border-success/10",
         warning:
-          "bg-warning text-white shadow-lg shadow-warning/20 hover:opacity-90",
+          "bg-action-warning text-action-warning-content shadow-lg shadow-action-warning/20 hover:bg-action-warning-hover",
         warningSoft:
           "bg-warning/10 text-warning hover:bg-warning/20 border border-warning/10",
         premium:

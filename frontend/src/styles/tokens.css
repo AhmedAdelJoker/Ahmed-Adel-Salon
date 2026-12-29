@@ -331,6 +331,16 @@
   --action-danger: var(--rose-600);
   --action-danger-hover: var(--rose-700);
   --action-danger-content: #ffffff;
+  /* The same three for the other two filled status buttons. Emerald-600 and
+     amber-600 -- the steps the status colours use -- carry white at 3.77 and
+     3.19:1, so the filled buttons take the darker step: white reads 5.48
+     and 5.02:1. */
+  --action-success: var(--emerald-700);
+  --action-success-hover: var(--emerald-800);
+  --action-success-content: #ffffff;
+  --action-warning: var(--amber-700);
+  --action-warning-hover: var(--amber-800);
+  --action-warning-content: #ffffff;
 
   --focus-ring: var(--accent-500);
   --focus-ring-offset: #ffffff;
@@ -424,10 +434,21 @@
   --action-secondary-hover: var(--surface-hover);
   --action-secondary-content: var(--content-primary);
   --action-ghost-hover: var(--surface-hover);
-  --action-danger: var(--rose-500);
-  --action-danger-hover: var(--rose-400);
-  /* The dark ink: white reads 3.67:1 on rose-500 and 2.69:1 on rose-400. */
-  --action-danger-content: var(--zinc-950);
+  /* The filled status buttons in the dark theme. The status colours are the
+     400 steps (rose-400 / emerald-400 / amber-400), and white on those reads
+     2.69 / 1.92 / 1.67:1 -- unreadable. The filled buttons therefore take
+     their own darker steps: white reads 4.70 / 5.48 / 5.02:1. The STATUS
+     colours stay where they are, because they are also used as text on the
+     canvas, where the 400 step is the one that reads. */
+  --action-danger: var(--rose-600);
+  --action-danger-hover: var(--rose-700);
+  --action-danger-content: #ffffff;
+  --action-success: var(--emerald-700);
+  --action-success-hover: var(--emerald-800);
+  --action-success-content: #ffffff;
+  --action-warning: var(--amber-700);
+  --action-warning-hover: var(--amber-800);
+  --action-warning-content: #ffffff;
 
   --focus-ring: var(--accent-400);
   --focus-ring-offset: var(--surface-canvas);
@@ -709,7 +730,14 @@
   --primary-soft: color-mix(in srgb, var(--accent-500) 12%, transparent);
   --primary-subtle: color-mix(in srgb, var(--accent-500) 6%, transparent);
   --primary-muted: color-mix(in srgb, var(--accent-500) 18%, transparent);
-  --primary-foreground: var(--action-primary-content);
+  /* The ink for text sitting ON an accent-filled surface, and the ink for
+     text sitting on a DARK accent gradient. They are not the same ink: a
+     filled accent-500 surface needs a light label on indigo and a dark one
+     on gold, while a gradient that runs accent-800 -> accent-900 needs a
+     light label in every accent. Pointing --primary-foreground at the
+     per-accent ink made the inventory hero's chart washes vanish in the dark
+     theme (7.55:1 -> 2.14:1), so the two are separate tokens now. */
+  --primary-foreground: #ffffff;
 
   --accent: var(--accent-500);
   --accent-strong: var(--content-accent);
