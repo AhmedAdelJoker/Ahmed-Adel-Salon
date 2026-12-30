@@ -191,7 +191,7 @@ def test_the_unique_violation_is_translated_to_a_409(client, db_session, monkeyp
     """
     import inspect
 
-    from app.api.v1.endpoints import appointments as endpoint
+    from app.api.v1.endpoints import appointments_invoicing as endpoint
 
     source = inspect.getsource(endpoint.issue_invoice_from_appointment)
 

@@ -17,6 +17,7 @@ from app.api.v1.endpoints.services import router as services_router
 from app.api.v1.endpoints.barbers import router as barbers_router
 from app.api.v1.endpoints.appointments import router as appointments_router
 from app.api.v1.endpoints.appointments_export import router as appointments_export_router
+from app.api.v1.endpoints.appointments_invoicing import router as appointments_invoicing_router
 from app.api.v1.endpoints.reception_board import router as reception_board_router
 from app.api.v1.endpoints.bookings import router as bookings_router
 from app.api.v1.endpoints.sessions import router as sessions_router
@@ -95,6 +96,7 @@ api_router.include_router(barbers_router)
 
 api_router.include_router(appointments_router)
 api_router.include_router(appointments_export_router)
+api_router.include_router(appointments_invoicing_router)
 api_router.include_router(reception_board_router)
 api_router.include_router(bookings_router)
 api_router.include_router(sessions_router)

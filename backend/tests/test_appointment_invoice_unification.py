@@ -59,7 +59,7 @@ def test_tax_and_service_charge_apply_like_manual_sale(client, db_session, monke
     from app.services.financial_policy import get_financial_policy as real_policy
 
     monkeypatch.setattr(
-        "app.api.v1.endpoints.appointments.get_financial_policy",
+        "app.api.v1.endpoints.appointments_invoicing.get_financial_policy",
         lambda db: {**real_policy(db), "serviceChargeRate": 5},
     )
 

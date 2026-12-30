@@ -938,7 +938,10 @@ test("the header badge and hero highlight are optional, not required", async () 
    so an owner could set them and watch nothing change.
  ────────────────────────────────────────────────────────────────────────── */
 
-const BACKEND_MODEL = path.join(root, "..", "backend", "app", "models", "business_settings.py");
+// The landing_* columns live on PublicSiteContent, not BusinessSettings --
+// they were moved there when the public-site content was split out, so the
+// extraction below reads that model. BusinessSettings stores none of them.
+const BACKEND_MODEL = path.join(root, "..", "backend", "app", "models", "public_site_content.py");
 const BACKEND_PUBLISH = path.join(
   root,
   "..",

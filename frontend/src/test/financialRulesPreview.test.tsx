@@ -7,6 +7,7 @@ import {
   PreviewPanel,
   previewFinancialRules,
 } from "@/features/financial-rules";
+import type { TranslateFn } from "@/i18n";
 
 vi.mock("@/features/financial-rules/services/financialRulesService", () => ({
   getFinancialRules: vi.fn(),
@@ -17,8 +18,8 @@ vi.mock("@/features/financial-rules/services/financialRulesService", () => ({
   downloadFinancialRulesExport: vi.fn(),
 }));
 
-const t = (key: string, options?: Record<string, unknown>) =>
-  options?.count !== undefined ? `${key}:${options.count}` : key;
+const t = ((key: string, options?: Record<string, unknown>) =>
+  options?.count !== undefined ? `${key}:${options.count}` : key) as unknown as TranslateFn;
 
 function renderPanel(draftRules = DEFAULT_FINANCIAL_RULES) {
   const client = new QueryClient({

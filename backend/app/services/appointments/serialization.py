@@ -63,6 +63,7 @@ def appointment_to_read(db: Session, appointment: Appointment) -> AppointmentRea
         status=appointment.status,
         version=getattr(appointment, "version", 1) or 1,
         notes=appointment.notes,
+        cancellation_reason=appointment.cancellation_reason,
         booking_source=appointment.booking_source or "shop",
         total_estimated_price=appointment.total_estimated_price,
         total_estimated_duration_minutes=appointment.total_estimated_duration_minutes,

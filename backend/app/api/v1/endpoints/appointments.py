@@ -20,10 +20,10 @@ from app.db.session import get_db
 from app.core.booking_status import (
     bump_appointment_version,
     holds_barber_time,
-    transition_permission_denied,
 )
 from app.core.errors import http_error
 from app.core.locking import lock_one
+from app.core.rate_limit import rate_limit
 from app.models.user import User
 from app.models.employee import Employee
 from app.models.customer import Customer, normalize_phone as normalize_customer_phone
@@ -38,10 +38,20 @@ from app.core.clock import salon_now
 from app.core.pos import normalize_payment_instrument
 from app.core.employee_rules import SERVICE_PROVIDER_JOB_TITLES, normalize_phone
 from app.core.working_hours import day_key, resolve_window, window_minutes
+from app.services.appointments import status as appointment_status_rules
+from app.services.appointments.date_filters import apply_appointment_date_filter
 from app.services.appointments.serialization import (
     appointment_duration_minutes,
     appointment_eager_options,
     appointment_to_read,
+)
+from app.services.appointments.status import (
+    CANCELLED_STATUSES,
+    EARLY_STATUSES,
+    OPEN_STATUSES,
+    apply_cancellation_count,
+    canonical_status,
+    cancellation_count_delta,
 )
 from app.models.service_session import ServiceSession
 from app.utils.arabic_pdf import fix_arabic, ensure_pdf_font
@@ -64,6 +74,7 @@ from app.schemas.appointment import (
     AppointmentUpdate,
     BarberAppointmentsResponse,
     BarberAppointmentStats,
+    validate_booking_source,
 )
 from app.schemas.invoice import (
     InvoiceItemManualCreate,
@@ -72,10 +83,11 @@ from app.schemas.invoice import (
 )
 
 from app.api.deps import (
+    ensure_page_access,
     require_any_staff,
-    require_cashier_manager_owner,
     require_cashier_manager_owner_write,
-    require_manage_appointments,
+    require_owner,
+    require_roles,
 )
 from app.services.activity_service import log_activity
 from app.services.invoice_number_service import generate_invoice_no
@@ -134,118 +146,40 @@ def log_booking_change(db: Session, appointment_id: int, user_id: int | None, ac
 
 router = APIRouter(prefix="/appointments", tags=["Appointments"])
 
-APPOINTMENT_STATUSES = {
-    "pending",
-    "confirmed",
-    "waiting",
-    "in-service",
-    "in_service",
-    "in-progress",
-    "in_progress",
-    "ready_for_payment",
-    "ready_for_pos",
-    "completed",
-    "done",
-    "checked_out",
-    "paid",
-    "cancelled",
-    "auto_cancelled",
-    "no_show",
-}
+# Write gates: `require_cashier_manager_owner` is the *read* gate and admits
+# accountants (read/audit only). Every appointment mutation must use an
+# explicit write gate instead; the status move additionally has to stay open
+# to a barber working their own chair (scoped inside the handler).
+require_appointment_status_writer = require_roles(
+    "cashier", "barber", "manager", "admin", "owner"
+)
 
-# Canonical stored vocabulary (enforced by ck_appointments_status): legacy
-# synonyms accepted as INPUT are folded to the canonical value before write,
-# mirroring the backfill in migration b9f1d5e6b7c2. Stored rows only ever
-# carry canonical values now.
-STATUS_CANONICAL = {
-    "in-service": "in_progress",
-    "in_service": "in_progress",
-    "in-progress": "in_progress",
-    "ready_for_pos": "ready_for_payment",
-    "at_cashier": "ready_for_payment",
-    "paid": "done",
-    "checked_out": "done",
-    "invoiced": "done",
-    "closed": "done",
-    "scheduled": "pending",
-    "at_reception": "completed",
-    "active_board": "waiting",
-}
+# Resource limits on the write surface. A stolen session or a runaway client
+# loop could otherwise rewrite the calendar (and its audit trail) without
+# bound. Generous enough for a busy desk; the limiter is per client address.
+APPOINTMENT_WRITE_LIMIT = rate_limit(
+    "appointments-write", max_requests=300, window_seconds=60
+)
+APPOINTMENT_STATUS_LIMIT = rate_limit(
+    "appointments-status", max_requests=600, window_seconds=60
+)
 
+# The status vocabulary and transition table live in
+# app.services.appointments.status; this module keeps only aliases so the
+# router, bulk actions, waitlist and board cannot drift apart (REC-20).
+# `APPOINTMENT_STATUSES` stays importable from here for existing callers.
+APPOINTMENT_STATUSES = appointment_status_rules.APPOINTMENT_STATUSES
+STATUS_CANONICAL = appointment_status_rules.STATUS_CANONICAL
+_canonical_status = canonical_status
 
-def _canonical_status(value) -> str:
-    raw = str(value or "").strip().lower()
-    return STATUS_CANONICAL.get(raw, raw)
-
-# --- Status transition table (PATCH /{id}/status) ---------------------------
-# Deliberately permissive for the working states: the schedule modal offers
-# waiting / in_progress / done / cancelled from any open appointment, and the
-# bookings board activates a released booking straight to `waiting`. What the
-# table actually forbids is the two moves that corrupt the record:
-#   * reopening a finished appointment (done/completed/checked_out/paid are
-#     terminal-ish — only a move within that finished family is allowed), and
-#   * jumping a released booking (cancelled/auto_cancelled/no_show) straight
-#     to finished. A released booking may be reactivated into a busy state
-#     (early / in-service / ready), and the handler slot-checks that path.
-_RELEASED_STATUSES = {"cancelled", "auto_cancelled", "no_show"}
-_DONE_STATUSES = {"completed", "done", "checked_out", "paid"}
-_EARLY_STATUSES = {"pending", "confirmed", "waiting"}
-_IN_SERVICE_STATUSES = {"in-service", "in_service", "in-progress", "in_progress"}
-_READY_STATUSES = {"ready_for_payment", "ready_for_pos"}
-
-
-def _allowed_status_transitions(current: str | None) -> set[str] | None:
-    """Allowed next statuses from `current`, or None for a legacy/unknown
-    current value (permissive fallback so a stuck legacy row stays correctable
-    instead of becoming unfixable through this endpoint)."""
-    cur = _canonical_status(current)
-    if cur == "":
-        return None
-    if cur in _DONE_STATUSES:
-        return set(_DONE_STATUSES)
-    if cur in _RELEASED_STATUSES:
-        return set(_EARLY_STATUSES) | set(_IN_SERVICE_STATUSES) | set(_READY_STATUSES)
-    if cur in _EARLY_STATUSES or cur in _IN_SERVICE_STATUSES or cur in _READY_STATUSES:
-        # Open states: any other known status, including cancelled/no_show
-        # reachable from every non-final state.
-        return set(APPOINTMENT_STATUSES)
-    return None
-
-
-def _ensure_transition_permission(
-    current_user: User, old_status: str | None, new_status: str
-) -> None:
-    """Granular transition gate (P2-10): the matrix itself lives in
-    `app.core.booking_status.transition_permission_denied` so the barber
-    board endpoint applies the identical rules."""
-    if transition_permission_denied(
-        getattr(current_user, "role", None),
-        _canonical_status(old_status),
-        _canonical_status(new_status),
-    ):
-        raise http_error(
-            403,
-            "APPOINTMENT_TRANSITION_FORBIDDEN",
-            "ليس لديك صلاحية لتنفيذ هذا الانتقال — يتطلب صلاحية مدير",
-            from_status=_canonical_status(old_status),
-            to_status=_canonical_status(new_status),
-        )
-
-
-def _ensure_status_transition(old_status: str | None, new_status: str) -> None:
-    if new_status == (old_status or "").strip().lower():
-        return
-    allowed = _allowed_status_transitions(old_status)
-    if allowed is None:
-        return
-    if new_status not in allowed:
-        raise HTTPException(
-            status_code=409,
-            detail=(
-                f"لا يمكن الانتقال من الحالة '{old_status}' إلى '{new_status}'. "
-                f"المسموح: {', '.join(sorted(allowed)) or 'لا شيء'}"
-            ),
-        )
+# Transition helpers: aliases of the shared domain rules (see above).
+_RELEASED_STATUSES = appointment_status_rules.RELEASED_STATUSES
+_DONE_STATUSES = appointment_status_rules.DONE_STATUSES
+_EARLY_STATUSES = appointment_status_rules.EARLY_STATUSES
+_READY_STATUSES = appointment_status_rules.READY_STATUSES
+_allowed_status_transitions = appointment_status_rules.allowed_status_transitions
+_ensure_transition_permission = appointment_status_rules.ensure_transition_permission
+_ensure_status_transition = appointment_status_rules.ensure_status_transition
 
 
 def _publish_appointment_event(event: str, appointment_id: int, **extra) -> None:
@@ -345,6 +279,20 @@ def _is_slot_unique_violation(exc: IntegrityError) -> bool:
     return "uq_appointments_barber_slot" in text
 
 
+def _is_appointment_check_violation(exc: IntegrityError) -> bool:
+    """True for the status/source CHECK constraints on appointments.
+
+    The API validates both vocabularies before writing, so reaching the CHECK
+    means a caller bypassed the schema (free-form patch, legacy client). That
+    is a client error and must answer 422, not a 500 with a stack trace.
+    """
+    evidence = f"{exc} {getattr(exc, 'orig', '')}".lower()
+    return (
+        "ck_appointments_status" in evidence
+        or "ck_appointments_booking_source" in evidence
+    )
+
+
 def _translate_slot_integrity_error(db: Session, exc: IntegrityError) -> None:
     """Rollback, then translate a slot unique-violation to a structured 409."""
     db.rollback()
@@ -353,6 +301,12 @@ def _translate_slot_integrity_error(db: Session, exc: IntegrityError) -> None:
             409,
             "APPOINTMENT_SLOT_CONFLICT",
             "يوجد تضارب في المواعيد: تم حجز هذا التوقيت مع الخبير للتو. يرجى اختيار وقت آخر.",
+        ) from exc
+    if _is_appointment_check_violation(exc):
+        raise http_error(
+            422,
+            "APPOINTMENT_INVALID_VALUE",
+            "قيمة غير صالحة في بيانات الحجز (الحالة أو مصدر الحجز).",
         ) from exc
     raise exc
 
@@ -613,12 +567,33 @@ def _get_manageable_appointment(
         raise HTTPException(status_code=404, detail="الحجز غير موجود")
     return appointment
 
-def _ensure_existing_barber(db: Session, barber_id: int | None):
+def _ensure_existing_barber(
+    db: Session, barber_id: int | None, *, allow_assistant: bool = False
+):
+    """Resolve an assignable employee, or explain why they are not one.
+
+    Existence alone used to be enough, so an appointment could be assigned to
+    a cashier or an accountant -- a chair with no service behind it. Same rule
+    the fast walk-in already enforced, now shared by every assignment path.
+    """
     if not barber_id:
         return None
     barber = db.query(Employee).filter(Employee.id == barber_id).first()
     if not barber:
         raise HTTPException(status_code=404, detail="الخبير غير موجود")
+    if not getattr(barber, "is_active", True):
+        raise HTTPException(
+            status_code=400,
+            detail="الموظف المحدد غير نشط ولا يمكن إسناد الموعد إليه",
+        )
+    allowed_titles = list(SERVICE_PROVIDER_JOB_TITLES)
+    if allow_assistant:
+        allowed_titles.append("barber_assistant")
+    if str(barber.job_title or "").strip().lower() not in allowed_titles:
+        raise HTTPException(
+            status_code=400,
+            detail="الموظف المحدد لا يمكنه تقديم الخدمات",
+        )
     return barber
 
 def _generate_invoice_no(db: Session) -> str:
@@ -650,50 +625,12 @@ def _apply_appointment_date_filter(
     start_date: date | None,
     end_date: date | None,
 ):
-    """One date-range vocabulary shared by the list and the summary.
+    """Delegate to the one date-range vocabulary (APPT-12).
 
-    The board's presets reached the API as `tomorrow` / `this_week` / `all`,
-    but only `today` and `custom` were understood here: the backend returned
-    the whole table and the browser filtered it. Presets now resolve against
-    the salon clock, and an unknown value is a 422 instead of a silent
-    full-table scan.
+    The list and the summary used to carry a copy of this resolver next to the
+    shared service, so a preset fixed in one place stayed wrong in the other.
     """
-    today = salon_now().date()
-    if date_filter in (None, "", "all"):
-        return query
-    if date_filter == "today":
-        return query.filter(Appointment.appointment_date == today)
-    if date_filter == "tomorrow":
-        return query.filter(Appointment.appointment_date == today + timedelta(days=1))
-    if date_filter == "after_tomorrow":
-        return query.filter(Appointment.appointment_date == today + timedelta(days=2))
-    if date_filter == "this_week":
-        return query.filter(
-            Appointment.appointment_date >= today,
-            Appointment.appointment_date <= today + timedelta(days=7),
-        )
-    if date_filter == "custom":
-        if not start_date or not end_date:
-            raise http_error(
-                422,
-                "INVALID_DATE_RANGE",
-                "النطاق المخصص يتطلب تاريخ بداية ونهاية.",
-            )
-        if end_date < start_date:
-            raise http_error(
-                422,
-                "INVALID_DATE_RANGE",
-                "تاريخ النهاية يجب أن يكون بعد تاريخ البداية.",
-            )
-        return query.filter(
-            Appointment.appointment_date >= start_date,
-            Appointment.appointment_date <= end_date,
-        )
-    raise http_error(
-        422,
-        "INVALID_DATE_FILTER",
-        f"قيمة تاريخ غير مدعومة: {date_filter}",
-    )
+    return apply_appointment_date_filter(query, date_filter, start_date, end_date)
 
 
 @router.get("", response_model=Union[list[AppointmentRead], AppointmentListEnvelope])
@@ -842,17 +779,16 @@ def appointments_summary(
         .group_by(Appointment.status)
         .all()
     )
-    by_status = {str(row_status or "unknown"): int(count) for row_status, count in rows}
+    # Fold legacy aliases into the canonical vocabulary before counting, so
+    # `in-service` and `in_progress` cannot appear as two different buckets.
+    by_status: dict[str, int] = {}
+    for row_status, count in rows:
+        key = canonical_status(row_status) or "unknown"
+        by_status[key] = by_status.get(key, 0) + int(count)
     now = salon_now()
-    waiting_statuses = ("pending", "confirmed", "waiting")
-    reception_statuses = (
-        "in_progress",
-        "in-service",
-        "ready_for_payment",
-        "ready_for_pos",
-        "completed",
-    )
-    closed_statuses = ("done", "cancelled", "auto_cancelled", "no_show")
+    waiting_statuses = tuple(EARLY_STATUSES)
+    reception_statuses = tuple(OPEN_STATUSES - EARLY_STATUSES)
+    closed_statuses = tuple(CANCELLED_STATUSES | {"done"})
 
     # Capacity/board utilization for a concrete single day: real working
     # hours x active providers (capped by chairs), against booked minutes.
@@ -921,7 +857,9 @@ def appointments_summary(
         ).count(),
         waiting=sum(by_status.get(s, 0) for s in waiting_statuses),
         at_reception=sum(by_status.get(s, 0) for s in reception_statuses),
-        cancelled=by_status.get("cancelled", 0) + by_status.get("auto_cancelled", 0),
+        # Same released family the board and the slot predicate use, so a
+        # no-show is not counted as open on one surface and closed on another.
+        cancelled=sum(by_status.get(s, 0) for s in CANCELLED_STATUSES),
         late=base.filter(
             Appointment.appointment_date == now.date(),
             Appointment.appointment_time < now.time(),
@@ -967,27 +905,17 @@ def list_ready_appointments(db: Session = Depends(get_db), current_user: User = 
             return []
         query = query.filter(Appointment.barber_id == barber_id)
 
-    # Repair legacy empty sessions instead of showing them as payable. A
-    # session with no active service rows cannot produce an invoice: the POS
-    # loads an empty cart and the cashier is stuck on a "ready" card that has
-    # nothing to charge. Returning it to the reception queue is the safe repair
-    # (the appointment and its customer are preserved), and `waiting` puts it
-    # back in front of reception where the services can be added.
-    rows = query.all()
-    repaired = False
-    payable = []
-    for row in rows:
-        has_active_service = any(
-            svc.is_active is not False for svc in (row.services or [])
-        )
-        if has_active_service:
-            payable.append(row)
-            continue
-        row.status = "waiting"
-        repaired = True
-    if repaired:
-        db.commit()
-
+    # Read-only: a session with no active service rows cannot produce an
+    # invoice (the POS would open an empty cart), so it is hidden here. It
+    # used to be repaired in place by this GET -- a read endpoint mutating
+    # appointments for every viewer, including barbers. The repair now runs in
+    # the scheduled maintenance sweep
+    # (`appointment_expiry_service.repair_unpayable_ready_appointments`).
+    payable = [
+        row
+        for row in query.all()
+        if any(svc.is_active is not False for svc in (row.services or []))
+    ]
     return [appointment_to_read(db, row) for row in payable]
 
 @router.get("/by-barber", response_model=List[BarberAppointmentsResponse])
@@ -997,16 +925,36 @@ def get_appointments_by_barber(
     current_user: User = Depends(require_any_staff),
 ):
     query_date = target_date or salon_now().date()
+
+    # A barber sees only their own chair (APPT-20), exactly like the flat list
+    # and the reception board: this endpoint returned the whole salon's day --
+    # customer names and phones included -- to every barber.
+    barber_scope: int | None = None
+    if getattr(current_user, "role", None) == "barber":
+        barber_scope = getattr(current_user, "barber_id", None) or getattr(
+            current_user, "employee_id", None
+        )
+        if not barber_scope:
+            return []
+
     # Every service-providing title owns appointments (colour and skin
     # specialists included) and assistants accompany their barber's column.
-    barbers = db.query(Employee).filter(
+    barbers_query = db.query(Employee).filter(
         Employee.is_active == True,
         Employee.job_title.in_(list(SERVICE_PROVIDER_JOB_TITLES) + ["barber_assistant"]),
-    ).all()
-    
-    appointments = db.query(Appointment).options(*appointment_eager_options()).filter(
+    )
+    if barber_scope is not None:
+        barbers_query = barbers_query.filter(Employee.id == barber_scope)
+    barbers = barbers_query.all()
+
+    appointments_query = db.query(Appointment).options(*appointment_eager_options()).filter(
         Appointment.appointment_date == query_date
-    ).all()
+    )
+    if barber_scope is not None:
+        appointments_query = appointments_query.filter(
+            Appointment.barber_id == barber_scope
+        )
+    appointments = appointments_query.all()
     
     grouped = {}
     for barber in barbers:
@@ -1055,11 +1003,18 @@ def get_appointments_by_barber(
         
         stats = grouped[emp_id]["stats"]
         stats.total += 1
-        st = appt.status.lower()
-        if st == "in_progress": stats.in_progress += 1
-        elif st == "ready_for_payment": stats.ready_for_payment += 1
-        elif st in ["completed", "done"]: stats.completed += 1
-        elif st == "cancelled": stats.cancelled += 1
+        # Canonical vocabulary, shared with the board and the summary: the raw
+        # comparison counted only `cancelled` and missed auto-cancelled/
+        # no-show rows entirely.
+        st = canonical_status(appt.status)
+        if st == "in_progress":
+            stats.in_progress += 1
+        elif st == "ready_for_payment":
+            stats.ready_for_payment += 1
+        elif st in {"completed", "done"}:
+            stats.completed += 1
+        elif st in CANCELLED_STATUSES:
+            stats.cancelled += 1
         
         # Presence of any invoice, not just the first. `appt.invoices` is a
         # relationship on the already-loaded row, so this used to be another
@@ -1131,6 +1086,15 @@ def check_customer_duplicate(
         Appointment.appointment_date == date,
         holds_barber_time(),
     )
+    # The probe answers "does this customer already hold a chair?" with a
+    # time and an id; a barber may only ask about their own chair (APPT-20).
+    if current_user.role == "barber":
+        own_barber_id = getattr(current_user, "barber_id", None) or getattr(
+            current_user, "employee_id", None
+        )
+        if not own_barber_id:
+            return {"has_duplicate": False}
+        query = query.filter(Appointment.barber_id == own_barber_id)
     if exclude_id:
         query = query.filter(Appointment.id != exclude_id)
     
@@ -1148,33 +1112,77 @@ def check_customer_duplicate(
 def get_available_slots(
     barber_id: int,
     date: date,
+    duration_minutes: int = Query(
+        30,
+        ge=5,
+        le=720,
+        description="Total booking duration; a 90-minute service must not be offered a 30-minute gap",
+    ),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_any_staff),
 ):
     from app.services.booking_scheduler import get_available_slots_for_barber
 
+    if current_user.role == "barber":
+        own_barber_id = getattr(current_user, "barber_id", None) or getattr(
+            current_user, "employee_id", None
+        )
+        if own_barber_id != barber_id:
+            raise HTTPException(status_code=403, detail="ليس لديك صلاحية لعرض هذا الجدول")
+
     # The scheduler returns `["22:00", "22:30", ...]`; this form renders
     # `slot.time` / `slot.available`, so wrap rather than hand it the raw list.
-    slots = get_available_slots_for_barber(db, barber_id, date)
+    # Duration is the caller's booking length (it used to always be 30), and
+    # the scheduler drops slots that already passed today.
+    slots = get_available_slots_for_barber(
+        db, barber_id, date, total_duration_minutes=duration_minutes
+    )
     return [{"time": slot, "available": True} for slot in slots]
 
 @router.post("/cleanup-cancelled", status_code=status.HTTP_200_OK)
 def manual_cleanup_cancelled(
+    confirm: bool = Query(False, description="العملية نهائية: يجب تمرير true"),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_cashier_manager_owner),
+    # Destructive and irreversible: the desk runs the day, only the owner
+    # (or an admin) may wipe rows in bulk.
+    current_user: User = Depends(require_owner),
 ):
+    if not confirm:
+        raise HTTPException(
+            status_code=400,
+            detail="العملية نهائية ولا يمكن التراجع عنها: أرسل confirm=true للتأكيد",
+        )
     from app.services.cleanup_service import cleanup_old_cancelled_appointments
-    deleted_count = cleanup_old_cancelled_appointments(db)
-    return {"message": f"تم تنظيف قاعدة البيانات بنجاح. تم حذف {deleted_count} حجز ملغى قديم (أكثر من 30 يوم)."}
 
-@router.post("/auto-cancel-expired")
+    result = cleanup_old_cancelled_appointments(db)
+    log_activity(
+        db,
+        user_id=current_user.id,
+        action="CLEANUP_CANCELLED_APPOINTMENTS",
+        entity_type="Appointment",
+        description=(
+            f"deleted={result['deleted']} skipped={result['skipped']} "
+            "(cancelled > 30 days; rows with invoices/sessions/waitlist kept)"
+        ),
+    )
+    db.commit()
+    return {
+        "message": (
+            f"تم حذف {result['deleted']} حجز ملغى قديم (أكثر من 30 يوم)، "
+            f"وتخطّي {result['skipped']} مرتبط بفاتورة أو جلسة أو قائمة انتظار."
+        ),
+        **result,
+    }
+
+@router.post("/auto-cancel-expired", dependencies=[Depends(APPOINTMENT_WRITE_LIMIT)])
 def auto_cancel_expired_appointments(
     db: Session = Depends(get_db),
     # Same width as the manual cancel (DELETE /{id}) and create/update: a
     # cashier runs the desk, and this sweep only does what they may already do
     # by hand, bounded to expired bookings. Manager-only gate locked the till
-    # operator out with 403 on every board load.
-    current_user: User = Depends(require_cashier_manager_owner),
+    # operator out with 403 on every board load. The accountant is read/audit
+    # only, so the write gate (not the read alias) is the right one.
+    current_user: User = Depends(require_cashier_manager_owner_write),
 ):
     """Manual trigger for the expiry sweep.
 
@@ -1205,8 +1213,13 @@ def get_appointment(appointment_id: int, db: Session = Depends(get_db), current_
 
 # --- POST/PUT/PATCH/DELETE ENDPOINTS ---
 
-@router.post("", response_model=AppointmentRead, status_code=status.HTTP_201_CREATED)
-def create_appointment(payload: AppointmentCreate, db: Session = Depends(get_db), current_user: User = Depends(require_cashier_manager_owner)):
+@router.post(
+    "",
+    response_model=AppointmentRead,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(APPOINTMENT_WRITE_LIMIT)],
+)
+def create_appointment(payload: AppointmentCreate, db: Session = Depends(get_db), current_user: User = Depends(require_cashier_manager_owner_write)):
     if not db.query(Customer).filter(Customer.customer_id == payload.customer_id).first():
         raise HTTPException(status_code=404, detail="العميل غير موجود")
     _ensure_existing_barber(db, payload.barber_id)
@@ -1285,8 +1298,13 @@ def create_appointment(payload: AppointmentCreate, db: Session = Depends(get_db)
     )
     return appointment_to_read(db, appointment)
 
-@router.post("/fast-walkin", response_model=AppointmentRead, status_code=status.HTTP_201_CREATED)
-def create_fast_walkin(payload: AppointmentFastWalkinCreate, db: Session = Depends(get_db), current_user: User = Depends(require_cashier_manager_owner)):
+@router.post(
+    "/fast-walkin",
+    response_model=AppointmentRead,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(APPOINTMENT_WRITE_LIMIT)],
+)
+def create_fast_walkin(payload: AppointmentFastWalkinCreate, db: Session = Depends(get_db), current_user: User = Depends(require_cashier_manager_owner_write)):
     # Handle existing customer or create new one
     customer = None
     if payload.customer_id:
@@ -1415,14 +1433,9 @@ def create_fast_walkin(payload: AppointmentFastWalkinCreate, db: Session = Depen
             )
 
     elif assigned_barber_id:
-        chosen_barber = _ensure_existing_barber(db, assigned_barber_id)
-        if chosen_barber is not None and chosen_barber.job_title not in (
-            list(SERVICE_PROVIDER_JOB_TITLES) + ["barber_assistant"]
-        ):
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="الموظف المحدد لا يمكنه تقديم الخدمات",
-            )
+        # The profession gate now lives in `_ensure_existing_barber`; a
+        # walk-in may be taken by an assistant accompanying a barber.
+        _ensure_existing_barber(db, assigned_barber_id, allow_assistant=True)
         _ensure_available_slot(
             db,
             barber_id=assigned_barber_id,
@@ -1441,8 +1454,11 @@ def create_fast_walkin(payload: AppointmentFastWalkinCreate, db: Session = Depen
         appointment_time=appt_time,
         status=target_status,
         notes=(f"{payload.notes or ''}\n{auto_note}" if auto_note else payload.notes),
-        booking_source=payload.booking_source or "shop",
-        created_by_user_id=getattr(current_user, "id", None)
+        # A fast walk-in is a walk-in by definition; an older client sending
+        # the schema default "shop" must not relabel it.
+        booking_source="walk_in",
+        created_by_user_id=getattr(current_user, "id", None),
+        updated_by_user_id=getattr(current_user, "id", None),
     )
     db.add(appointment)
     try:
@@ -1467,6 +1483,23 @@ def create_fast_walkin(payload: AppointmentFastWalkinCreate, db: Session = Depen
             total_duration += (asvc.duration_snapshot_minutes or 0) * (asvc.quantity or 1)
         appointment.total_estimated_price = total_price
         appointment.total_estimated_duration_minutes = total_duration if total_duration > 0 else 30
+
+        # Same CREATE audit row the normal booking path writes, in the same
+        # transaction: without it a walk-in left no trace in activity_logs.
+        log_booking_change(
+            db,
+            appointment.id,
+            getattr(current_user, "id", None),
+            "CREATE",
+            new_val={
+                "customer_id": appointment.customer_id,
+                "barber_id": appointment.barber_id,
+                "date": str(appointment.appointment_date),
+                "time": str(appointment.appointment_time),
+                "status": appointment.status,
+                "booking_source": appointment.booking_source,
+            },
+        )
         db.commit()
     except IntegrityError as exc:
         _translate_slot_integrity_error(db, exc)
@@ -1480,12 +1513,16 @@ def create_fast_walkin(payload: AppointmentFastWalkinCreate, db: Session = Depen
     )
     return appointment_to_read(db, appointment)
 
-@router.put("/{appointment_id}", response_model=AppointmentRead)
+@router.put(
+    "/{appointment_id}",
+    response_model=AppointmentRead,
+    dependencies=[Depends(APPOINTMENT_WRITE_LIMIT)],
+)
 def update_appointment(
     appointment_id: int,
     payload: AppointmentUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_cashier_manager_owner),
+    current_user: User = Depends(require_cashier_manager_owner_write),
 ):
     appointment = _get_manageable_appointment(db, appointment_id)
     _ensure_appointment_version(db, appointment, payload.version)
@@ -1569,12 +1606,16 @@ def update_appointment(
     )
     return appointment_to_read(db, appointment)
 
-@router.patch("/{appointment_id}", response_model=AppointmentRead)
+@router.patch(
+    "/{appointment_id}",
+    response_model=AppointmentRead,
+    dependencies=[Depends(APPOINTMENT_WRITE_LIMIT)],
+)
 async def patch_appointment(
     appointment_id: int,
     payload: dict,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_cashier_manager_owner),
+    current_user: User = Depends(require_cashier_manager_owner_write),
 ):
     appointment = _get_manageable_appointment(db, appointment_id)
     if current_user.role == "accountant":
@@ -1613,6 +1654,14 @@ async def patch_appointment(
         payload["status"] = _canonical_status(p_status)
         _ensure_status_transition(original_status, payload["status"])
         _ensure_transition_permission(current_user, original_status, payload["status"])
+    # APPT-18: validate the source here too -- this free-form patch bypasses the
+    # Pydantic models, and an unknown value used to reach the DB CHECK as a 500.
+    for source_key in ("bookingSource", "booking_source"):
+        if payload.get(source_key) is not None:
+            try:
+                payload[source_key] = validate_booking_source(payload[source_key])
+            except ValueError as exc:
+                raise HTTPException(status_code=422, detail=str(exc)) from None
     p_date = payload.get("appointmentDate") or payload.get("appointment_date")
     p_time = payload.get("appointmentTime") or payload.get("appointment_time")
     p_barber = payload.get("employeeId") or payload.get("barber_id")
@@ -1709,7 +1758,17 @@ async def patch_appointment(
             
     if "services" in payload:
         _rebuild_appointment_services(db, appointment, payload["services"])
-        
+
+    # Keep the customer's no-show proxy symmetric on this path too (APPT-22).
+    if cancellation_count_delta(original_status, appointment.status):
+        customer = (
+            db.query(Customer)
+            .filter(Customer.customer_id == appointment.customer_id)
+            .first()
+        )
+        if customer:
+            apply_cancellation_count(customer, original_status, appointment.status)
+
     appointment.updated_by_user_id = getattr(current_user, "id", None)
     bump_appointment_version(appointment)
     from app.services.appointment_status_history import record_status_change
@@ -1733,8 +1792,13 @@ async def patch_appointment(
     )
     return appointment_to_read(db, appointment)
 
-@router.patch("/{appointment_id}/status", response_model=AppointmentRead)
-async def update_appointment_status(appointment_id: int, payload: AppointmentStatusUpdate, db: Session = Depends(get_db), current_user: User = Depends(require_any_staff)):
+@router.patch(
+    "/{appointment_id}/status",
+    response_model=AppointmentRead,
+    dependencies=[Depends(APPOINTMENT_STATUS_LIMIT)],
+)
+async def update_appointment_status(appointment_id: int, payload: AppointmentStatusUpdate, db: Session = Depends(get_db), current_user: User = Depends(require_appointment_status_writer)):
+    ensure_page_access(current_user, "/reception-board")
     appointment = db.query(Appointment).options(*appointment_eager_options()).filter(Appointment.id == appointment_id).first()
     if not appointment:
         raise HTTPException(status_code=404, detail="الحجز غير موجود")
@@ -1770,24 +1834,32 @@ async def update_appointment_status(appointment_id: int, payload: AppointmentSta
             exclude_appointment_id=appointment.id,
         )
 
-    if new_status == "cancelled" and old_status != "cancelled":
+    reason = getattr(payload, "cancellation_reason", None)
+    # Symmetric counter: +1 entering the released family, -1 on Undo, 0 for a
+    # move inside it. The old `+= 1` left the penalty behind after an undo and
+    # double-counted a cancel of an already-cancelled row.
+    delta = cancellation_count_delta(old_status, new_status)
+    entering_cancel = (
+        new_status == "cancelled" and canonical_status(old_status) != "cancelled"
+    )
+    if delta or entering_cancel:
         customer = db.query(Customer).filter(Customer.customer_id == appointment.customer_id).first()
         if customer:
-            customer.cancellation_count += 1
-            
-            # Archive the cancellation in the history log
-            from app.models.customer_cancellation_log import CustomerCancellationLog
-            cancellation_log = CustomerCancellationLog(
-                customer_id=customer.customer_id,
-                appointment_id=appointment.id,
-                reason=getattr(payload, "cancellation_reason", None) or (payload.get("cancellation_reason") if isinstance(payload, dict) else None),
-                cancelled_by_user_id=current_user.id
-            )
-            db.add(cancellation_log)
-            
-        reason = getattr(payload, "cancellation_reason", None) or (payload.get("cancellation_reason") if isinstance(payload, dict) else None)
-        if reason:
-            appointment.cancellation_reason = reason
+            if delta:
+                apply_cancellation_count(customer, old_status, new_status)
+            if entering_cancel:
+                # Archive the cancellation in the history log
+                from app.models.customer_cancellation_log import CustomerCancellationLog
+                cancellation_log = CustomerCancellationLog(
+                    customer_id=customer.customer_id,
+                    appointment_id=appointment.id,
+                    reason=reason,
+                    cancelled_by_user_id=current_user.id,
+                )
+                db.add(cancellation_log)
+
+    if entering_cancel and reason:
+        appointment.cancellation_reason = reason
 
     appointment.status = new_status
     appointment.updated_by_user_id = getattr(current_user, "id", None)
@@ -1865,12 +1937,16 @@ def get_appointment_status_history(appointment_id: int, db: Session = Depends(ge
     return result
 
 
-@router.patch("/{appointment_id}/assign-barber", response_model=AppointmentRead)
+@router.patch(
+    "/{appointment_id}/assign-barber",
+    response_model=AppointmentRead,
+    dependencies=[Depends(APPOINTMENT_WRITE_LIMIT)],
+)
 async def assign_barber_to_appointment(
     appointment_id: int,
     payload: AppointmentAssignBarberPayload,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_cashier_manager_owner),
+    current_user: User = Depends(require_cashier_manager_owner_write),
 ):
     appointment = _get_manageable_appointment(db, appointment_id)
     _ensure_existing_barber(db, payload.employee_id)
@@ -1908,11 +1984,15 @@ async def assign_barber_to_appointment(
     )
     return appointment_to_read(db, appointment)
 
-@router.delete("/{appointment_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{appointment_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(APPOINTMENT_WRITE_LIMIT)],
+)
 def delete_appointment(
     appointment_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_cashier_manager_owner),
+    current_user: User = Depends(require_cashier_manager_owner_write),
 ):
     appointment = _get_manageable_appointment(db, appointment_id)
     if appointment.invoices:
@@ -1928,12 +2008,15 @@ def delete_appointment(
     deleted_appointment_id = appointment.id
     deleted_barber_id = appointment.barber_id
     deleted_customer_id = appointment.customer_id
+    previous_status = appointment.status
     appointment.status = "cancelled"
     appointment.cancellation_reason = "Deleted via API/UI"
     bump_appointment_version(appointment)
     customer = db.query(Customer).filter(Customer.customer_id == appointment.customer_id).first()
     if customer:
-        customer.cancellation_count += 1
+        # Same symmetric delta as the status endpoint: deleting a row that was
+        # already released must not add a second penalty.
+        apply_cancellation_count(customer, previous_status, "cancelled")
     db.commit()
     _publish_appointment_event(
         "appointment_updated",

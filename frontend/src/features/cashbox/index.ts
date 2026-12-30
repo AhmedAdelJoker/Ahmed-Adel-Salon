@@ -1,6 +1,7 @@
 export * from "@/features/cashbox/utils/cashboxHelpers";
 export * from "@/features/cashbox/utils/cashboxAccess";
 export * from "@/features/cashbox/hooks/useCashbox";
+export { CASHBOX_PAGE_SIZE } from "@/features/cashbox/hooks/useCashbox";
 export * from "@/features/cashbox/hooks/useCashboxMonthly";
 
 // Re-exported so consumers use the feature's public API instead of
@@ -15,3 +16,14 @@ export { CashboxMonthlyReport } from "@/features/cashbox/components/CashboxMonth
 export { CashboxSkeleton } from "@/features/cashbox/components/CashboxSkeleton";
 export { MonthRail, MonthRailEmpty } from "@/features/cashbox/components/MonthRail";
 export { VaultScopeSwitcher } from "@/features/cashbox/components/VaultScopeSwitcher";
+export { TransactionError, LedgerLoading } from "@/features/cashbox/components/JournalStates";
+export { VoidTransactionDialog } from "@/features/cashbox/components/dialogs/VoidTransactionDialog";
+export { ViewTransactionDialog } from "@/features/cashbox/components/dialogs/ViewTransactionDialog";
+export { CashboxOverviewTab } from "@/features/cashbox/components/CashboxOverviewTab";
+export { CashboxLedgerTab } from "@/features/cashbox/components/CashboxLedgerTab";
+export { CashEntryDialog } from "@/features/cashbox/components/dialogs/CashEntryDialog";
+export {
+  LazyCashboxOverviewTab,
+  LazyCashboxLedgerTab,
+  LazyCashboxMonthlyReport,
+} from "@/features/cashbox/components/lazyTabs";

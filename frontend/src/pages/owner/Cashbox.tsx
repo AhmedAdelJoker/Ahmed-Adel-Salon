@@ -1,71 +1,51 @@
-import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import "@/features/cashbox/styles/cashbox.css";
 import {
-  AlertTriangle,
-  Archive,
   ArrowDownCircle,
   ArrowUpCircle,
   BookOpen,
   CalendarDays,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  Clock,
   Download,
-  Eye,
-  EyeOff,
   FileSpreadsheet,
-  FileText,
   LayoutDashboard,
   RefreshCw,
   Scale,
-  Users,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { formatCurrency, cn } from "@/lib/core/utils";
+import { cn } from "@/lib/core/utils";
 import { PageShell } from "@/components/shared/PageShell";
 import { SavedViewsMenu } from "@/features/operational-reports";
 import {
-  CashboxCharts,
-  CashboxJournal,
-  CashboxMonthlyReport,
   useCashboxMonthly,
-  CashboxHero,
-  NeedsAttention,
-  CashboxInsights,
-  FullWidthFilterBar,
   CashboxSkeleton,
-  MonthRail,
-  MonthRailEmpty,
-  VaultScopeSwitcher,
   useCashbox,
+  CASHBOX_PAGE_SIZE,
   canOperateCashbox,
-  cashSettlementHrefForTransaction,
   formatDateTimeLocal,
+  formatSalonDateTime,
   formatMonthLabel,
-  isVoided,
   monthKey,
-  getCreator,
-  getRoleMeta,
-  getLinkedEntity,
-  TYPE_LABEL_KEYS,
   getPaymentLabel,
   getTypeLabel,
+  VoidTransactionDialog,
+  ViewTransactionDialog,
+  LazyCashboxOverviewTab,
+  LazyCashboxLedgerTab,
+  LazyCashboxMonthlyReport,
+  LedgerLoading,
+  CashEntryDialog,
   type VaultPeriod,
 } from "@/features/cashbox";
 import type { Transaction, CashboxListParams, CashboxAnomaly } from "@/types/cashbox";
 import cashboxService from "@/services/cashboxService";
-import { staticURL } from "@/services/api";
 import { currencyLabel } from "@/lib/core/currency";
 import { buildA4Sheet, escapeHtml, printA4Document, printMoney } from "@/lib/print/a4";
 import { salonDayKey } from "@/lib/format/salonTime";
@@ -86,10 +66,12 @@ export default function Cashbox() {
   const { t, i18n } = useTranslation("owner");
   const isRtl = i18n.language === "ar";
   const [searchParams, setSearchParams] = useSearchParams();
-  const navigate = useNavigate();
   const { user } = useAuth();
   const canOperate = canOperateCashbox(user?.role);
   const canViewSettlement = ["owner", "admin", "accountant"].includes(String(user?.role ?? "").toLowerCase());
+  // The monthly approve endpoint requires an approver role (admin/owner/
+  // manager); the UI disables the CTA for everyone else instead of a 403 toast.
+  const canApproveMonth = ["owner", "admin", "manager"].includes(String(user?.role ?? "").toLowerCase());
 
   const initialMonth = useMemo(() => {
     const [year, month] = salonDayKey(new Date()).split("-").map(Number);
@@ -154,7 +136,7 @@ export default function Cashbox() {
     voidTransaction,
     downloadReceipt,
     scopeRange,
-  } = useCashbox({ pageSize: 20, ledgerMonth });
+  } = useCashbox({ pageSize: CASHBOX_PAGE_SIZE, ledgerMonth });
 
   // Unified scope: picking a month anywhere (rail, monthly report) anchors
   // the whole page to that month instead of silently forking a second window.
@@ -358,14 +340,14 @@ export default function Cashbox() {
     const rows = selected
       .map(
         (tx) =>
-          `<tr><td>${escapeHtml(tx.transaction_no || `#${tx.id}`)}</td><td>${escapeHtml(formatDateTimeLocal(tx.transaction_date ?? tx.created_at))}</td><td>${escapeHtml(getTypeLabel(tx.type, t))}</td><td>${escapeHtml(getPaymentLabel(tx.payment_method, t))}</td><td>${escapeHtml(printMoney(tx.direction === "in" ? tx.amount : -tx.amount))}</td><td>${escapeHtml(tx.balance_after != null ? printMoney(tx.balance_after) : "—")}</td><td>${escapeHtml(tx.recipient_name || "")}</td></tr>`,
+          `<tr><td>${escapeHtml(tx.transaction_no || `#${tx.id}`)}</td><td>${escapeHtml(formatSalonDateTime(tx.transaction_date ?? tx.created_at))}</td><td>${escapeHtml(getTypeLabel(tx.type, t))}</td><td>${escapeHtml(getPaymentLabel(tx.payment_method, t))}</td><td>${escapeHtml(printMoney(tx.direction === "in" ? tx.amount : -tx.amount))}</td><td>${escapeHtml(tx.balance_after != null ? printMoney(tx.balance_after) : "—")}</td><td>${escapeHtml(tx.recipient_name || "")}</td></tr>`,
       )
       .join("");
     const body = `<p><b>${escapeHtml(t("cashbox.selectedMovements", { count: selected.length }))}</b> · ${escapeHtml(scopeLabel)}</p><table><thead><tr><th>${escapeHtml(t("cashbox.colMovement"))}</th><th>${escapeHtml(t("cashbox.colTime"))}</th><th>${escapeHtml(t("cashbox.typeLabel"))}</th><th>${escapeHtml(t("cashbox.colMethod"))}</th><th>${escapeHtml(t("cashbox.colAmount"))}</th><th>${escapeHtml(t("cashbox.balanceAfter"))}</th><th>${escapeHtml(t("cashbox.recipient"))}</th></tr></thead><tbody>${rows}</tbody></table>`;
     printA4Document(
       buildA4Sheet({
         title: t("cashbox.printSelectedTitle"),
-        meta: `${scopeLabel} · ${formatDateTimeLocal(new Date().toISOString())}`,
+        meta: `${scopeLabel} · ${formatSalonDateTime(new Date().toISOString())}`,
         body,
         locale: i18n.language,
         direction: isRtl ? "rtl" : "ltr",
@@ -627,212 +609,84 @@ export default function Cashbox() {
         </TabsList>
 
         <TabsContent value="overview" className="space-y-4">
-          {error ? (
-            <div role="alert" className="flex flex-col items-center gap-3 rounded-2xl border border-danger-line bg-danger-bg px-6 py-8 text-center sm:flex-row sm:justify-between">
-              <div className="flex min-w-0 items-center gap-3 text-start">
-                <div aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-danger-line bg-raised text-danger-content">
-                  <AlertTriangle size={22} strokeWidth={2} />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-base font-black text-danger-content">{t("cashbox.loadError")}</p>
-                  <p className="mt-1 max-w-md text-xs font-bold text-danger-content/90">{error}</p>
-                </div>
-              </div>
-              <Button variant="danger" size="sm" onClick={() => void refresh()} className="gap-2 rounded-xl px-4">
-                <RefreshCw size={14} aria-hidden /> {t("cashbox.retry")}
-              </Button>
-            </div>
-          ) : (
-            <>
-              <NeedsAttention />
-              <CashboxHero summary={summary} drawer={drawer} loading={statsLoading || refreshing} periodLabel={scopeLabel} />
-            </>
-          )}
-
-          {!error && (
-            <div className="grid grid-cols-1 gap-4 xl:grid-cols-5">
-              <div className="min-w-0 xl:col-span-3">
-                <CashboxCharts trend={trend} />
-              </div>
-              <div className="min-w-0 xl:col-span-2">
-                <CashboxInsights insights={insights} loading={insightsLoading} onInspect={inspectAnomaly} />
-              </div>
-            </div>
-          )}
-
-          <section aria-label={t("cashbox.recentMovements")} className="space-y-3">
-            <div className="flex items-end justify-between gap-3">
-              <div className="min-w-0">
-                <h2 className="text-lg font-black text-content">{t("cashbox.recentMovements")}</h2>
-                <p className="mt-0.5 text-xs font-bold text-content-secondary">{t("cashbox.recentMovementsHint")}</p>
-              </div>
-              <Button variant="ghost" size="sm" onClick={() => setActiveTab("ledger")} className="h-10 shrink-0 gap-1 rounded-xl px-3 text-xs font-bold text-content-accent">
-                {t("cashbox.viewAll")} <ChevronLeft size={14} aria-hidden className={isRtl ? "rotate-180" : ""} />
-              </Button>
-            </div>
-            {transactionsError ? (
-              <TransactionError message={transactionsError} onRetry={() => void refresh()} />
-            ) : transactionsLoading && transactions.length === 0 ? (
-              <LedgerLoading label={t("inventory.loading")} />
-            ) : (
-              <div aria-busy={transactionsLoading || undefined}>
-                <CashboxJournal
-                  rows={transactions.slice(0, 5)}
-                  onView={(row) => { setViewTx(row); setIsViewOpen(true); }}
-                  onPrint={downloadReceipt}
-                  onVoid={openVoidDialog}
-                  showSettlementLink={canViewSettlement}
-                  onPrintSelected={printSelectedMovements}
-                />
-              </div>
-            )}
-          </section>
+          <Suspense fallback={<LedgerLoading label={t("inventory.loading")} />}>
+          <LazyCashboxOverviewTab
+            error={error}
+            refresh={refresh}
+            summary={summary}
+            drawer={drawer}
+            loading={statsLoading || refreshing}
+            scopeLabel={scopeLabel}
+            trend={trend}
+            insights={insights}
+            insightsLoading={insightsLoading}
+            onInspect={inspectAnomaly}
+            transactions={transactions}
+            transactionsError={transactionsError}
+            transactionsLoading={transactionsLoading}
+            onView={(row) => { setViewTx(row); setIsViewOpen(true); }}
+            onPrint={downloadReceipt}
+            onVoid={openVoidDialog}
+            canViewSettlement={canViewSettlement}
+            onPrintSelected={printSelectedMovements}
+            onViewAll={() => setActiveTab("ledger")}
+            isRtl={isRtl}
+          />
+          </Suspense>
         </TabsContent>
 
         <TabsContent value="ledger" className="space-y-3">
-          <section aria-label={t("cashbox.ledgerTitle")} className="space-y-3">
-            <div className="min-w-0">
-              <h2 className="text-lg font-black text-content">{t("cashbox.ledgerTitle")}</h2>
-              <p className="mt-0.5 text-xs font-bold text-content-secondary">{t("cashbox.ledgerSubtitle")}</p>
-            </div>
-
-            <section aria-label={t("cashbox.ledgerMonthTitle")} className="rounded-2xl border border-line bg-raised p-3 shadow-soft sm:p-4">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <h3 className="text-sm font-black text-content">{t("cashbox.ledgerMonthTitle")}</h3>
-                  <p className="mt-1 text-[11px] font-bold leading-relaxed text-content-secondary">
-                    {ledgerScope === "current" ? t("cashbox.ledgerCurrentYearHint", { year: monthly.currentYear }) : t("cashbox.ledgerArchiveHint")}
-                  </p>
-                </div>
-                <span className="rounded-lg bg-accent-subtle px-3 py-1.5 text-[11px] font-black text-content-accent">
-                  {formatMonthLabel(ledgerMonth.year, ledgerMonth.month, i18n.language)}
-                </span>
-              </div>
-
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                <VaultScopeSwitcher
-                  scope={ledgerScope}
-                  onScopeChange={selectLedgerScope}
-                  currentYear={monthly.currentYear}
-                  archiveYears={archiveYears}
-                  archiveYear={visibleArchiveYear}
-                  onArchiveYearChange={selectArchiveYear}
-                  labels={{
-                    group: t("cashbox.ledgerScopeLabel"),
-                    currentYear: t("cashbox.ledgerCurrentYear", { year: monthly.currentYear }),
-                    archive: t("cashbox.ledgerArchive"),
-                    archiveYear: t("cashbox.ledgerArchiveYear"),
-                  }}
-                />
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={jumpToCurrentMonth}
-                    className="h-10 gap-1.5 rounded-xl px-3 text-xs font-bold text-content-accent"
-                  >
-                    <CalendarDays size={13} aria-hidden /> {t("cashbox.ledgerCurrentMonth")}
-                  </Button>
-                  {hasEmptyMonths ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      aria-pressed={!showEmptyMonths}
-                      onClick={() => setShowEmptyMonths((value) => !value)}
-                      className="h-10 gap-1.5 rounded-xl px-3 text-xs font-bold text-content-secondary"
-                    >
-                      {showEmptyMonths ? <EyeOff size={13} aria-hidden /> : <Eye size={13} aria-hidden />}
-                      {showEmptyMonths ? t("cashbox.ledgerEmptyMonthsHide") : t("cashbox.ledgerEmptyMonthsShow")}
-                    </Button>
-                  ) : null}
-                </div>
-              </div>
-
-              {monthly.firstDataDate ? (
-                <p className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] font-bold text-content-tertiary">
-                  <Archive size={12} aria-hidden /> {t("cashbox.ledgerArchiveSince", { date: monthly.firstDataDate })}
-                </p>
-              ) : null}
-
-              <div className="mt-3">
-                {visibleLedgerMonths.length > 0 ? (
-                  <MonthRail
-                    months={visibleLedgerMonths}
-                    selectedKey={ledgerMonthKey}
-                    onSelect={selectLedgerMonth}
-                    language={i18n.language}
-                    approvedLabel={t("cashbox.ledgerApprovedMonth")}
-                    emptyLabel={t("cashbox.monthlyEmpty")}
-                    movementsLabel={(count) => t("cashbox.monthlyMovements", { count })}
-                    groupLabel={t("cashbox.ledgerMonthTitle")}
-                    currentMonth={initialMonth}
-                    currentLabel={t("cashbox.ledgerCurrentMonthMark")}
-                  />
-                ) : (
-                  <MonthRailEmpty label={t("cashbox.ledgerNoMonths")} />
-                )}
-              </div>
-            </section>
-
-            <FullWidthFilterBar
-              searchTerm={searchTerm}
-              setSearchTerm={setSearchTerm}
-              direction={direction}
-              setDirection={setDirection}
-              paymentMethod={paymentMethod}
-              setPaymentMethod={setPaymentMethod}
-              typeFilter={typeFilter}
-              setTypeFilter={setTypeFilter}
-              totalCount={totalCount}
-              hasActiveFilters={hasActiveFilters}
-              onClear={clearFilters}
-              TYPE_LABEL_KEYS={TYPE_LABEL_KEYS}
-            />
-
-            {transactionsError ? (
-              <TransactionError message={transactionsError} onRetry={() => void refresh()} />
-            ) : transactionsLoading && transactions.length === 0 ? (
-              <LedgerLoading label={t("inventory.loading")} />
-            ) : (
-              <div id="cashbox-ledger" className="min-w-0 space-y-3 scroll-mt-6" aria-busy={transactionsLoading || undefined}>
-                <CashboxJournal rows={transactions} onView={(row) => { setViewTx(row); setIsViewOpen(true); }} onPrint={downloadReceipt} onVoid={openVoidDialog} showSettlementLink={canViewSettlement} onPrintSelected={printSelectedMovements} />
-
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-raised px-4 py-3 shadow-soft">
-                  <span className="font-mono text-sm font-bold tabular-nums text-content-secondary">
-                    {t("cashbox.pageOf", { page: currentPage, total: totalPages, movements: totalCount })}
-                  </span>
-                  <div className="flex gap-2">
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      className="h-10 w-10 rounded-xl"
-                      disabled={currentPage === 1}
-                      onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
-                      aria-label={t("cashbox.prevPage")}
-                    >
-                      {isRtl ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      className="h-10 w-10 rounded-xl"
-                      disabled={currentPage >= totalPages}
-                      onClick={() => setCurrentPage((page) => Math.min(totalPages, page + 1))}
-                      aria-label={t("cashbox.nextPage")}
-                    >
-                      {isRtl ? <ChevronLeft size={14} /> : <ChevronRight size={14} />}
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            )}
-          </section>
+          <Suspense fallback={<LedgerLoading label={t("inventory.loading")} />}>
+          <LazyCashboxLedgerTab
+            ledgerMonth={ledgerMonth}
+            ledgerScope={ledgerScope}
+            ledgerMonthKey={ledgerMonthKey}
+            initialMonth={initialMonth}
+            archiveYears={archiveYears}
+            visibleArchiveYear={visibleArchiveYear}
+            visibleLedgerMonths={visibleLedgerMonths}
+            hasEmptyMonths={hasEmptyMonths}
+            showEmptyMonths={showEmptyMonths}
+            setShowEmptyMonths={setShowEmptyMonths}
+            selectLedgerMonth={selectLedgerMonth}
+            selectLedgerScope={selectLedgerScope}
+            selectArchiveYear={selectArchiveYear}
+            jumpToCurrentMonth={jumpToCurrentMonth}
+            currentYear={monthly.currentYear}
+            firstDataDate={monthly.firstDataDate}
+            monthsError={monthly.monthsError}
+            onRetryMonths={monthly.refetchMonths}
+            searchTerm={searchTerm}
+            setSearchTerm={setSearchTerm}
+            direction={direction}
+            setDirection={setDirection}
+            paymentMethod={paymentMethod}
+            setPaymentMethod={setPaymentMethod}
+            typeFilter={typeFilter}
+            setTypeFilter={setTypeFilter}
+            totalCount={totalCount}
+            hasActiveFilters={hasActiveFilters}
+            clearFilters={clearFilters}
+            transactions={transactions}
+            transactionsError={transactionsError}
+            transactionsLoading={transactionsLoading}
+            refresh={refresh}
+            onView={(row) => { setViewTx(row); setIsViewOpen(true); }}
+            onPrint={downloadReceipt}
+            onVoid={openVoidDialog}
+            canViewSettlement={canViewSettlement}
+            onPrintSelected={printSelectedMovements}
+            currentPage={currentPage}
+            setCurrentPage={setCurrentPage}
+            totalPages={totalPages}
+            isRtl={isRtl}
+          />
+          </Suspense>
         </TabsContent>
 
         <TabsContent value="monthly" className="space-y-4">
-          <CashboxMonthlyReport
+          <Suspense fallback={<LedgerLoading label={t("inventory.loading")} />}>
+          <LazyCashboxMonthlyReport
             months={monthly.months}
             selected={monthly.selected}
             selectedKey={monthly.selectedKey}
@@ -846,6 +700,9 @@ export default function Cashbox() {
             onOlder={monthly.goOlder}
             onNewer={monthly.goNewer}
             onApprove={monthly.approve}
+            canApprove={canApproveMonth}
+            monthsError={monthly.monthsError}
+            onRetryMonths={monthly.refetchMonths}
             onViewTransactions={(start) => {
               const [year, month] = start.split("-").map(Number);
               clearFilters();
@@ -854,247 +711,48 @@ export default function Cashbox() {
             }}
             onRetry={() => void monthly.refresh()}
           />
+          </Suspense>
         </TabsContent>
       </Tabs>
 
-      <Dialog open={voidTx !== null} onOpenChange={(open) => { if (!open && !voidBusy) setVoidTx(null); }}>
-        <DialogContent className="max-w-md rounded-2xl bg-raised p-0">
-          <DialogHeader className="border-b border-line p-5 pb-4">
-            <DialogTitle className="flex items-center gap-2 text-base font-black text-content">
-              <AlertTriangle size={18} className="text-danger" aria-hidden />
-              {t("cashbox.voidTitle")}
-            </DialogTitle>
-            <DialogDescription className="text-xs font-bold leading-relaxed text-content-secondary">
-              {voidTx ? `${voidTx.transaction_no || `#${voidTx.id}`} · ${formatCurrency(voidTx.amount)}` : ""}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-2 p-5">
-            <Label htmlFor="cashbox-void-reason" className="text-xs font-black text-content">{t("cashbox.voidReasonLabel")}</Label>
-            <textarea
-              id="cashbox-void-reason"
-              value={voidReason}
-              onChange={(event) => setVoidReason(event.target.value)}
-              placeholder={t("cashbox.voidReasonPh")}
-              rows={3}
-              autoFocus
-              aria-invalid={voidReason.trim().length > 0 && voidReason.trim().length < 3}
-              className="w-full rounded-xl border border-line bg-sunken/40 px-3 py-2.5 text-sm font-bold text-content outline-none focus:border-accent"
-            />
-          </div>
-          <DialogFooter className="gap-2 border-t border-line bg-sunken/40 p-4">
-            <Button variant="outline" onClick={() => setVoidTx(null)} disabled={voidBusy} className="h-11 flex-1 rounded-xl font-black">
-              {t("cashbox.close")}
-            </Button>
-            <Button variant="danger" onClick={() => void confirmVoid()} disabled={voidBusy || voidReason.trim().length < 3} className="h-11 flex-1 rounded-xl font-black">
-              {t("cashbox.voidConfirm")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <VoidTransactionDialog
+        open={voidTx !== null}
+        onOpenChange={(open) => { if (!open && !voidBusy) setVoidTx(null); }}
+        transaction={voidTx}
+        reason={voidReason}
+        onReasonChange={setVoidReason}
+        busy={voidBusy}
+        onConfirm={() => void confirmVoid()}
+      />
 
-      <Dialog open={isViewOpen} onOpenChange={setIsViewOpen}>
-        <DialogContent className="flex max-h-[90vh] max-w-lg flex-col overflow-hidden rounded-2xl bg-raised p-0">
-          <DialogTitle className="sr-only">{t("cashbox.txDetails")}</DialogTitle>
-          <DialogDescription className="sr-only">{t("cashbox.txDetails")}</DialogDescription>
-          {viewTx ? (
-            (() => {
-              const creator = getCreator(viewTx);
-              const roleMeta = getRoleMeta(creator.role);
-              const linked = getLinkedEntity(viewTx);
-              const cleanNotes = viewTx.notes ?? "";
-              const recipient = viewTx.recipient_name;
-              const isIn = viewTx.direction === "in";
-              const txTypeLabel = getTypeLabel(viewTx.type, t);
-              const settlementDay = salonDayKey(viewTx.transaction_date ?? viewTx.created_at);
-              const settlementHref = canViewSettlement ? cashSettlementHrefForTransaction(viewTx) : undefined;
-              return (
-                <>
-                  <div className={cn("relative shrink-0 overflow-hidden border-b p-5", isIn ? "border-success-line bg-success-bg" : "border-danger-line bg-danger-bg")}>
-                    <div className="relative flex items-center gap-3">
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-line bg-raised shadow-sm">
-                        {isIn ? <ArrowUpCircle size={20} className="text-success-content" aria-hidden /> : <ArrowDownCircle size={20} className="text-danger-content" aria-hidden />}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="break-all font-mono text-sm font-bold tabular-nums text-content" dir="ltr">{viewTx.transaction_no || `#${viewTx.id}`}</div>
-                        <div className="truncate text-xs font-bold text-content-secondary">{txTypeLabel}</div>
-                      </div>
-                      <Badge variant={isIn ? "success" : "danger"} className="shrink-0 rounded-full px-3 py-1 text-[11px] font-black uppercase">
-                        {isIn ? t("cashbox.tabIn") : t("cashbox.tabOut")}
-                      </Badge>
-                    </div>
-                  </div>
-                  <div className="flex-1 space-y-4 overflow-y-auto p-5">
-                    <div className="flex items-center gap-3 rounded-xl border border-line bg-sunken/40 p-3">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-line bg-raised">
-                        {creator.avatar ? (
-                          <img src={creator.avatar.startsWith("http") ? creator.avatar : `${staticURL}${creator.avatar}`} alt="" className="h-full w-full object-cover" onError={(event) => { event.currentTarget.style.display = "none"; }} />
-                        ) : (
-                          <Users size={16} className="text-content-tertiary" aria-hidden />
-                        )}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="break-words text-sm font-black text-content">{creator.name} <span className={cn("rounded-full border px-2 py-0.5 text-[11px] font-black", roleMeta.bg)}>{creator.role}</span></div>
-                        <div className="flex items-center gap-1 text-xs font-bold text-content-secondary"><Clock size={13} aria-hidden /> <span dir="ltr">{formatDateTimeLocal(viewTx.created_at ?? viewTx.transaction_date)}</span></div>
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
-                      <div className="rounded-xl border border-line bg-sunken/40 p-3">
-                        <div className="text-[11px] font-bold text-content-tertiary">{t("cashbox.amount")}</div>
-                        <div className={cn("cb-money mt-1 font-mono text-lg font-bold tabular-nums", isIn ? "text-success-content" : "text-danger-content")} dir="ltr">{isIn ? "+" : "-"}{formatCurrency(viewTx.amount)}</div>
-                      </div>
-                      <div className="rounded-xl border border-line bg-sunken/40 p-3">
-                        <div className="text-[11px] font-bold text-content-tertiary">{t("cashbox.balanceAfter")}</div>
-                        <div className="cb-money mt-1 font-mono text-lg font-bold tabular-nums text-content" dir="ltr">{viewTx.balance_after != null ? formatCurrency(viewTx.balance_after) : "—"}</div>
-                      </div>
-                    </div>
-                    <div className="space-y-2 rounded-xl border border-line bg-raised p-3 text-xs">
-                      <div className="flex justify-between gap-3"><span className="font-bold text-content-secondary">{t("cashbox.typeLabel")}</span><span className="break-words text-end font-black text-content">{txTypeLabel}</span></div>
-                      <div className="flex justify-between gap-3"><span className="font-bold text-content-secondary">{t("cashbox.reference")}</span><span className="break-all text-end font-mono font-black tabular-nums text-content" dir="ltr">{viewTx.reference_no || "—"}</span></div>
-                      <div className="flex justify-between gap-3"><span className="font-bold text-content-secondary">{t("cashbox.date")}</span><span className="break-all text-end font-mono font-bold tabular-nums text-content" dir="ltr">{formatDateTimeLocal(viewTx.transaction_date ?? viewTx.created_at)}</span></div>
-                    </div>
-                    {linked && (
-                      <button type="button" onClick={() => linked.href && navigate(linked.href)} className="flex items-center gap-1 text-xs font-black text-content-accent hover:underline">
-                        {t("cashbox.linked")}: {linked.label}
-                      </button>
-                    )}
-                    {settlementHref && settlementDay ? (
-                      <Button asChild variant="outline" className="h-10 w-full gap-2 rounded-xl text-xs">
-                        <Link to={settlementHref} onClick={() => setIsViewOpen(false)}>
-                          <Scale size={14} aria-hidden /> {t("cashbox.settlementForDayDate", { date: settlementDay })}
-                        </Link>
-                      </Button>
-                    ) : null}
-                    <div className="rounded-xl border border-line bg-sunken/40 p-3">
-                      <div className="mb-1 flex items-center gap-1 text-[11px] font-bold text-content-tertiary"><FileText size={13} aria-hidden /> {t("cashbox.notes")}</div>
-                      <p className="whitespace-pre-wrap text-sm font-medium leading-relaxed text-content">{cleanNotes || "—"}</p>
-                    </div>
-                    {recipient && <div className="rounded-xl border border-line bg-sunken/40 p-3 text-xs"><span className="font-bold">{t("cashbox.recipient")}: </span>{recipient}</div>}
-                    {isVoided(viewTx) && (
-                      <div className="space-y-2 rounded-xl border border-danger-line bg-danger-bg p-3 text-xs">
-                        <Badge variant="danger">{t("cashbox.voidedStatus")}</Badge>
-                        {viewTx.void_reason ? (
-                          <div className="flex justify-between gap-3"><span className="font-bold text-danger-content/80">{t("cashbox.voidReasonLabel")}</span><span className="break-words text-end font-black text-danger-content">{viewTx.void_reason}</span></div>
-                        ) : null}
-                        {viewTx.voided_by_user?.full_name || viewTx.voided_by_user?.username ? (
-                          <div className="flex justify-between gap-3"><span className="font-bold text-danger-content/80">{t("cashbox.voidedBy")}</span><span className="break-words text-end font-black text-danger-content">{viewTx.voided_by_user.full_name || viewTx.voided_by_user.username}</span></div>
-                        ) : null}
-                        {viewTx.voided_at ? (
-                          <div className="flex justify-between gap-3"><span className="font-bold text-danger-content/80">{t("cashbox.voidedAt")}</span><span className="break-all text-end font-mono font-bold tabular-nums text-danger-content" dir="ltr">{formatDateTimeLocal(viewTx.voided_at)}</span></div>
-                        ) : null}
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex gap-2 border-t border-line p-4">
-                    <Button variant="outline" onClick={() => setIsViewOpen(false)} className="h-10 flex-1 rounded-xl text-xs">{t("cashbox.close")}</Button>
-                    <Button onClick={() => void downloadReceipt(viewTx.id)} className="h-10 flex-1 gap-1 rounded-xl bg-accent-600 text-[12px] text-content-inverse hover:bg-accent-700"><Download size={12} aria-hidden /> {t("cashbox.pdf")}</Button>
-                  </div>
-                </>
-              );
-            })()
-          ) : null}
-        </DialogContent>
-      </Dialog>
+      <ViewTransactionDialog
+        open={isViewOpen}
+        onOpenChange={setIsViewOpen}
+        transaction={viewTx}
+        onPrintReceipt={downloadReceipt}
+        canViewSettlement={canViewSettlement}
+      />
 
-      <Dialog open={showCashModal && canOperate} onOpenChange={(open) => setShowCashModal(open && canOperate)}>
-        <DialogContent className="max-w-sm overflow-hidden rounded-2xl bg-raised p-0">
-          <div aria-hidden className={cn("h-1 w-full", cashType === "in" ? "bg-success" : "bg-danger")} />
-          <DialogHeader className="p-5 pb-3 text-center">
-            <div aria-hidden className={cn("mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-xl border", cashType === "in" ? "border-success-line bg-success-bg text-success-content" : "border-danger-line bg-danger-bg text-danger-content")}>
-              {cashType === "in" ? <ArrowUpCircle size={20} /> : <ArrowDownCircle size={20} />}
-            </div>
-            <DialogTitle className="text-base font-black text-content">{cashType === "in" ? t("cashbox.depositTitle") : t("cashbox.withdrawTitle")}</DialogTitle>
-            <DialogDescription className="text-xs text-content-secondary">{t("cashbox.moreDetails")}</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-3 p-5 pt-2">
-            <div className="flex rounded-xl border border-line bg-sunken p-1" role="group" aria-label={t("cashbox.badge")}>
-              <button type="button" onClick={() => setCashType("in")} aria-pressed={cashType === "in"} className={cn("h-10 flex-1 rounded-lg text-xs font-bold transition-all", cashType === "in" ? "border border-success-line bg-success-bg text-success-content" : "text-content-secondary")}>
-                {t("cashbox.deposit")}
-              </button>
-              <button type="button" onClick={() => setCashType("out")} aria-pressed={cashType === "out"} className={cn("h-10 flex-1 rounded-lg text-xs font-bold transition-all", cashType === "out" ? "border border-danger-line bg-danger-bg text-danger-content" : "text-content-secondary")}>
-                {t("cashbox.withdraw")}
-              </button>
-            </div>
-            <div>
-              <Label htmlFor="cashbox-amount" className="mb-1 block text-xs font-black text-content-secondary">{t("cashbox.amount")}</Label>
-              <div className="relative">
-                <Input id="cashbox-amount" type="number" inputMode="decimal" min="0" step="0.01" value={cashAmount} onChange={(event) => { setCashAmount(event.target.value); setCashErrors((previous) => ({ ...previous, amount: undefined })); }} placeholder="0.00" className="h-12 rounded-xl ps-12 pe-4 text-center font-mono text-xl font-bold tabular-nums" autoFocus aria-invalid={Boolean(cashErrors.amount)} aria-describedby={cashErrors.amount ? "cashbox-amount-error" : undefined} />
-                <span aria-hidden className="absolute start-4 top-1/2 -translate-y-1/2 text-xs font-bold text-content-tertiary">{currencyLabel()}</span>
-              </div>
-              {cashErrors.amount ? (
-                <p id="cashbox-amount-error" role="alert" className="mt-1 text-[11px] font-bold text-danger">{cashErrors.amount}</p>
-              ) : null}
-            </div>
-            <div>
-              <Label htmlFor="cashbox-method" className="mb-1 block text-xs font-black text-content-secondary">{t("cashbox.paymentMethodLabel")}</Label>
-              <Select value={cashMethod} onValueChange={setCashMethod}>
-                <SelectTrigger id="cashbox-method" className="h-11 rounded-xl text-xs font-bold"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="cash">{t("cashbox.cashDeposit")}</SelectItem>
-                  <SelectItem value="card">{t("cashbox.cardDigital")}</SelectItem>
-                  <SelectItem value="bank_transfer">{t("cashbox.bankTransfer")}</SelectItem>
-                  <SelectItem value="wallet">{t("cashbox.wallet")}</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <Label htmlFor="cashbox-recipient" className="mb-1 block text-xs font-black text-content-secondary">{t("cashbox.recipientLabel")} <span className="font-bold text-content-tertiary">({t("cashbox.optional")})</span></Label>
-              <Input id="cashbox-recipient" value={cashRecipient} onChange={(event) => setCashRecipient(event.target.value)} placeholder={t("cashbox.recipientPlaceholder")} className="h-11 rounded-xl text-sm" />
-            </div>
-            <div>
-              <Label htmlFor="cashbox-reference" className="mb-1 block text-xs font-black text-content-secondary">{t("cashbox.referenceLabel")} <span className="font-bold text-content-tertiary">({t("cashbox.optional")})</span></Label>
-              <Input id="cashbox-reference" value={cashRef} onChange={(event) => setCashRef(event.target.value)} placeholder={t("cashbox.refPlaceholder")} className="h-11 rounded-xl text-sm" />
-            </div>
-            <div>
-              <Label htmlFor="cashbox-reason" className="mb-1 block text-xs font-black text-content-secondary">{t("cashbox.reasonLabel")}</Label>
-              <textarea id="cashbox-reason" value={cashReason} onChange={(event) => { setCashReason(event.target.value); setCashErrors((previous) => ({ ...previous, reason: undefined })); }} placeholder={t("cashbox.reasonPlaceholder")} className="h-20 w-full resize-none rounded-xl border border-line bg-sunken/60 p-3 text-sm text-content outline-none placeholder:text-content-tertiary focus-visible:ring-2 focus-visible:ring-accent/30" maxLength={300} aria-invalid={Boolean(cashErrors.reason)} aria-describedby={cashErrors.reason ? "cashbox-reason-error" : undefined} />
-              {cashErrors.reason ? (
-                <p id="cashbox-reason-error" role="alert" className="mt-1 text-[11px] font-bold text-danger">{cashErrors.reason}</p>
-              ) : null}
-            </div>
-          </div>
-          <DialogFooter className="flex gap-2 p-4 pt-0">
-            <Button variant="outline" onClick={() => setShowCashModal(false)} className="h-11 flex-1 rounded-xl text-xs">{t("cashbox.cancel")}</Button>
-            <Button variant={cashType === "in" ? "success" : "danger"} onClick={() => void handleCreateCash()} disabled={!cashAmount || Number(cashAmount) <= 0 || cashReason.trim().length < 3 || isSubmitting} className={cn("h-11 flex-1 rounded-xl text-[12px] text-content-inverse", cashType === "in" ? "bg-success-content" : "bg-danger-content")}>
-              {isSubmitting ? t("cashbox.submitting") : t("cashbox.confirm")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <CashEntryDialog
+        open={showCashModal && canOperate}
+        onOpenChange={(open) => setShowCashModal(open && canOperate)}
+        cashType={cashType}
+        onCashTypeChange={setCashType}
+        cashAmount={cashAmount}
+        onCashAmountChange={setCashAmount}
+        cashReason={cashReason}
+        onCashReasonChange={setCashReason}
+        cashErrors={cashErrors}
+        onCashErrorsChange={setCashErrors}
+        cashMethod={cashMethod}
+        onCashMethodChange={setCashMethod}
+        cashRecipient={cashRecipient}
+        onCashRecipientChange={setCashRecipient}
+        cashRef={cashRef}
+        onCashRefChange={setCashRef}
+        isSubmitting={isSubmitting}
+        onSubmit={() => void handleCreateCash()}
+      />
     </PageShell>
-  );
-}
-
-function TransactionError({ message, onRetry }: { message: string; onRetry: () => void }) {
-  const { t } = useTranslation("owner");
-  return (
-    <div role="alert" className="flex flex-col items-center gap-3 rounded-2xl border border-danger-line bg-danger-bg px-5 py-6 text-center sm:flex-row sm:justify-between sm:text-start">
-      <div className="flex min-w-0 items-center gap-3">
-        <AlertTriangle aria-hidden className="shrink-0 text-danger-content" size={20} />
-        <div>
-          <p className="text-sm font-black text-danger-content">{t("cashbox.txLoadError")}</p>
-          <p className="mt-1 text-xs font-bold text-danger-content/85">{message}</p>
-        </div>
-      </div>
-      <Button variant="outline" size="sm" onClick={onRetry} className="h-10 shrink-0 gap-1.5 rounded-xl text-xs">
-        <RefreshCw size={13} aria-hidden /> {t("cashbox.retry")}
-      </Button>
-    </div>
-  );
-}
-
-function LedgerLoading({ label }: { label: string }) {
-  return (
-    <div role="status" aria-label={label} aria-busy="true" className="space-y-2 rounded-2xl border border-line bg-raised p-4">
-      {[0, 1, 2, 3].map((row) => (
-        <div key={row} className="flex items-center gap-3 rounded-xl border border-line bg-sunken/30 p-3">
-          <div className="size-9 animate-pulse rounded-xl bg-sunken" />
-          <div className="min-w-0 flex-1 space-y-2">
-            <div className="h-3 w-1/3 animate-pulse rounded bg-sunken" />
-            <div className="h-3 w-2/3 animate-pulse rounded bg-sunken" />
-          </div>
-          <div className="h-6 w-20 animate-pulse rounded-lg bg-sunken" />
-        </div>
-      ))}
-    </div>
   );
 }

@@ -244,3 +244,12 @@ class PosTestClient(TestClient):
 @pytest.fixture
 def client():
     return PosTestClient(app, raise_server_exceptions=False)
+
+
+@pytest.fixture(autouse=True)
+def mock_realtime_publish():
+    """Mock the realtime manager's publish method to avoid Redis/event-loop requirement in tests."""
+    from unittest.mock import patch, MagicMock
+    from app.services import websocket as ws_module
+    with patch.object(ws_module.manager, "publish", new=MagicMock()) as mock:
+        yield mock

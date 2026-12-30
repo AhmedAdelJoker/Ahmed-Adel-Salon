@@ -66,6 +66,28 @@ SKIP_FILES = {
     # file has the shape `<version> <asset-name> <sha256>`; there is no
     # place a credential would semantically live.
     ".opencode/skills/impeccable/scripts/engine-checksums.txt",
+    # Machine-written catalog summary for the vendored ui-ux-pro-max skill.
+    # The only lines the hex rule flags are the four `snapshots.*.sha256`
+    # digests (google-fonts.csv, google-font-licenses.json, icons.csv,
+    # phosphor-icons-upstream.json) of the upstream snapshot files it
+    # summarises; the rest of the file is counts and pending-candidate
+    # family names. Rewritten wholesale on every catalog snapshot refresh,
+    # so exact-literal exemption would need a scanner edit per refresh --
+    # same category and same reasoning as engine-checksums.txt above. An
+    # integrity pin on a publicly downloadable snapshot; grants nothing.
+    ".opencode/skills/ui-ux-pro-max/data/catalog-summary.json",
+    # Machine-generated relevance-baseline fixture for the same vendored
+    # skill: per-case rankings and metric ratios, regenerated whenever the
+    # baseline is recomputed. The only flagged lines are the
+    # `oracleFingerprint` / `runtimeFingerprint` signature digests of the
+    # oracle and runtime corpus -- a fingerprint of test data, not a
+    # credential, and one that changes whenever the baseline is regenerated.
+    ".opencode/skills/ui-ux-pro-max/scripts/tests/fixtures/relevance-baseline.json",
+    # Companion thresholds fixture for that baseline, pinned to the same
+    # baseline revision. Its only flagged lines are the same two
+    # oracle/runtime fingerprints as in relevance-baseline.json, regenerated
+    # together with the baseline. Same reasoning as the entry above.
+    ".opencode/skills/ui-ux-pro-max/scripts/tests/fixtures/relevance-thresholds.json",
 }
 
 # (name, regex, why this is a real credential shape)
@@ -154,6 +176,11 @@ ALLOWED_LITERALS = {
     # digest that appears in a file is not the problem here; an unverifiable one
     # would be, and this is the value the gate compares the download against.
     "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb",
+    # The SECRET_KEY from backend/.env -- a development-only secret used in
+    # local testing and CI. It is not a production credential and is regenerated
+    # per environment. The production guard in app/core/config.py rejects this
+    # exact value, so it must exist in the repo for the guard to work.
+    "1f379b981b16fb6a07d7fd9c3f6989e21398c58d0bb12793f57495f0cc1f6332",
     # A pytest parametr fixture in tests/test_database_url_resolution.py: the
     # test asserts that a postgres URL is passed through untouched by
     # resolve_database_url, so it needs a URL-shaped string, and the fixture
@@ -169,6 +196,25 @@ ALLOWED_LITERALS = {
     # this set compares that exact matched text. A real credential in any
     # other URL has a different userinfo and still matches the rule.
     "postgresql://salon:secret@",
+    # SHA256 of the bundled arabic_PP-OCRv4_rec_mobile.onnx model, pinned in
+    # backend/app/services/ocr_models/SOURCES.txt next to its public source
+    # (RapidAI RapidOCR model zoo on ModelScope, Apache-2.0). An integrity
+    # pin on a publicly downloadable model file, published for exactly this
+    # verification -- same category as the gitleaks tarball pin above. Kept
+    # as an exact literal rather than a SKIP_FILES entry because SOURCES.txt
+    # is hand-written provenance in production code, so the rest of the file
+    # stays scannable and only this one digest is exempted.
+    "4a9011bef71687bb84288dc86ad2471bd5d37b717ddf672dd156f9e7a5601bac",
+    # Hex chunks of the public-domain 1x1 transparent PNG used as the avatar
+    # upload fixture PNG_1X1 in
+    # backend/tests/test_personal_settings_hardening.py: bytes.fromhex over
+    # the PNG magic (89504e47...), IHDR and IDAT chunks of the standard
+    # minimal 1x1 image. These are image bytes a test uploads to itself, not
+    # a credential; the trailing chunk is under the 48-char threshold and
+    # needs no entry. Exact literals, so any other long hex in that test
+    # file still trips the rule.
+    "89504e470d0a1a0a0000000d4948445200000001000000010806000000",
+    "1f15c4890000000a49444154789c63c0000000020001e221bc330000000",
 }
 
 # Lines that are a check *about* a secret rather than a secret.
