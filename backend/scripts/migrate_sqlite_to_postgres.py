@@ -223,13 +223,15 @@ def copy_data(source_engine, target_engine, *, batch_size: int = 500) -> tuple[l
 
                 if len(pks) != 1 or not isinstance(pks[0].type, _Int):
                     continue
+                max_id = conn.execute(
+                    select(func.coalesce(func.max(table.c[pks[0].name]), 1))
+                ).scalar()
                 conn.execute(
                     text(
-                        "SELECT setval(pg_get_serial_sequence(:tbl, :col), "
-                        f"COALESCE((SELECT MAX({pks[0].name}) FROM {table.name}), 1), true) "
+                        "SELECT setval(pg_get_serial_sequence(:tbl, :col), :max_id, true) "
                         "WHERE pg_get_serial_sequence(:tbl, :col) IS NOT NULL"
                     ),
-                    {"tbl": table.name, "col": pks[0].name},
+                    {"tbl": table.name, "col": pks[0].name, "max_id": max_id},
                 )
 
     print(f"\ncopied {copied} rows")

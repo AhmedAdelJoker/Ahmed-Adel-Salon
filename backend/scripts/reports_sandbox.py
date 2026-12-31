@@ -36,6 +36,7 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
+import urllib.parse
 from pathlib import Path
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
@@ -117,10 +118,12 @@ def sandbox_env() -> dict[str, str]:
 
 
 def wait_for(url: str, timeout: float = 90.0) -> bool:
+    if urllib.parse.urlparse(url).scheme not in ("http", "https"):
+        return False
     deadline = time.time() + timeout
     while time.time() < deadline:
         try:
-            with urllib.request.urlopen(url, timeout=5) as response:
+            with urllib.request.urlopen(url, timeout=5) as response:  # nosec B310 -- url is built in-script from own port constants (127.0.0.1/localhost health checks) and scheme-allowlisted above
                 if response.status < 500:
                     return True
         except urllib.error.HTTPError:
