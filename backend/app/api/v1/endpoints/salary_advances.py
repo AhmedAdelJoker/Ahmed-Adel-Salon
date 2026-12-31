@@ -10,7 +10,11 @@ from app.services.expense_governance import OPEN_EDIT_STATUSES, ensure_month_ope
 from app.services.payroll_realtime import publish_payroll_event
 
 from app.db.session import get_db
+<<<<<<< Updated upstream
 from app.api.deps import require_owner_or_manager
+=======
+from app.api.deps import require_manage_employees, require_owner_manager_or_accountant
+>>>>>>> Stashed changes
 from app.models.user import User
 from app.models.employee import Employee
 from app.models.salary_advance import SalaryAdvance
@@ -58,7 +62,11 @@ from app.models.expense_edit_request import ExpenseEditRequest
 def create_salary_advance(
     payload: SalaryAdvanceCreate,
     db: Session = Depends(get_db),
+<<<<<<< Updated upstream
     current_user: User = Depends(require_owner_or_manager)
+=======
+    current_user: User = Depends(require_manage_employees)
+>>>>>>> Stashed changes
 ):
     # Verify employee exists
     employee = db.query(Employee).filter(Employee.id == payload.employee_id).first()
@@ -136,7 +144,11 @@ def create_salary_advance(
 def delete_salary_advance(
     advance_id: int,
     db: Session = Depends(get_db),
+<<<<<<< Updated upstream
     current_user: User = Depends(require_owner_or_manager)
+=======
+    current_user: User = Depends(require_manage_employees)
+>>>>>>> Stashed changes
 ):
     # Lock the advance while its linked expense and cash reversal are rewritten;
     # two concurrent deletes must not both create a reversal.

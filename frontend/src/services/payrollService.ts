@@ -17,8 +17,15 @@ const payrollService = {
     api.post("/payroll/discharges", payload).then(normalizeItemResponse).then(normalizeKeysToSnake),
   approveDischarge: (id: number | string) =>
     api.post(`/payroll/discharges/${id}/approve`).then(normalizeItemResponse).then(normalizeKeysToSnake),
-  payDischarge: (id: number | string) =>
-    api.post(`/payroll/discharges/${id}/pay`).then(normalizeItemResponse).then(normalizeKeysToSnake),
+  payDischarge: (id: number | string, idempotencyKey?: string) =>
+    api
+      .post(
+        `/payroll/discharges/${id}/pay`,
+        undefined,
+        idempotencyKey ? { headers: { "Idempotency-Key": idempotencyKey } } : undefined,
+      )
+      .then(normalizeItemResponse)
+      .then(normalizeKeysToSnake),
   cancelDischarge: (id: number | string) =>
     api.post(`/payroll/discharges/${id}/cancel`).then(normalizeItemResponse).then(normalizeKeysToSnake),
   insights: (params: Params) =>

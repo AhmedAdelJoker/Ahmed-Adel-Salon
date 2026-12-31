@@ -15,4 +15,7 @@ export { KpiRow, type KpiRowProps } from "./components/KpiRow";
 export { CashflowTab, type CashflowTabProps } from "./components/CashflowTab";
 export { ForecastTab, type ForecastTabProps } from "./components/ForecastTab";
 export { OverviewTrend, type OverviewTrendProps } from "./components/OverviewTrend";
+export { ReportsTabPanel, type ReportsTabPanelProps } from "./components/ReportsTabPanel";
+export { TopDaysPanel, type TopDaysPanelProps } from "./components/TopDaysPanel";
+export { ExpensesChartPanel, type ExpensesChartPanelProps } from "./components/ExpensesChartPanel";
 export { printFinancialReport, type FinancialPrintInput } from "./print";

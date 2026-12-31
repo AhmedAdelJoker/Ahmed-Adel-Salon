@@ -3,7 +3,11 @@ from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+<<<<<<< Updated upstream
 from app.api.deps import require_owner_or_manager
+=======
+from app.api.deps import require_manage_employees, require_owner_manager_or_accountant
+>>>>>>> Stashed changes
 from app.db.session import get_db
 from app.models.report_schedule import ReportSchedule
 from app.models.user import User
@@ -50,7 +54,11 @@ def list_schedules(
 def create_schedule(
     payload: ReportScheduleCreate,
     db: Session = Depends(get_db),
+<<<<<<< Updated upstream
     current_user: User = Depends(require_owner_or_manager),
+=======
+    current_user: User = Depends(require_manage_employees),
+>>>>>>> Stashed changes
 ):
     _validate(payload.frequency, payload.channel, payload.report_type)
     now = utc_now_naive()
@@ -75,7 +83,11 @@ def update_schedule(
     schedule_id: int,
     payload: ReportScheduleUpdate,
     db: Session = Depends(get_db),
+<<<<<<< Updated upstream
     current_user: User = Depends(require_owner_or_manager),
+=======
+    current_user: User = Depends(require_manage_employees),
+>>>>>>> Stashed changes
 ):
     row = db.query(ReportSchedule).filter(ReportSchedule.id == schedule_id).first()
     if not row:
@@ -100,7 +112,11 @@ def update_schedule(
 def delete_schedule(
     schedule_id: int,
     db: Session = Depends(get_db),
+<<<<<<< Updated upstream
     current_user: User = Depends(require_owner_or_manager),
+=======
+    current_user: User = Depends(require_manage_employees),
+>>>>>>> Stashed changes
 ):
     row = db.query(ReportSchedule).filter(ReportSchedule.id == schedule_id).first()
     if not row:
@@ -114,7 +130,11 @@ def delete_schedule(
 def run_schedule_now(
     schedule_id: int,
     db: Session = Depends(get_db),
+<<<<<<< Updated upstream
     current_user: User = Depends(require_owner_or_manager),
+=======
+    current_user: User = Depends(require_manage_employees),
+>>>>>>> Stashed changes
 ):
     row = db.query(ReportSchedule).filter(ReportSchedule.id == schedule_id).first()
     if not row:
@@ -125,7 +145,11 @@ def run_schedule_now(
 @router.post("/run-due")
 def trigger_due_schedules(
     db: Session = Depends(get_db),
+<<<<<<< Updated upstream
     current_user: User = Depends(require_owner_or_manager),
+=======
+    current_user: User = Depends(require_manage_employees),
+>>>>>>> Stashed changes
 ):
     """Manually trigger all due schedules (the APScheduler job calls this logic automatically)."""
     return {"results": run_due_schedules(db)}

@@ -5,6 +5,7 @@ import { toast } from "react-hot-toast";
 import api from "@/services/api";
 import exportService from "@/services/exportService";
 import type {
+<<<<<<< Updated upstream
   ExpenseBulkDecisionResult,
   ExpenseCreatorOption,
   ExpenseEditRequest,
@@ -12,14 +13,16 @@ import type {
   ExpenseFormData,
   LockedExpenseMonth,
   ExpensePeriodAnalytics,
+=======
+>>>>>>> Stashed changes
   ExpenseRecord,
   ExpenseSavedViewPayload,
-  ExpenseSummary,
 } from "@/types/expenses";
 import {
   categoryColor,
   categoryLabel,
   paymentMethodLabel,
+<<<<<<< Updated upstream
   printExpenseStatement,
   type ExpenseQuickRange,
   type ExpenseSort,
@@ -56,9 +59,23 @@ function normalizeAnalyticsMonth(value: string | null): string {
     : currentMonth;
 }
 
+=======
+} from "@/features/expenses";
+import { useExpenseAnalytics } from "./useExpenseAnalytics";
+import { useExpenseApprovals } from "./useExpenseApprovals";
+import { useExpenseBulkActions } from "./useExpenseBulkActions";
+import { useExpenseExport } from "./useExpenseExport";
+import { useExpenseFilters } from "./useExpenseFilters";
+import { useExpenseForm } from "./useExpenseForm";
+import { useExpenseLedgerData } from "./useExpenseLedgerData";
+
+export type { ExpenseEditRequest, LockedExpenseMonth } from "@/types/expenses";
+
+>>>>>>> Stashed changes
 export function useExpensesData(isOwner: boolean) {
   const { t, i18n } = useTranslation("owner");
   const [searchParams, setSearchParams] = useSearchParams();
+<<<<<<< Updated upstream
   const initialParams = useRef(searchParams);
   // Phase 0 idempotency: one key per create intent. resetForm (runs on
   // open-for-create and after a successful save) rotates it; a failed
@@ -149,16 +166,51 @@ export function useExpensesData(isOwner: boolean) {
   const [editRequests, setEditRequests] = useState<ExpenseEditRequest[]>([]);
   const [lockedMonths, setLockedMonths] = useState<LockedExpenseMonth[]>([]);
   const [reviewBusy, setReviewBusy] = useState<number | string | null>(null);
+=======
+  // The analytics hook is called after the filters hook (it needs
+  // reportingParams); this ref lets applySavedView set the analytics month
+  // without a circular hook dependency (EXP-005 Stage C).
+  const setAnalyticsMonthRef = useRef<(month: string) => void>(() => {});
+  const [viewItem, setViewItem] = useState<ExpenseRecord | null>(null);
+  const [isViewOpen, setIsViewOpen] = useState(false);
+>>>>>>> Stashed changes
   // Bulk review selects pending rows from the current page only. A refetch
   // (filter, page, or a completed decision) clears it so stale ids from a
   // different filtered set can never be decided by accident.
   const [selectedExpenseIds, setSelectedExpenseIds] = useState<string[]>([]);
+<<<<<<< Updated upstream
   const [bulkBusy, setBulkBusy] = useState(false);
 
   useEffect(() => {
     const timer = setTimeout(() => { setDebouncedSearch(searchTerm); setCurrentPage(1); }, 400);
     return () => clearTimeout(timer);
   }, [searchTerm]);
+=======
+  // The filter/pagination slice (first-render URL reads, 400 ms debounce,
+  // request-parameter builders, quick ranges, saved-view apply, clear-all and
+  // active-filter flag) lives in its own hook (EXP-005 Stage C). The URL-sync
+  // effect below stays here alongside setSearchParams, which it owns.
+  const {
+    currentPage, setCurrentPage,
+    searchTerm, setSearchTerm, debouncedSearch,
+    categoryFilter, setCategoryFilter,
+    dateFrom, setDateFrom, dateTo, setDateTo,
+    paymentFilter, setPaymentFilter, statusFilter, setStatusFilter,
+    createdByFilter, setCreatedByFilter, sort, setSort, quickRange,
+    reportingParams, buildFilterParams, dateRangeInvalid,
+    onQuickRange, clearAllFilters, applySavedView, hasActiveFilters,
+  } = useExpenseFilters({
+    searchParams,
+    clearSelection: setSelectedExpenseIds,
+    setAnalyticsMonthRef,
+  });
+
+  // The analytics slice (period chart data + inspected month) lives in its
+  // own hook; it shares the filter vocabulary above but nothing else.
+  const { periodAnalytics, analyticsLoading, analyticsMonth, setAnalyticsMonth } =
+    useExpenseAnalytics(searchParams.get("analytics_month"), reportingParams);
+  setAnalyticsMonthRef.current = setAnalyticsMonth;
+>>>>>>> Stashed changes
 
   useEffect(() => {
     setSearchParams((previous) => {
@@ -184,6 +236,7 @@ export function useExpensesData(isOwner: boolean) {
     }, { replace: true });
   }, [debouncedSearch, categoryFilter, paymentFilter, statusFilter, createdByFilter, dateFrom, dateTo, quickRange, sort, analyticsMonth, currentPage, setSearchParams]);
 
+<<<<<<< Updated upstream
   const buildFilterParams = useCallback((base: Record<string, unknown> = {}) => {
     const params: Record<string, unknown> = { ...base };
     if (categoryFilter !== "all") params.category = categoryFilter;
@@ -399,6 +452,42 @@ export function useExpensesData(isOwner: boolean) {
   }, [currentPage, buildFilterParams, dateFrom, dateTo, dateRangeInvalid, categoryFilter, paymentFilter, statusFilter, createdByFilter, debouncedSearch, mergeCategories, t]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
+=======
+  // The export/print slice (file downloads, column builder, A4 statement)
+  // lives in its own hook; it reuses the same filter vocabulary so the file
+  // and the page can never disagree.
+  const { exportToCSV, printStatement, printing, exportColumns, exportColumnsStatus, fetchExportColumns } =
+    useExpenseExport({
+      buildFilterParams,
+      dateFrom,
+      dateTo,
+      categoryFilter,
+      paymentFilter,
+      statusFilter,
+      createdByFilter,
+      debouncedSearch,
+    });
+
+  // The ledger-data slice (list + summary fetch, race/skeleton guards,
+  // header-derived pagination and the accumulating category catalogue) lives
+  // in its own hook as one indivisible unit; the filter values above are passed
+  // in and the unchanged 89-key contract is assembled here (EXP-005 Stage B).
+  const {
+    expenses, summary, loading, loadError, totalCount, pageSize, categoryCatalog, creators, fetchData,
+  } = useExpenseLedgerData({
+    buildFilterParams,
+    currentPage,
+    dateFrom,
+    dateTo,
+    dateRangeInvalid,
+    categoryFilter,
+    paymentFilter,
+    statusFilter,
+    createdByFilter,
+    debouncedSearch,
+    setSelectedExpenseIds,
+  });
+>>>>>>> Stashed changes
 
   useEffect(() => {
     let cancelled = false;
@@ -587,53 +676,12 @@ export function useExpensesData(isOwner: boolean) {
     }
   }, [fetchData, t]);
 
-  const toggleExpenseSelection = useCallback((id: number | string, checked: boolean) => {
-    const key = String(id);
-    setSelectedExpenseIds((previous) => {
-      if (checked) return previous.includes(key) ? previous : [...previous, key];
-      return previous.filter((item) => item !== key);
-    });
-  }, []);
-
-  const clearExpenseSelection = useCallback(() => setSelectedExpenseIds([]), []);
-
-  const bulkDecideExpenses = useCallback(async (
-    action: "approve" | "reject",
-    ids: Array<number | string>,
-  ): Promise<ExpenseBulkDecisionResult | null> => {
-    const numericIds = Array.from(
-      new Set(ids.map((id) => Number(id)).filter((id) => Number.isFinite(id))),
-    );
-    if (numericIds.length === 0) return null;
-    setBulkBusy(true);
-    try {
-      const res = await api.post("/expenses/bulk-decision", { action, ids: numericIds });
-      const result = (res.data || null) as ExpenseBulkDecisionResult | null;
-      const decided = Number(result?.decided_count ?? result?.decided_ids?.length ?? 0);
-      const skipped = Number(result?.skipped?.length ?? 0);
-      if (skipped === 0) {
-        toast.success(
-          t(action === "approve" ? "expenses.bulkApproveSuccess" : "expenses.bulkRejectSuccess", {
-            count: decided,
-          }),
-        );
-      } else {
-        toast(t("expenses.bulkPartial", { decided, skipped }), { icon: "⚠️" });
-      }
-      await fetchData();
-      return result;
-    } catch (err) {
-      toast.error(
-        getApiErrorMessage(
-          err,
-          t(action === "approve" ? "expenses.bulkApproveFailed" : "expenses.bulkRejectFailed"),
-        ),
-      );
-      return null;
-    } finally {
-      setBulkBusy(false);
-    }
-  }, [fetchData, t]);
+  // The bulk-review slice (selection actions + the bulk decision) lives in its
+  // own hook; the parent keeps `selectedExpenseIds` (the ledger refetch clears
+  // stale selections) and passes the setter + fetchData in, so there is no
+  // circular hook dependency (EXP-005 Stage A).
+  const { bulkBusy, toggleExpenseSelection, clearExpenseSelection, bulkDecideExpenses } =
+    useExpenseBulkActions({ setSelectedExpenseIds, fetchData });
 
   const handleInvoiceUpload = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]; if (!file) return;
@@ -745,11 +793,6 @@ export function useExpensesData(isOwner: boolean) {
   const filteredTotal = Number(summary?.total_amount ?? 0);
   const pendingTotal = Number(summary?.pending_total ?? 0);
   const pendingCount = Number(summary?.pending_count ?? 0);
-  // Default view = current salon month; treat exactly the default window as
-  // "no filters set", everything else as an active filter.
-  const todayKey = salonToday();
-  const datesAreDefault = dateFrom === monthStartOf(todayKey) && dateTo === todayKey;
-  const hasActiveFilters = categoryFilter !== "all" || paymentFilter !== "all" || statusFilter !== "all" || createdByFilter !== "all" || !!debouncedSearch || !datesAreDefault;
   const savedViewPayload: ExpenseSavedViewPayload = {
     q: searchTerm,
     category: categoryFilter,

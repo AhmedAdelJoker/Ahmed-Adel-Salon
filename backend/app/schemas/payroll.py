@@ -64,6 +64,7 @@ class PayrollUpdate(BaseModel):
 class PayrollBulkPayRequest(BaseModel):
     ids: List[int] = Field(..., min_length=1, max_length=200)
     payment_method: Optional[str] = None
+    idempotency_key: Optional[str] = Field(None, max_length=128)
 
     model_config = ConfigDict(
         alias_generator=to_camel,

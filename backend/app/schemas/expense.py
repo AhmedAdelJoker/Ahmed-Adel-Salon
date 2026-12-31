@@ -45,6 +45,10 @@ class ExpenseUpdate(ExpenseBase):
 
 class ExpenseOwnerUpdate(ExpenseUpdate):
     reason: str = Field(min_length=3, max_length=1000)
+    # Client-generated key for one direct edit attempt. Stored in the
+    # `expense_owner_updated` audit description (never in Expense.idempotency_key,
+    # whose unique constraint belongs to create). Optional for legacy callers.
+    idempotency_key: Optional[str] = Field(None, max_length=100)
 
 
 class ExpenseRead(ExpenseBase):

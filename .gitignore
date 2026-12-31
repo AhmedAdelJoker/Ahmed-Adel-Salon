@@ -50,6 +50,9 @@ frontend/dist-electron/
 frontend/dist-reports-e2e/
 release/
 frontend/release/
+# The desktop release tooling is source, not build output (the rule above is
+# unanchored, so it would otherwise match tools/release/ too).
+!tools/release/
 *.private.pem
 *.key
 # Payroll PKI signing keys (private key must never be committed)

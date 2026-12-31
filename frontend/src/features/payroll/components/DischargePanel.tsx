@@ -26,13 +26,14 @@ interface DischargePanelProps {
    * owner picked.
    */
   data: DischargeHook;
+  canEditPayroll?: boolean;
 }
 
-export function DischargePanel({ data }: DischargePanelProps) {
-  return <DischargePanelView data={data} />;
+export function DischargePanel({ data, canEditPayroll = true }: DischargePanelProps) {
+  return <DischargePanelView data={data} canEditPayroll={canEditPayroll} />;
 }
 
-function DischargePanelView({ data }: { data: DischargeHook }) {
+function DischargePanelView({ data, canEditPayroll = true }: { data: DischargeHook; canEditPayroll?: boolean }) {
   const {
     period,
     monthSheets,
@@ -105,18 +106,20 @@ function DischargePanelView({ data }: { data: DischargeHook }) {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 lg:gap-3">
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => void buildSheet()}
-                disabled={building || periodLocked}
-                title={periodLocked ? t("payroll.periodLocked") : undefined}
-                className="h-9 rounded-xl bg-accent font-black text-[11px] text-white hover:bg-accent-strong focus-visible:ring-2 focus-visible:ring-accent-500/60"
-              >
-                {building ? t("payroll.dischargeBuilding") : t("payroll.dischargeBuildButton")}
-              </Button>
-            </div>
+            {canEditPayroll ? (
+              <div className="flex flex-wrap items-center gap-2 lg:gap-3">
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => void buildSheet()}
+                  disabled={building || periodLocked}
+                  title={periodLocked ? t("payroll.periodLocked") : undefined}
+                  className="h-9 rounded-xl bg-accent font-black text-[11px] text-white hover:bg-accent-strong focus-visible:ring-2 focus-visible:ring-accent-500/60"
+                >
+                  {building ? t("payroll.dischargeBuilding") : t("payroll.dischargeBuildButton")}
+                </Button>
+              </div>
+            ) : null}
           </div>
         </div>
 
@@ -157,6 +160,7 @@ function DischargePanelView({ data }: { data: DischargeHook }) {
               approvingId={approvingId}
               payingId={payingId}
               cancellingId={cancellingId}
+              canEditPayroll={canEditPayroll}
             />
           ))
         )}

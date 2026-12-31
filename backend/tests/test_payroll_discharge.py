@@ -144,3 +144,39 @@ def test_approve_and_cancel_endpoints(client, db_session):
     assert discharge.status == "cancelled"
     cancelled_again = client.post(f"/api/v1/payroll/discharges/{discharge.id}/cancel", headers=headers)
     assert cancelled_again.status_code == 400
+
+
+def test_locked_payroll_period_blocks_discharge_build_and_approve(client, db_session):
+    """A sealed payroll period must not be rewritten through the discharge API.
+
+    The regular payroll endpoints call `ensure_payroll_period_open`; discharge
+    build/approve write the same `payroll_records` and must honour the same lock
+    (rather than forcing a 400 only via the month-elapsed check).
+    """
+    headers = _owner(client, db_session)
+    _employee(db_session, base_salary=Decimal("3000"), is_active=False)
+    # A past month so `_require_month_elapsed` passes on approve and a 400 can
+    # only come from the period lock.
+    month, year = _month_for_testing(previous=True)
+
+    created = client.post("/api/v1/payroll/discharges", json={"month": month, "year": year}, headers=headers)
+    assert created.status_code == 201, created.text
+    discharge_id = created.json()["id"]
+
+    lock = client.post(
+        f"/api/v1/payroll/periods/{year}/{month}/lock", json={"reason": "close"}, headers=headers
+    )
+    assert lock.status_code == 200, lock.text
+
+    rebuild = client.post("/api/v1/payroll/discharges", json={"month": month, "year": year}, headers=headers)
+    assert rebuild.status_code == 400, rebuild.text
+    assert "locked" in rebuild.json()["detail"].lower()
+
+    approved = client.post(f"/api/v1/payroll/discharges/{discharge_id}/approve", headers=headers)
+    assert approved.status_code == 400, approved.text
+    assert "locked" in approved.json()["detail"].lower()
+    db_session.expire_all()
+    assert (
+        db_session.query(SalaryDischarge).filter(SalaryDischarge.id == discharge_id).first().status
+        == "draft"
+    )

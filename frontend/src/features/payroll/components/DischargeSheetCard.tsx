@@ -106,6 +106,7 @@ interface DischargeSheetCardProps {
   cancellingId: number | null;
   onRequireApprovalActions?: () => void;
   onHover?: () => void;
+  canEditPayroll?: boolean;
 }
 
 export function DischargeSheetCard({
@@ -116,6 +117,7 @@ export function DischargeSheetCard({
   approvingId,
   payingId,
   cancellingId,
+  canEditPayroll = true,
 }: DischargeSheetCardProps) {
   const { t } = useTranslation("owner");
   const [expanded, setExpanded] = useState(false);
@@ -166,24 +168,28 @@ export function DischargeSheetCard({
           </div>
 
           <div className="flex flex-wrap gap-2">
-            {button(
-              approveBlocked,
-              <CheckSquare size={12} className="me-1.5 text-warning-content" aria-hidden />,
-              t("payroll.approveDischarge"),
-              () => onApprove(discharge),
-            )}
-            {button(
-              payingId === discharge.id || discharge.status !== "approved",
-              <Wallet size={12} className="me-1.5 text-success-content" aria-hidden />,
-              t("payroll.payDischarge"),
-              () => onPay(discharge),
-            )}
-            {button(
-              cancellingId === discharge.id || discharge.status === "paid",
-              <XCircle size={12} className="me-1.5 text-danger-content" aria-hidden />,
-              t("payroll.cancelSheet"),
-              () => onCancel(discharge),
-            )}
+            {canEditPayroll ? (
+              <>
+                {button(
+                  approveBlocked,
+                  <CheckSquare size={12} className="me-1.5 text-warning-content" aria-hidden />,
+                  t("payroll.approveDischarge"),
+                  () => onApprove(discharge),
+                )}
+                {button(
+                  payingId === discharge.id || discharge.status !== "approved",
+                  <Wallet size={12} className="me-1.5 text-success-content" aria-hidden />,
+                  t("payroll.payDischarge"),
+                  () => onPay(discharge),
+                )}
+                {button(
+                  cancellingId === discharge.id || discharge.status === "paid",
+                  <XCircle size={12} className="me-1.5 text-danger-content" aria-hidden />,
+                  t("payroll.cancelSheet"),
+                  () => onCancel(discharge),
+                )}
+              </>
+            ) : null}
             <Button
               type="button"
               size="sm"
