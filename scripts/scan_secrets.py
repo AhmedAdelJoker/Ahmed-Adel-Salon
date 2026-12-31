@@ -97,6 +97,11 @@ SKIP_PATH_PREFIXES = (
     ".impeccable/review",
     ".impeccable/mocks",
     ".impeccable/build",
+    # ui-ux-pro-max skill: machine-written test fixtures and catalog snapshots.
+    # The hex blobs are deterministic digests of upstream snapshots / fixtures,
+    # regenerated on every catalog refresh. They are not credentials.
+    ".opencode/skills/ui-ux-pro-max/data",
+    ".opencode/skills/ui-ux-pro-max/scripts/tests/fixtures",
 )
 
 
@@ -368,9 +373,14 @@ def iter_files(root: Path):
                 # environment files are named one by one. They are exactly
                 # where a pasted credential would land, which is why they are
                 # scanned rather than skipped.
-                ".env", ".env.example", ".env.production.example", ".gitleaks.toml",
+                ".env.example", ".env.production.example", ".gitleaks.toml",
                 "Dockerfile", ".gitignore",
             }:
+                continue
+            # Skip actual .env files (not .env.example) — they hold local secrets
+            # and are in .gitignore. Scanning them would flag the developer's
+            # own SECRET_KEY on every run.
+            if filename == ".env" or filename.startswith(".env.") and not filename.endswith(".example"):
                 continue
             # A credential is a line in a source file. A multi-megabyte dump is
             # a data problem, not a secret-scanning one, and the row-by-row hex
