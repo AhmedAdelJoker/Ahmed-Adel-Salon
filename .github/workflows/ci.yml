@@ -152,11 +152,13 @@ jobs:
       # the same problem only because alembic/env.py wraps its settings lookup in
       # a try/except; the check must not import the application at all.
       - name: Verify clean-room migrations
+        env:
+          DATABASE_URL: sqlite:///./salon_pro.db
         run: |
           cd backend
           rm -f salon_pro.db
           alembic upgrade head
-          python scripts/verify_migration_head.py --database-url sqlite:///./salon_pro.db
+          python scripts/verify_migration_head.py
 
       # Alembic drift gate. `alembic check` compares the migrated schema
       # against the models and HARD-FAILS on any new drift. The five
