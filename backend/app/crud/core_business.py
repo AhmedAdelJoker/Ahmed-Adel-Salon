@@ -4,7 +4,7 @@ from decimal import Decimal, InvalidOperation
 from datetime import date, datetime, time, timedelta
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from sqlalchemy import func
+from sqlalchemy import func, text
 from app.models.cash_transaction import CashTransaction
 from app.models.cashbox_account import CashboxAccount
 from app.models.pos_shift import PosShift
@@ -434,14 +434,35 @@ def create_cash_transaction(
                 return replay
             raise
     else:
-        vault.balance = balance_after
-        vault.updated_at = utc_now_naive()
-        db.flush()
-        db.add(row)
-        # Daily aggregates ride the same transaction: a rolled-back movement
-        # never leaves a phantom bucket behind.
-        record_movement_aggregate(db, row, sign=1)
-        db.flush()
+        # SQLite loser handling (CBX-001 residual): the same atomic unit and
+        # winner-returns-row semantics as the row-lock branch above, but with
+        # a layered savepoint. A bare db.begin_nested() is unsafe here:
+        # pysqlite's legacy transaction handling COMMITS when a SAVEPOINT that
+        # opened the transaction is RELEASEd (verified against this repo's venv:
+        # SQLAlchemy 2.0.49 / Python 3.14 / SQLite 3.50.4), which would book the
+        # movement before the caller's own commit - and commit=False callers
+        # pair the movement with an audit log (cashbox.py), so a premature
+        # commit would recreate the "money booked, no trail" bug. The outer
+        # savepoint pins the transaction open so the inner RELEASE commits
+        # nothing; the caller's eventual COMMIT/ROLLBACK closes both. On the
+        # loser path the inner ROLLBACK TO undoes vault + insert + aggregate
+        # only, SQLAlchemy restores the ORM state, and the session stays usable
+        # for _replay_row().
+        db.execute(text("SAVEPOINT cbx_idem_outer"))
+        try:
+            with db.begin_nested():
+                vault.balance = balance_after
+                vault.updated_at = utc_now_naive()
+                db.add(row)
+                # Daily aggregates ride the same transaction: a rolled-back
+                # movement never leaves a phantom bucket behind.
+                record_movement_aggregate(db, row, sign=1)
+                db.flush()
+        except IntegrityError:
+            replay = _replay_row()
+            if replay is not None:
+                return replay
+            raise
 
     if commit:
         try:

@@ -19,6 +19,11 @@ export { PayrollPeriodLockControl } from "@/features/payroll/components/PayrollP
 export { PayrollExportBuilder } from "@/features/payroll/components/PayrollExportBuilder";
 export { PayrollAnomalies } from "@/features/payroll/components/PayrollAnomalies";
 export { PayrollCurrencyControl } from "@/features/payroll/components/PayrollCurrencyControl";
+export { default as PayrollSkeleton } from "@/features/payroll/components/PayrollSkeleton";
+export { default as EmployeeFilterBanner } from "@/features/payroll/components/EmployeeFilterBanner";
+export { default as PayrollQuickLinks } from "@/features/payroll/components/PayrollQuickLinks";
+export { default as PayrollHeaderActions } from "@/features/payroll/components/PayrollHeaderActions";
+export { default as PayrollAdvancesPanel } from "@/features/payroll/components/PayrollAdvancesPanel";
 export { ArchiveKpiStrip } from "@/features/payroll/components/archive/ArchiveKpiStrip";
 export { ArchiveDetailDialog } from "@/features/payroll/components/archive/ArchiveDetailDialog";
 export { ArchiveStatusChips } from "@/features/payroll/components/archive/ArchiveStatusChips";

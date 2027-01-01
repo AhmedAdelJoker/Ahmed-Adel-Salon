@@ -11,7 +11,9 @@ from sqlalchemy import func, and_, or_, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.api.deps import require_any_staff, require_owner_manager_or_accountant, require_owner_or_admin, require_payroll_decider, require_roles
+from app.api.deps import require_any_staff, require_manage_employees, require_owner_manager_or_accountant, require_owner_or_admin, require_payroll_decider, require_roles
+from fastapi.encoders import jsonable_encoder
+from app.core import payroll_idempotency as pidemp
 from app.core.audit import audit_log, audit_log_atomic
 from app.core.clock import salon_now, utc_now_naive
 from app.core.locking import lock_many, lock_one, supports_row_lock
@@ -460,7 +462,7 @@ def get_expected_net(
 def calculate_payroll(
     req: PayrollCalculateRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_manager_or_accountant),
+    current_user: User = Depends(require_manage_employees),
 ):
     # A locked period is a closed book: recalculating it would rewrite
     # figures that were sealed (and may already have left the cashbox).
@@ -949,7 +951,7 @@ def lock_payroll_period_endpoint(
     payload: PayrollPeriodLockRequest | None = None,
     request: Request = None,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_manager_or_accountant),
+    current_user: User = Depends(require_manage_employees),
 ):
     if not 1 <= month <= 12:
         raise HTTPException(status_code=400, detail="month must be between 1 and 12")
@@ -1159,8 +1161,9 @@ def verify_payslip_signature_endpoint(
 @router.post("", response_model=PayrollRead, status_code=status.HTTP_201_CREATED)
 def create_payroll(
     payload: PayrollCreate,
+    request: Request = None,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_manager_or_accountant),
+    current_user: User = Depends(require_manage_employees),
 ):
     payload_data = payload.model_dump()
     # Manual creation must never bypass the pay/cancel side-effect flows.
@@ -1173,13 +1176,61 @@ def create_payroll(
     payload_data["expense_id"] = None
     _ensure_period_open_or_400(db, payload_data["period_year"], payload_data["period_month"])
 
+    # Manual adjustments are allowed on the five components, but net_salary is
+    # never trusted from a client: derive it with the same formula update_payroll
+    # uses so a crafted POST cannot invent money or skip an audit trail.
+    derived_net = (
+        _money(payload_data.get("base_salary"))
+        + _money(payload_data.get("commission_amount"))
+        + _money(payload_data.get("bonus_amount"))
+        - _money(payload_data.get("deduction_amount"))
+        - _money(payload_data.get("advance_amount"))
+    )
+    if derived_net < 0:
+        raise HTTPException(
+            status_code=400,
+            detail="Deductions and advances cannot exceed base, commissions and bonuses",
+        )
+    payload_data["net_salary"] = derived_net
+
+    # Snapshot identity from the Employee master when the employee exists — a
+    # valid employee_id must not accept a spoofed name/role snapshot.
+    emp = db.query(Employee).filter(Employee.id == payload_data["employee_id"]).first()
+    if emp is not None:
+        if emp.full_name:
+            payload_data["employee_name_snapshot"] = emp.full_name
+        if emp.job_title:
+            payload_data["role_snapshot"] = emp.job_title.upper()
+
     new_record = PayrollRecord(**payload_data, created_by_id=current_user.id)
-    db.add(new_record)
     try:
+        db.add(new_record)
+        db.flush()
+        audit_log_atomic(
+            db,
+            request,
+            current_user,
+            action="create_payroll",
+            entity_type="payroll_record",
+            entity_id=new_record.id,
+            description={
+                "after": {
+                    "status": new_record.status,
+                    "base_salary": str(new_record.base_salary),
+                    "commission_amount": str(new_record.commission_amount),
+                    "bonus_amount": str(new_record.bonus_amount),
+                    "deduction_amount": str(new_record.deduction_amount),
+                    "advance_amount": str(new_record.advance_amount),
+                    "net_salary": str(new_record.net_salary),
+                    "notes": new_record.notes,
+                },
+            },
+        )
         db.commit()
     except IntegrityError:
         # One payslip per employee per period: a duplicate is a client
-        # conflict to explain, not a 500 with a database message.
+        # conflict to explain, not a 500 with a database message. The flush +
+        # audit are inside one transaction, so rollback discards both.
         db.rollback()
         raise HTTPException(
             status_code=409,
@@ -1207,7 +1258,7 @@ def update_payroll(
     payload: PayrollUpdate,
     request: Request = None,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_manager_or_accountant),
+    current_user: User = Depends(require_manage_employees),
 ):
     record = db.query(PayrollRecord).filter(PayrollRecord.id == payroll_id).first()
     if not record:
@@ -1587,6 +1638,30 @@ def pay_payroll(
 ):
     dialect = getattr(getattr(db, "bind", None), "dialect", None)
     dialect_name = getattr(dialect, "name", "")
+    data = payment_data or {}
+    key = pidemp.normalize_key(
+        data.get("idempotency_key")
+        or data.get("idempotencyKey")
+        or (request.headers.get("Idempotency-Key") if request else None)
+    )
+
+    def _intent(rec: PayrollRecord) -> dict:
+        return {
+            "payroll_id": payroll_id,
+            "payment_method": str(data.get("payment_method") or rec.payment_method or "cash").strip().lower(),
+            "amount": str(_money(rec.net_salary)),
+        }
+
+    fp = None
+    if key:
+        # Replay check precedes every state guard so a retry still returns the
+        # original result if the period was sealed after the first payment.
+        probe = db.query(PayrollRecord).filter(PayrollRecord.id == payroll_id).first()
+        if probe is not None:
+            fp = pidemp.fingerprint("pay_payroll", _intent(probe))
+            replay = pidemp.find_replay(db, user_id=current_user.id, key=key, action="pay_payroll", fp=fp)
+            if replay is not None:
+                return replay
 
     try:
         query = db.query(PayrollRecord).filter(PayrollRecord.id == payroll_id)
@@ -1599,12 +1674,19 @@ def pay_payroll(
         if (record.period_year, record.period_month) > (now.year, now.month):
             raise HTTPException(status_code=400, detail="لا يمكن صرف راتب لشهر مستقبلي")
 
+        if key and fp is None:
+            fp = pidemp.fingerprint("pay_payroll", _intent(record))
+            replay = pidemp.find_replay(db, user_id=current_user.id, key=key, action="pay_payroll", fp=fp)
+            if replay is not None:
+                return replay
+
         _pay_record(
             db,
             record,
-            payment_method=(payment_data or {}).get("payment_method"),
+            payment_method=data.get("payment_method"),
             user_id=current_user.id,
         )
+        response = jsonable_encoder(PayrollRead.model_validate(record), by_alias=True)
         audit_log_atomic(
             db,
             request,
@@ -1616,13 +1698,18 @@ def pay_payroll(
                 "amount": str(record.net_salary),
                 "payment_method": record.payment_method,
                 "expense_id": record.expense_id,
+                **pidemp.audit_fields(key=key, fp=fp, response=response),
             },
         )
         db.commit()
         db.refresh(record)
     except ValueError as exc:
-        # Overdraft / invalid movement ? message for the user, not a 500.
-        db.rollback()
+        # Overdraft / "already paid" — a lost same-key race replays the winner.
+        replay = pidemp.try_replay_after_failure(
+            db, user_id=current_user.id, key=key, action="pay_payroll", fp=fp
+        )
+        if replay is not None:
+            return replay
         raise HTTPException(status_code=400, detail=str(exc))
     except HTTPException:
         db.rollback()
@@ -1639,7 +1726,7 @@ def pay_payroll(
         record_id=record.id,
         actor_id=current_user.id,
     )
-    return record
+    return response
 
 
 @router.post("/{payroll_id}/send-whatsapp")
@@ -1647,7 +1734,7 @@ def send_payslip_whatsapp(
     payroll_id: int,
     request: Request = None,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_manager_or_accountant),
+    current_user: User = Depends(require_manage_employees),
 ):
     """Send the payslip PDF to the employee's WhatsApp (Meta Cloud API)."""
     import tempfile
@@ -1728,6 +1815,21 @@ def pay_payroll_bulk(
     ids = list(dict.fromkeys(payload.ids))
     dialect = getattr(getattr(db, "bind", None), "dialect", None)
     dialect_name = getattr(dialect, "name", "")
+    key = pidemp.normalize_key(
+        payload.idempotency_key or (request.headers.get("Idempotency-Key") if request else None)
+    )
+    fp = None
+    if key:
+        probe_rows = db.query(PayrollRecord).filter(PayrollRecord.id.in_(ids)).all()
+        probe_total = sum((_money(r.net_salary) for r in probe_rows), Decimal("0.00"))
+        fp = pidemp.fingerprint("pay_payroll_bulk", {
+            "ids": ids,
+            "payment_method": str(payload.payment_method or "cash").strip().lower(),
+            "total": str(probe_total),
+        })
+        replay = pidemp.find_replay(db, user_id=current_user.id, key=key, action="pay_payroll_bulk", fp=fp)
+        if replay is not None:
+            return replay
 
     try:
         query = db.query(PayrollRecord).filter(PayrollRecord.id.in_(ids))
@@ -1770,6 +1872,10 @@ def pay_payroll_bulk(
                 payment_method=payload.payment_method,
                 user_id=current_user.id,
             )
+        response = jsonable_encoder(
+            PayrollBulkPayResult(paid_count=len(ids), total_amount=total, ids=ids),
+            by_alias=True,
+        )
         audit_log_atomic(
             db,
             request,
@@ -1782,11 +1888,16 @@ def pay_payroll_bulk(
                 "count": len(ids),
                 "total": str(total),
                 "payment_method": payload.payment_method or "cash",
+                **pidemp.audit_fields(key=key, fp=fp, response=response),
             },
         )
         db.commit()
     except ValueError as exc:
-        db.rollback()
+        replay = pidemp.try_replay_after_failure(
+            db, user_id=current_user.id, key=key, action="pay_payroll_bulk", fp=fp
+        )
+        if replay is not None:
+            return replay
         raise HTTPException(status_code=400, detail=str(exc))
     except HTTPException:
         db.rollback()
@@ -1799,7 +1910,7 @@ def pay_payroll_bulk(
     publish_payroll_event(
         "payroll_bulk_paid", actor_id=current_user.id, count=len(ids), total_amount=str(total), ids=ids
     )
-    return {"paid_count": len(ids), "total_amount": total, "ids": ids}
+    return response
 
 
 @router.post("/{payroll_id}/cancel", response_model=PayrollRead)

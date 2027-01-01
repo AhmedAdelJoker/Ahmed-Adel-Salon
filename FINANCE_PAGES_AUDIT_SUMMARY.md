@@ -16,6 +16,25 @@
 
 ---
 
+## Dec 2026 Frontend Refactor Wave — Status ✅
+
+Four finance pages were refactored behaviour-preservingly, each with independent QA. The historical tables below remain as the original audit snapshot.
+
+| # | Page | Refactor | Result | Verification |
+|---|------|----------|--------|--------------|
+| 1 | **Financial Reports** | 3 panels extracted (`ReportsTabPanel`, `TopDaysPanel`, `ExpensesChartPanel`) | `FinancialReports.tsx` 654 → 514 | eslint + tsc + tests; QA PASS |
+| 2 | **Cashbox Settlement** | 5 day-view components extracted (no facade hook); CBS-002 reclassified, CBS-003 deferred; fabricated period-lock claims removed from `PAGE_AUDITS/cashbox-settlement.md` | `CashboxSettlement.tsx` 983 → 700 | eslint + tsc + 27 tests (incl. render test); QA clean |
+| 3 | **Payroll** | 5 inline sections extracted (PYR-001 reclassified: `usePayroll` already a facade over 8 sub-hooks; PYR-006 virtualization reclassified); tab bar left for a11y | `Payroll.tsx` 890 → 532 | eslint + tsc + 35 tests; QA PASS |
+| 4 | **Expenses** | **Test-first**: 27-test characterization suite (26 written against the untouched orchestrator + `g3`), then `useExpensesData` split into `useExpenseBulkActions`, `useExpenseLedgerData`, `useExpenseFilters` behind the byte-identical 89-key facade (EXP-005 closed); page is mostly prop-wiring, no page extraction needed | `useExpensesData.ts` 522 → 222 | eslint + tsc + 27/27 + 53/53 mixed; 2 QA agents PASS / PASS-WITH-NOTES |
+
+Also closed in this wave: **Cashbox** CBX-001 (SQLite idempotency race fix + 2 deterministic tests), CBX-004 (`Cashbox.tsx` 1115 → 750), CBX-005 (`useCashbox` 364 → 149 facade + 3 focused hooks), CBX-007 (lazy tabs), CBX-008 (pure URL-state functions + 8 tests), CBX-011/012.
+
+**Deep-link transience — FIXED (Dec 2026, separate deliberate change):** `useExpenseFilters.ts` seeds `debouncedSearch` from `?q=` and skips the mount debounce pass, so shared `?page=N`/`?q=…` links are honoured on the first fetch (Payroll precedent). `g2` rewritten, `f2` strengthened, `g3` added. **One latent bug remains PINNED by `c2`, NOT fixed:** fallback total over-count on a short last page without `X-Total-Count` (`frontend/src/test/expensesData.test.tsx`, `PAGE_AUDITS/expenses.md` EXP-005).
+
+**Still open (outside this frontend wave):** backend server-side enforcement (§Critical Findings #4), Payroll Archive / Financial Rules extractions, Operational Reports audit, and the reclassified virtualization findings.
+
+---
+
 ## Critical Findings (P0 - Must Fix Before Any Redesign)
 
 ### 1. Financial Rules - Backend Security ✅ VERIFIED IMPLEMENTED (corrected)
@@ -45,13 +64,22 @@ Remaining (minor): approver password held in React state (`FinancialRules.tsx` ~
 | Payroll | 890 | Extract 5 sections |
 | Expenses | 760 | Extract 4 tab panels |
 
-### 4. Missing Server-Side Enforcement 🔴
-| Page | Missing Enforcement |
-|------|---------------------|
-| Expenses | Monthly lock, edit workflow, bulk approve, idempotency, file upload |
-| Cashbox | Idempotency key, balance calculation, monthly approve, period lock |
-| Payroll | Calculation integrity, payment idempotency, period lock, currency rate |
-| Cashbox Settlement | Settlement/approve/reopen role+status+lock, denomination validation |
+### 4. Server-Side Enforcement — VERIFIED (Dec 2026) ✅
+Two independent read-only backend audits traced every P0 claim to the live FastAPI routes. **Most original claims were FALSE** (the controls existed and were called):
+
+| Page | Claim | Verified status |
+|------|-------|-----------------|
+| Expenses | Monthly lock / edit workflow / bulk role / invoice upload | ✅ **IMPLEMENTED** — `ensure_month_open` (`endpoints/expenses/ledger.py:186,506,761,783`; line 371 is the different `_month_is_approved` gate), role + maker-checker (`expense_edit_requests.py:159,265-266`), `require_owner_or_admin` on bulk (`ledger.py:297`), `upload_security.py:154-220`. `expense_recurring.py:222` enforces the lock when the manual generate button passes `on_locked="raise"` (endpoint `recurring.py:113`); the scheduler defaults to `skip` (`expense_recurring.py:189`) by design. The earlier "recurring bypasses the lock" note was false and is retracted. |
+| Expenses | Idempotency | ✅ **CLOSED (Dec 2026, test-first)** — create enforced (`ledger.py:150-174,260-298`), fingerprint-bound against payload mismatch (`ledger.py:742-788`); `PUT /expenses/{id}` now carries an optional `idempotency_key` (`schemas/expense.py`) whose completed-response store is the atomic `expense_owner_updated` audit row (`ledger.py:791-825,841-929`): same actor+expense+normalized intent → 200 replay (no second audit/cash swap), different intent → 409, no DB migration; frontend `useExpenseForm.ts` sends a stable per-edit key. 5 new tests + 20 legacy PUT tests green (`test_expense_update_idempotency.py`). Create replay payload mismatch also **FIXED (Dec 2026, test-first)**: `expense_created` audit stores a normalized `request_fingerprint`, different intent on the same key → 409, legacy audits still replay (`test_expense_create_idempotency_fingerprint.py`, 4 tests; 89/89 expenses green). Residual: rare simultaneous same-key PUT race on SQLite (no DB constraint on the audit store). |
+| Cashbox | Idempotency / balance / monthly approve / period lock | ✅ **IMPLEMENTED** — CBX-001 SQLite race fixed (`crud/core_business.py:436-465` + `test_cashbox_idempotency_race.py`); `ensure_month_open` checks `MonthClosure`, not `CashboxMonthClosure` on settlement corrections. |
+| Payroll | Calculation integrity | ✅ **NARROW GAP CLOSED (Dec 2026, test-first)** — `PUT /payroll/{id}` manual component edits are an intentional feature: server re-derives `net_salary` (net-only mismatch rejected; component change overwrites client net, `payroll.py:1310-1334`), honours period/paid locks (`:1269-1287`) and writes atomic before/after audit (`:1350-1372`), pinned by `test_payroll_management.py:188-216`; `/calculate` remains master-derived. The real gaps were on `POST /payroll` (no net derivation, no audit, spoofable identity) and the write gate admitting accountants to direct figure edits — both fixed (`create_payroll` `:1159-1238` derives net + snapshots from `Employee` + `audit_log_atomic`; POST/PUT use `require_manage_employees`). 5 new tests (`test_payroll_manual_adjustment_governance.py`: 4 red + 1 guard, all green), 76/76 payroll/discharge green. |
+| Payroll | Payment idempotency | ✅ **CLOSED (Dec 2026, test-first)** — double payment was already prevented by `_pay_record`'s atomic status claim + unique cash reference (`payroll.py:1525-1628`); added optional `idempotency_key` across `/payroll/{id}/pay`, `/payroll/pay-bulk`, `/payroll/discharges/{id}/pay` via shared `backend/app/core/payroll_idempotency.py` (no migration; intent fingerprint + serialized response stored in the existing atomic payment audit row). Same key + intent → 200 replay of the original result; different intent or cross-endpoint → 409; keyless behaviour unchanged. Frontend generates/rotates keys in `usePayrollMutations.ts`, `usePayrollDischarge.ts`, `payrollService.ts`. 8 new tests (`test_payroll_payment_idempotency.py`); 184/184 focused backend tests green. |
+| Payroll | Period lock | ✅ **CLOSED** — the one genuine P0 hole (discharge API rewrote locked periods) was fixed in `payroll_discharge_service.py` (`build_discharge`/`approve_discharge` now call `ensure_payroll_period_open`), pinned by `test_payroll_discharge.py::test_locked_payroll_period_blocks_discharge_build_and_approve` (19/19 discharge + phase-0 correction tests green; 71/71 across payroll/discharge). |
+| Payroll | Currency rate | ❌ **FALSE claim** — stored payroll is EGP-only; `/payroll/exchange-rates` is display-only with an official server-side rate. |
+| Cashbox Settlement | Role+status / denomination validation | ✅ **IMPLEMENTED** — `pos_shifts.py:1863-2084`, `schemas/pos_shift.py:408-426` + `_normalize_denominations`. |
+| Cashbox Settlement | Period lock | ⚠️ **MISSING BY DESIGN** — never implemented (documented as not a regression in `PAGE_AUDITS/cashbox-settlement.md`); backdated settlement corrections can book into a closed month. New policy decision required, not a regression fix. |
+
+**Accountant read-only alignment (Dec 2026, test-first):** `deps.py:65-68` declares the accountant read/audit only, yet 8 payroll-surface write endpoints still admitted them. All 8 were narrowed to `require_manage_employees` (admin/owner/manager): `/calculate`, `/periods/{y}/{m}/lock`, `/{id}/send-whatsapp` (`payroll.py`), discharge create/approve/cancel (`salary_discharge.py`), and salary-advance create/delete (`salary_advances.py`), while every GET/read/export endpoint stays open (decision endpoints `/audit` and `/cancel` are `require_payroll_decider` = admin/owner-only and were never open to accountants). The frontend derives `canEditPayroll` from `useAuth()` in `Payroll.tsx` and hides all write/recalculate/advance/edit/pay/audit/cancel/WhatsApp controls for accountants across `PayrollHeaderActions`, `PayrollAdvancesPanel`, `PayrollRow`, `PayrollTable` (incl. `TableEmptyState`), and `DischargePanel`/`DischargeSheetCard` (optional `canEditPayroll = true` props preserve all component tests). Guarded by `backend/tests/test_payroll_accountant_readonly.py` (6 tests) + `frontend/src/test/payrollAccountantReadOnly.test.tsx` (3 tests); 173 focused backend + 38 frontend payroll tests green. **Extended (Dec 2026, test-first):** the 5 write routes of `backend/app/api/v1/endpoints/report_schedules.py` (create/update/delete/run-now/run-due, including `payroll_archive` schedules) were also narrowed to `require_manage_employees` while `GET /report-schedules` stays open — pinned by `backend/tests/test_report_schedules_accountant_readonly.py`; 10/10 schedule tests green.
 
 ---
 

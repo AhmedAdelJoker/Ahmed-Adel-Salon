@@ -68,6 +68,7 @@ type PayrollTableProps = {
   period: Period;
   totalCount: number;
   selectedTotal: number;
+  canEditPayroll?: boolean;
 };
 
 export default function PayrollTable({
@@ -104,6 +105,7 @@ export default function PayrollTable({
   period,
   totalCount,
   selectedTotal,
+  canEditPayroll = true,
 }: PayrollTableProps) {
   const { t } = useTranslation("owner");
   const money = usePayrollMoney();
@@ -226,7 +228,7 @@ export default function PayrollTable({
           </div>
         ) : null}
 
-        {selectableRows.length > 0 ? (
+        {canEditPayroll && selectableRows.length > 0 ? (
           <div className="flex flex-col justify-between gap-2 rounded-2xl border border-warning-line bg-warning-bg px-3 py-2 sm:flex-row sm:items-center print:hidden">
             <button
               type="button"
@@ -293,7 +295,7 @@ export default function PayrollTable({
                     onClick={toggleSelectAll}
                     className="mx-auto flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-raised transition-colors hover:border-line-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500/60"
                     aria-label={t("payroll.selectAllPayable", { count: selectableRows.length, selected: selectedIds.size })}
-                    disabled={selectableRows.length === 0}
+                    disabled={!canEditPayroll || selectableRows.length === 0}
                   >
                     {allSelected ? <CheckSquare size={14} aria-hidden /> : <Square size={14} aria-hidden />}
                   </button>
@@ -363,6 +365,7 @@ export default function PayrollTable({
                       period={periodText}
                       onRecalculate={onRecalculate}
                       onClearFilters={resetFilters}
+                      canEditPayroll={canEditPayroll}
                     />
                   </td>
                 </tr>
@@ -383,6 +386,7 @@ export default function PayrollTable({
                     onAudit={handleAudit}
                     onExpectedNet={fetchExpectedNet}
                     onSendWhatsApp={onSendWhatsApp}
+                    canEditPayroll={canEditPayroll}
                   />
                 ))
               )}
@@ -405,7 +409,7 @@ export default function PayrollTable({
                     className={cn("relative space-y-3 p-4", isSelected && "ring-2 ring-warning-line")}
                     animate={false}
                   >
-                    {canPay ? (
+                    {canPay && canEditPayroll ? (
                       <button
                         type="button"
                         onClick={() => toggleSelect(row.id as string | number)}
@@ -448,26 +452,28 @@ export default function PayrollTable({
                         <PaymentText row={row} />
                       </span>
                     </div>
-                    <div className="flex gap-2">
-                      {canPay ? (
+                    {canEditPayroll ? (
+                      <div className="flex gap-2">
+                        {canPay ? (
+                          <Button
+                            type="button"
+                            onClick={() => openPayModal(row)}
+                            className="h-9 flex-1 rounded-xl bg-success text-xs font-black text-white hover:bg-success/85 focus-visible:ring-2 focus-visible:ring-accent-500/60 dark:text-zinc-950"
+                          >
+                            {t("payroll.payButton")}
+                          </Button>
+                        ) : null}
                         <Button
                           type="button"
-                          onClick={() => openPayModal(row)}
-                          className="h-9 flex-1 rounded-xl bg-success text-xs font-black text-white hover:bg-success/85 focus-visible:ring-2 focus-visible:ring-accent-500/60 dark:text-zinc-950"
+                          variant="outline"
+                          onClick={() => openEditModal(row)}
+                          disabled={!canPay}
+                          className="h-9 flex-1 rounded-xl text-xs font-black"
                         >
-                          {t("payroll.payButton")}
+                          {t("payroll.editButton")}
                         </Button>
-                      ) : null}
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => openEditModal(row)}
-                        disabled={!canPay}
-                        className="h-9 flex-1 rounded-xl text-xs font-black"
-                      >
-                        {t("payroll.editButton")}
-                      </Button>
-                    </div>
+                      </div>
+                    ) : null}
                   </PremiumCard>
                 );
               })}
@@ -478,6 +484,7 @@ export default function PayrollTable({
                 period={periodText}
                 onRecalculate={onRecalculate}
                 onClearFilters={resetFilters}
+                canEditPayroll={canEditPayroll}
               />
             </div>
           ) : null}
@@ -492,11 +499,13 @@ function TableEmptyState({
   period,
   onRecalculate,
   onClearFilters,
+  canEditPayroll = true,
 }: {
   filtersActive: boolean;
   period: string;
   onRecalculate: () => void;
   onClearFilters: () => void;
+  canEditPayroll?: boolean;
 }) {
   const { t } = useTranslation("owner");
   return (
@@ -506,7 +515,7 @@ function TableEmptyState({
       title={t("payroll.noRecords")}
       message={t("payroll.noRecordsHint", { period })}
       action={
-        !filtersActive ? (
+        !filtersActive && canEditPayroll ? (
           <Button
             type="button"
             variant="outline"

@@ -48,6 +48,16 @@ export function useExpenseForm({
         ? crypto.randomUUID()
         : `exp-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
   }, []);
+  // Same guarantee for owner/admin direct edits (PUT /expenses/{id}): one key
+  // per edit attempt, kept across failed submits so a retry replays the same
+  // intent, rotated by resetForm / handleEdit for a fresh edit session.
+  const expenseEditKeyRef = useRef<string>("");
+  const rotateExpenseEditKey = useCallback(() => {
+    expenseEditKeyRef.current =
+      typeof crypto !== "undefined" && "randomUUID" in crypto
+        ? crypto.randomUUID()
+        : `exp-edit-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  }, []);
   const invoiceInputRef = useRef<HTMLInputElement | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
@@ -76,11 +86,12 @@ export function useExpenseForm({
 
   const resetForm = useCallback(() => {
     rotateExpenseCreateKey();
+    rotateExpenseEditKey();
     setFormData({ title: "", description: "", amount: "", category: "أخرى", payment_method: "cash", expense_date: salonToday(), status: "recorded", invoice_image_url: "", recipient_name: "", reference_type: "", reference_id: "", internal_notes: "" });
     setIsEditing(false);
     setCurrentId(null);
     setEditReason("");
-  }, [rotateExpenseCreateKey, setFormData]);
+  }, [rotateExpenseCreateKey, rotateExpenseEditKey, setFormData]);
 
   const handleSubmit = useCallback(async () => {
     // Phase 2 inline field errors: collect all field problems at once
@@ -120,7 +131,12 @@ export function useExpenseForm({
         if (isOwner) {
           if (currentId == null) throw new Error("Missing expense id");
           delete payload.status;
-          await api.put(`/expenses/${currentId}`, { ...payload, reason: editReason.trim() });
+          if (!expenseEditKeyRef.current) rotateExpenseEditKey();
+          await api.put(`/expenses/${currentId}`, {
+            ...payload,
+            reason: editReason.trim(),
+            idempotency_key: expenseEditKeyRef.current,
+          });
           toast.success(t("expenses.ownerEditSaved"));
         } else {
           const requested_values = { ...payload };
@@ -145,7 +161,7 @@ export function useExpenseForm({
       const msg = apiErr?.response?.data?.detail;
       toast.error(typeof msg === "string" ? msg : t("expenses.saveFailed"));
     } finally { setIsSubmitting(false); }
-  }, [formData, editReason, currentId, isEditing, isOwner, fetchData, fetchEditRequests, resetForm, rotateExpenseCreateKey, t]);
+  }, [formData, editReason, currentId, isEditing, isOwner, fetchData, fetchEditRequests, resetForm, rotateExpenseCreateKey, rotateExpenseEditKey, t]);
 
   const handleEdit = useCallback((exp: ExpenseRecord) => {
     setViewItem(null);
@@ -168,8 +184,9 @@ export function useExpenseForm({
     });
     setCurrentId(exp.id != null ? exp.id : null);
     setEditReason("");
+    rotateExpenseEditKey();
     setIsEditing(true); setIsModalOpen(true);
-  }, [setFormData, setViewItem]);
+  }, [setFormData, setViewItem, rotateExpenseEditKey]);
 
   const handleInvoiceUpload = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]; if (!file) return;

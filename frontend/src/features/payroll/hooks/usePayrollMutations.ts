@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef, useCallback } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 
@@ -29,6 +29,17 @@ export function usePayrollMutations({
   resetPageAndSelection: () => void;
 }) {
   const { t } = useTranslation("owner");
+  // One idempotency key per payment intent: kept across a failed submit so a
+  // retry replays/retries safely, rotated when opening a new payment dialog.
+  const makeKey = useCallback(() =>
+    typeof crypto !== "undefined" && "randomUUID" in crypto
+      ? crypto.randomUUID()
+      : `pay-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+  []);
+  const payKeyRef = useRef<string>("");
+  const bulkPayKeyRef = useRef<string>("");
+  const rotatePayKey = useCallback(() => { payKeyRef.current = makeKey(); }, [makeKey]);
+  const rotateBulkPayKey = useCallback(() => { bulkPayKeyRef.current = makeKey(); }, [makeKey]);
   const [isPayModalOpen, setIsPayModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isExpectedModalOpen, setIsExpectedModalOpen] = useState(false);
@@ -76,17 +87,20 @@ export function usePayrollMutations({
       toast.error(t("payroll.cancelledLockedShort"));
       return;
     }
+    rotatePayKey();
     setSelectedRecord(record);
     setIsPayModalOpen(true);
   };
 
   const handlePay = async () => {
     if (!selectedRecord) return;
+    if (!payKeyRef.current) rotatePayKey();
     try {
       setIsPaying(true);
       await toast.promise(
         payrollService.pay(selectedRecord.id as string | number, {
           payment_method: payData.payment_method,
+          idempotency_key: payKeyRef.current,
         }),
         {
           loading: t("payroll.payLoading"),
@@ -94,6 +108,7 @@ export function usePayrollMutations({
           error: (err) => getApiErrorMessage(err) || t("payroll.payError"),
         },
       );
+      rotatePayKey();
       setIsPayModalOpen(false);
       setSelectedRecord(null);
       clearSelection();
@@ -110,6 +125,7 @@ export function usePayrollMutations({
       toast.error(t("payroll.selectPayable"));
       return;
     }
+    rotateBulkPayKey();
     setIsBulkPayModalOpen(true);
   };
 
@@ -119,12 +135,14 @@ export function usePayrollMutations({
       toast.error(t("payroll.selectPayable"));
       return;
     }
+    if (!bulkPayKeyRef.current) rotateBulkPayKey();
     try {
       setBulkPaying(true);
       const outcome = readBulkPayOutcome(
         await payrollService.bulkPay({
           ids: ids.map((id) => Number(id)),
           payment_method: payData.payment_method || "cash",
+          idempotency_key: bulkPayKeyRef.current,
         }),
       );
       const count = outcome.paid_count || ids.length;
@@ -134,6 +152,7 @@ export function usePayrollMutations({
           amount: formatCurrency(outcome.total_amount),
         }),
       );
+      rotateBulkPayKey();
       setIsBulkPayModalOpen(false);
       clearSelection();
       invalidate();

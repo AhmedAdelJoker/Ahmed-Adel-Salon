@@ -1,15 +1,18 @@
 # PAGE AUDIT: Expenses (`/expenses`)
 
-> **⚠️ VERIFICATION UPDATE (backend audit performed after this report was first written):**
-> The monthly lock **is enforced server-side** on every write path the frontend uses
-> (`ensure_month_open` in `expenses/ledger.py` create/update/reject, `expense_edit_requests.py`
-> request/decide, `_month_is_approved` on approve), and month approve/reopen are owner/admin-only
-> with a 30-day reopen window and audit trail. **One real gap found:** recurring-expense generation
-> (`backend/app/services/expense_recurring.py`) bypasses the month lock entirely (no
-> `ensure_month_open` call on the generate button or the scheduler), so a generated expense can
-> land in an already-closed month. Fix location: before `expense_recurring.py:136` / in the
-> `generate_due_expenses` loop before `:204`. Also confirmed: create sends an `idempotency_key`
-> (`useExpenseForm.ts`) and the backend has `idempotency_key` on the expense schema.
+> **✅ BACKEND VERIFICATION UPDATE (Dec 2026 — read-only source audit):**
+> The monthly lock **is enforced server-side** on every write path (`ensure_month_open` in
+> `expenses/ledger.py:186,506,761,783` (line 371 is a different `_month_is_approved` gate), `expense_edit_requests.py:159,265-266`, and
+> `services/expense_recurring.py:221-232` for both scheduler and manual generation with
+> `on_locked="raise"`). The earlier "recurring bypasses the lock" note (and the fix location
+> before `expense_recurring.py:136`) was **FALSE** and is retracted. Edit-request decisions enforce
+> role + maker-checker + two-stage manager→owner separation (`expense_edit_requests.py:239-249`);
+> bulk decisions require `require_owner_or_admin` (`ledger.py:297`); invoice upload validates
+> extension/size/magic bytes (`ledger.py:557-571`, `core/upload_security.py:154-220`). Create
+> sends `idempotency_key` and the backend enforces it (`ledger.py:150-174`), fingerprint-bound against payload mismatch. `PUT /expenses/{id}`
+> now also enforces `idempotency_key` via the atomic `expense_owner_updated` audit row
+> (`ledger.py:732-766,803-824,857-874`) with no DB migration, and `useExpenseForm.ts` sends a
+> stable per-edit key; 5 new tests (`test_expense_update_idempotency.py`) + legacy PUT tests green.
 
 ## 1. Page Identity
 - **Name:** Expenses (المصروفات)
@@ -158,10 +161,9 @@ ExpensesPage
    - Edit request state
    - Lock state
    - Mutations (submit, approve, reject, bulk, export, upload)
-   → **Recommendation:** Split into `useExpensesList`, `useExpenseForm`, `useExpenseApprovals`, `useExpenseAnalytics`, `useExpenseBulk`
+   → **Status (Dec 2026):** already partly split — `useExpensesData` composes `useExpenseForm`, `useExpenseApprovals`, `useExpenseAnalytics`, `useExpenseExport` behind an unchanged facade. Remaining inline logic (fetch+refs, filters+URL+debounce, selection+bulk) is staged A→C behind the same facade; see EXP-005. The ~89-key return contract is frozen and pinned by `expensesData.test.tsx`.
 
-2. **Large page component** (760 lines) - exceeds recommended 300-400 line limit
-   → **Recommendation:** Extract tab panels into lazy-loaded components
+2. **Large page component** (765 lines) - exceeds recommended 300-400 line limit — **reclassified (Dec 2026): little/no extraction warranted.** A line-by-line map shows the page is ~86 lines of `useExpensesData` destructure + prop wiring to the 13 top-level feature components (10 wired directly by the page); the only chunky inline JSX is the ~109-line add/edit modal. Unlike Payroll (large inline sections), extracting here just moves prop wiring without reducing risk. The data-bearing UI is already delegated. An optional cosmetic `ExpenseFormDialog` extraction (765 → ~650) can follow the wave if desired, but it is zero-value for the hook refactor.
 
 3. **Inline pagination logic** (lines 513-540) - duplicated pattern
    → **Recommendation:** Use shared `Pagination` component consistently
@@ -254,6 +256,7 @@ recurring_expenses (id, category, amount, frequency, start_date, end_date, next_
 ✅ Monthly lock UI prevents editing closed periods
 
 ### Needs Backend Verification (Critical)
+> **Dec 2026 verification:** the risks in this historical table were checked against the live backend and are **already implemented** (mass assignment blocked by Pydantic schemas; `ensure_month_open` on every write; role gates on edit requests and bulk decisions). See §14 EXP-001..004 for evidence — do not read these rows as open P0s.
 | Risk | Scenario | Mitigation Needed |
 |------|----------|-------------------|
 | **P0: Mass assignment** | Attacker sends `approved_by`, `approved_at` in create/update | Server must ignore/validate these fields |
@@ -397,16 +400,16 @@ recurring_expenses (id, category, amount, frequency, start_date, end_date, next_
 ## 14. Prioritized Findings
 
 ### Critical (P0)
-1. **EXP-001:** Monthly lock not enforced on backend - users can bypass via API
-2. **EXP-002:** Edit request workflow not validated server-side - privilege escalation risk
-3. **EXP-003:** Bulk approve/reject lacks server-side role re-validation
-4. **EXP-004:** Invoice upload lacks validation/sanitization
+1. **EXP-001:** Monthly lock not enforced on backend — **FALSE (Dec 2026 verification): IMPLEMENTED** on create/update/approve/reject/bulk/edit-requests/recurring via `ensure_month_open` (`endpoints/expenses/ledger.py:186,371,506,761,783`; `expense_edit_requests.py:159,265-266`; `services/expense_recurring.py:221-232`). DELETE is hard-disabled 403 (`ledger.py:805-824`). The earlier P3 on `business_date` was **FIXED (Dec 2026, test-first)**: `create_expense` now derives `business_date = utc_to_salon_naive(raw_expense_date).date()` (aware → salon tz, naive → UTC → salon day; omitted → aware `utc_now()`, never naive `salon_now()`), pinned by 6 tests in `backend/tests/test_expense_business_date_salon_day.py` (incl. a discriminating aware UTC-5 case and a late-Cairo-evening omitted-date case); 85/85 expenses tests green.
+2. **EXP-002:** Edit request workflow not validated server-side — **FALSE: IMPLEMENTED** (`expense_edit_requests.py:140-219,222-359`: role gate, owner/admin excluded from requesting, `normalize_expense_values(..., allow_private=False)`, self-review + two-stage manager→owner separation, month lock on source + destination, atomic claim + audit).
+3. **EXP-003:** Bulk approve/reject lacks server-side role re-validation — **FALSE: IMPLEMENTED** (`ledger.py:292-342`: `require_owner_or_admin`, 1–100 id validation, per-item status + `approve_expense`/`reject_expense` inheriting lock/SoD/audit; `test_expense_bulk_decisions.py`).
+4. **EXP-004:** Invoice upload lacks validation/sanitization — **FALSE: IMPLEMENTED** (`ledger.py:557-571`, `core/upload_security.py:154-220`: extension allowlist, 10 MB cap, magic-byte MIME sniff, UUID-hex filename, authenticated download with path check; `test_upload_security.py` 15 tests). Old EXP-008 (idempotency) is **CLOSED (Dec 2026)**: create + `PUT /expenses/{id}` both enforce `idempotency_key`; 5 new tests in `backend/tests/test_expense_update_idempotency.py`. Residual P3 `create replay ignores payload mismatch` — **FIXED (Dec 2026, test-first):** `expense_created` audit now stores a normalized `request_fingerprint` (`ledger.py:_expense_create_fingerprint`), and same-key replays with a different intent return 409 `"مفتاح عدم التكرار مستخدم بطلب مختلف"` while equivalent retries (e.g. `250` vs `"250.00"`, same instant in another offset) still return 201; legacy audits without a fingerprint still replay. 4 new tests in `backend/tests/test_expense_create_idempotency_fingerprint.py`; 89/89 expenses tests green.
 
 ### High (P1)
-5. **EXP-005:** God hook (`useExpensesData`) - 100+ values, performance & maintainability
+5. **EXP-005:** God hook (`useExpensesData`) - 100+ values, performance & maintainability — **CLOSED (Dec 2026), test-first.** Stage 0 (the safety net) is **DONE**: `frontend/src/test/expensesData.test.tsx` (26 characterization tests written against the untouched orchestrator + `g3` added with the deep-link fix — 27 total) pins the **89-key return contract**, the fetch pipeline (list `date_from/date_to` vs summary `from_date/to_date` vocabularies, `X-Total-Count`/`X-Page-Size` headers + served-size paging, the `fetchRequestIdRef` race guard, the `hasLoadedOnceRef` skeleton gate, the reversed-range validation branch), the URL sync (11 params + foreign-param preservation), the 400 ms debounce, quick-range math, the bulk-decision vocabulary, saved-view/clear, catalog seeding and the derived chart/total values. The orchestrator already composes 4 sub-hooks (`useExpenseAnalytics`/`useExpenseExport`/`useExpenseApprovals`/`useExpenseForm`); the remaining inline logic was extracted behind the **unchanged 89-key facade** (Payroll precedent): **Stage A** `useExpenseBulkActions` (selection+bulk) → **Stage B** `useExpenseLedgerData` (fetch+2 refs+seeding as one indivisible unit) → **Stage C** `useExpenseFilters` (states+debounce+presets+first-render URL reads). **Result: 522 → 222 lines (−57%)**, 7 focused sub-hooks total; the 89-key return is byte-identical in names and exact order, effect order is unchanged, and two independent QA agents returned PASS / PASS-WITH-NOTES (verbatim block comparison, 26-test integrity, boundary conventions). A `setAnalyticsMonthRef` bridge breaks the `reportingParams ↔ analyticsMonth` hook cycle; `savedViewPayload` stays in the facade because it depends on `analyticsMonth`. **Deep-link transience — FIXED in a separate, deliberate change (Dec 2026):** `useExpenseFilters.ts` now seeds `debouncedSearch` from `?q=` (Payroll precedent) and skips the mount debounce pass via a one-shot arming ref, so `?page=N` is honoured and `?q=` is applied on the very first fetch (no transient unfiltered request). `g2` was rewritten to pin the fixed behaviour, `f2` strengthened, and `g3` added (27 tests total; 27/27 + 53/53 mixed green, eslint + tsc clean). **One latent bug remains PINNED by test `c2`, NOT fixed** (a behaviour-preserving refactor must not change it silently — decide separately): *fallback total over-count* — no `X-Total-Count` header + short last page → `items + (page-1)*PAGE_SIZE` over-counts.
 6. **EXP-006:** No virtualization - DOM bloat on large pages
 7. **EXP-007:** Eager mounting of all tab panels - wasted work
-8. **EXP-008:** No idempotency on create/update - duplicate risk on retry
+8. **EXP-008:** No idempotency on create/update — **CLOSED (Dec 2026):** both `POST /expenses` and `PUT /expenses/{id}` now accept/enforce `idempotency_key` (update key stored in the atomic `expense_owner_updated` audit description + normalized payload fingerprint; 200 replay / 409 conflict; no migration; frontend sends a stable per-edit key). Residual: rare simultaneous same-key SQLite PUT race on the update path (no DB constraint on the audit store); create replay is now fingerprint-bound.
 
 ### Medium (P2)
 9. **EXP-009:** Mobile tab UX - wrapping, no scroll indicator
