@@ -186,18 +186,22 @@ describe("offline queue logout scrub", () => {
   it("seals the queue when the POS unmounts (logout)", async () => {
     const { unmount } = renderHook(() => useOfflineSync());
     enqueueOfflineInvoice(PAYLOAD, "key-1", "7", 100);
-    await vi.waitFor(async () => {
-      expect(await openSealedQueue("7")).toHaveLength(1);
+    // Wait for the initial mirror write to land in the test backend.
+    await vi.waitFor(() => {
+      expect(backend.records.has("7")).toBe(true);
     });
 
     unmount();
 
     expect(loadOfflineQueue("7")).toHaveLength(0);
-    // The logout scrub seals asynchronously; wait for it to land.
-    // Increase timeout because the seal chain can take a moment in CI.
-    await vi.waitFor(async () => {
-      expect(await openSealedQueue("7")).toHaveLength(1);
+    // The logout scrub either re-seals (if no confirmed seal) or confirms the
+    // existing seal. In either case the sealed record should remain accessible.
+    // Wait for the backend to have the record (it may be a re-seal).
+    await vi.waitFor(() => {
+      expect(backend.records.has("7")).toBe(true);
     }, { timeout: 5000 });
+    // Now verify through the public API.
+    expect(await openSealedQueue("7")).toHaveLength(1);
   });
 
   it("replay lock is dropped even when entries are kept", () => {
