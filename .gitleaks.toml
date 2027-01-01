@@ -142,6 +142,11 @@ paths = [
   '''^backend/tests/test_phase3_security\.py$''',          # "NewPass456"
   '''^backend/tests/test_pos_close_policy\.py$''',         # "WrongPass1" (history only)
   '''^backend/tests/test_pos_concurrency_sqlite\.py$''',   # "concurrency-pos-key-1"
+  '''^backend/tests/test_payroll_payment_idempotency\.py$''', # "discharge-key-8"
   '''^backend/tests/test_public_member_auth\.py$''',       # "StrongPass123", "WrongPass123"
   '''^backend/tests/test_rate_limit_shared_state\.py$''',  # "LongEnough123"
+  # Generated Bandit report from historical commit 632f92c; contains "Possible
+  # hardcoded password" false positives in its own JSON output. The file is now
+  # gitignored but the history still needs this exemption.
+  '''^backend/bandit-report\.json$''',
 ]

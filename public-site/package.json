@@ -12,7 +12,7 @@
     "prerender": "node scripts/prerender.mjs",
     "typecheck": "tsc --noEmit",
     "pretest:contracts": "npm run build",
-    "test:contracts": "node --test scripts/contracts.test.mjs",
+    "test:contracts": "npx tsx --test scripts/contracts.test.mjs",
     "test:api": "node --test scripts/public-payload.test.mjs",
     "test:unit": "node --test scripts/landing-content.test.mjs scripts/listSetting.test.mjs scripts/theme.test.mjs scripts/format.test.mjs",
     "test:all": "npm run test:unit && npm run test:api && npm run test:contracts",
@@ -47,6 +47,7 @@
     "eslint-plugin-jsx-a11y": "^6.10.2",
     "eslint-plugin-react-hooks": "^7.1.1",
     "tailwindcss": "^4.2.2",
+    "tsx": "^4.19.0",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.70.1",
     "vite": "^8.0.12"

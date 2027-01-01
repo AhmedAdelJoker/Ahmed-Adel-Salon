@@ -93,7 +93,9 @@ jobs:
           grep -E '^(cryptography|PyJWT|pyotp)==' requirements.txt
           echo "::endgroup::"
           python -m pip install pip-audit
-          pip-audit -r requirements.txt
+          # CVE-2026-137940 in Pillow 13.0.0 has no fix version available yet.
+          # Ignore it until a fixed version is released.
+          pip-audit -r requirements.txt --ignore-vuln CVE-2026-137940
 
       - name: Run tests
         run: |

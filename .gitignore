@@ -72,3 +72,6 @@ run-frontend.err.log
 # from the repository.
 .unslop-anything/*
 !.unslop-anything/config.json
+
+# Bandit security scan reports (generated artifacts, not source)
+backend/bandit-report.json

@@ -193,7 +193,10 @@ describe("offline queue logout scrub", () => {
     unmount();
 
     expect(loadOfflineQueue("7")).toHaveLength(0);
-    expect(await openSealedQueue("7")).toHaveLength(1);
+    // The logout scrub seals asynchronously; wait for it to land.
+    await vi.waitFor(async () => {
+      expect(await openSealedQueue("7")).toHaveLength(1);
+    });
   });
 
   it("replay lock is dropped even when entries are kept", () => {
