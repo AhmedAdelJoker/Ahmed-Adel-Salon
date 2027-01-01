@@ -170,6 +170,8 @@ jobs:
       # false positives stay filtered in alembic/env.py (`_include_object`
       # + the known-nullable plugin), not by silencing this step.
       - name: Check Alembic model drift
+        env:
+          DATABASE_URL: sqlite:////home/runner/work/Ahmed-Adel-Salon/Ahmed-Adel-Salon/backend/salon_pro.db
         run: |
           cd backend
           alembic check
