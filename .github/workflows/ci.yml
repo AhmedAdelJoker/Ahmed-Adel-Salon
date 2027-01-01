@@ -153,7 +153,10 @@ jobs:
       # a try/except; the check must not import the application at all.
       - name: Verify clean-room migrations
         env:
-          DATABASE_URL: sqlite:///./salon_pro.db
+          # Use absolute path so resolve_database_url() in alembic/env.py and
+          # verify_migration_head.py both target the same file. Relative paths
+          # are redirected to the external data directory by resolve_database_url().
+          DATABASE_URL: sqlite:////home/runner/work/Ahmed-Adel-Salon/Ahmed-Adel-Salon/backend/salon_pro.db
         run: |
           cd backend
           rm -f salon_pro.db
