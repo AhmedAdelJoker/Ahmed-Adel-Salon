@@ -938,7 +938,7 @@ test("the header badge and hero highlight are optional, not required", async () 
    so an owner could set them and watch nothing change.
  ────────────────────────────────────────────────────────────────────────── */
 
-const BACKEND_MODEL = path.join(root, "..", "backend", "app", "models", "business_settings.py");
+const BACKEND_MODEL = path.join(root, "..", "backend", "app", "models", "public_site_content.py");
 const BACKEND_PUBLISH = path.join(
   root,
   "..",
@@ -962,7 +962,7 @@ test("every landing setting the backend stores is published to the public site",
   }
 
   const stored = new Set(model.match(/\blanding_[a-z0-9_]+/g) || []);
-  assert.ok(stored.size > 20, `only ${stored.size} landing columns found — the extraction is broken`);
+  assert.ok(stored.size > 50, `only ${stored.size} landing columns found — the extraction is broken`);
 
   // The list literal that builds the snapshot.
   //
