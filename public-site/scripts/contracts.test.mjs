@@ -962,7 +962,8 @@ test("every landing setting the backend stores is published to the public site",
   }
 
   const stored = new Set(model.match(/\blanding_[a-z0-9_]+/g) || []);
-  assert.ok(stored.size > 50, `only ${stored.size} landing columns found — the extraction is broken`);
+  // The PublicSiteContent model has 49 landing_* fields (social_* fields are separate).
+  assert.ok(stored.size === 49, `expected 49 landing columns, found ${stored.size} — the extraction is broken`);
 
   // The list literal that builds the snapshot.
   //
