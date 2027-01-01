@@ -156,6 +156,7 @@ class Appointment(Base):
         ForeignKey(
             "service_sessions.id",
             name="fk_appointments_session_id_service_sessions",
+            use_alter=True,
         ),
         nullable=True,
     )
