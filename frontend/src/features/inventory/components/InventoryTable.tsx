@@ -254,6 +254,7 @@ export function InventoryTable({
                   <div
                     className="flex items-center gap-1"
                     onClick={(event) => event.stopPropagation()}
+                    onKeyDown={(event) => event.stopPropagation()}
                   >
                     <Button
                       type="button"

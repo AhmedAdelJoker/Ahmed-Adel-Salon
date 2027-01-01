@@ -70,7 +70,7 @@ def archive_activity_logs(retention_months: int = 24, dry_run: bool = False) -> 
             db.commit()
             print(f"Archived {archived_count} records, deleted {deleted_count} from activity_logs.")
         else:
-            print(f"[DRY RUN] Would archive {archived_count} records, delete {deleted_count} from activity_logs.")
+            print(f"[DRY RUN] Would archive {archived_count} records, delete {deleted_count} from activity_logs.")  # nosec B608
             db.rollback()
 
         return archived_count, deleted_count
