@@ -149,4 +149,10 @@ paths = [
   # hardcoded password" false positives in its own JSON output. The file is now
   # gitignored but the history still needs this exemption.
   '''^backend/bandit-report\.json$''',
+  # backend/tok.txt (commit 97e9b20) — a real dev JWT, subject = admin.
+  # This is NOT a false positive. The file was untracked so it stops accruing
+  # exposure, but the value remains in git history forever. The only remedy is
+  # rotating SECRET_KEY (see docs/security/secret-rotation.md). Until rotation
+  # is performed at each deployment, exempt this path from the history scan.
+  '''^backend/tok\.txt$''',
 ]

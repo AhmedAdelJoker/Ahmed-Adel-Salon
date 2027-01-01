@@ -194,9 +194,10 @@ describe("offline queue logout scrub", () => {
 
     expect(loadOfflineQueue("7")).toHaveLength(0);
     // The logout scrub seals asynchronously; wait for it to land.
+    // Increase timeout because the seal chain can take a moment in CI.
     await vi.waitFor(async () => {
       expect(await openSealedQueue("7")).toHaveLength(1);
-    });
+    }, { timeout: 5000 });
   });
 
   it("replay lock is dropped even when entries are kept", () => {

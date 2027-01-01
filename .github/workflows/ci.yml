@@ -156,7 +156,7 @@ jobs:
           cd backend
           rm -f salon_pro.db
           alembic upgrade head
-          python scripts/verify_migration_head.py
+          python scripts/verify_migration_head.py --database-url sqlite:///./salon_pro.db
 
       # Alembic drift gate. `alembic check` compares the migrated schema
       # against the models and HARD-FAILS on any new drift. The five
