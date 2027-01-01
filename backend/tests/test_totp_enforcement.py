@@ -421,7 +421,10 @@ def test_the_enrolment_endpoints_reject_an_unrelated_token(client, db_session, m
     }
     assert client.post("/api/v1/auth/2fa/setup", headers=forged).status_code == 401
 
-    # No token.
+    # No token. The earlier login left a session cookie in the jar; with it,
+    # the request is authenticated by cookie and this assertion would be about
+    # CSRF, not about the missing credential. Clear it to test the latter.
+    client.cookies.clear()
     assert client.post("/api/v1/auth/2fa/setup").status_code == 401
 
 

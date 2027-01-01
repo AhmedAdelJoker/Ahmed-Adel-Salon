@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { motion } from "framer-motion";
 import {
   Archive,
@@ -12,11 +13,13 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { cn, formatCurrency } from "@/lib/core/utils";
+import { moneyToCents } from "@/features/invoices/utils/invoice";
 import type {
   ArchiveComparison,
   ArchiveMonth,
   ArchiveSummary,
 } from "@/features/invoice-archive/types";
+import { monthLabel } from "@/features/invoice-archive/monthLabel";
 
 export interface ArchiveSummaryCardsProps {
   loading: boolean;
@@ -36,9 +39,10 @@ export function ArchiveSummaryCards({
   months,
   comparison,
 }: ArchiveSummaryCardsProps) {
+  const { t } = useTranslation("owner");
   const chartMonths = months.slice(0, 6).reverse();
   const maxRevenue = Math.max(
-    ...chartMonths.map((month) => month.total_amount || 0),
+    ...chartMonths.map((month) => moneyToCents(month.total_amount) ?? 0),
     1,
   );
 
@@ -56,9 +60,11 @@ export function ArchiveSummaryCards({
             <Archive size={20} />
           </div>
           <div>
-            <p className="text-sm font-black">أرشيف الفواتير</p>
+            <p className="text-sm font-black">
+              {t("invoiceArchive.noMonthsTitle")}
+            </p>
             <p className="text-[11px] font-bold text-white/60">
-              لا توجد أشهر مؤرشفة حتى الآن
+              {t("invoiceArchive.noMonthsHint")}
             </p>
           </div>
         </div>
@@ -67,7 +73,7 @@ export function ArchiveSummaryCards({
   }
 
   const comparisonPct = comparison ? comparison.pct : null;
-  const comparisonPositive = (comparison?.diff || 0) >= 0;
+  const comparisonPositive = (moneyToCents(comparison?.diff) ?? 0) >= 0;
 
   return (
     <motion.section
@@ -84,24 +90,32 @@ export function ArchiveSummaryCards({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2 text-[10px] font-black uppercase tracking-[0.18em] text-white/60">
             <Archive size={13} />
-            <span>الأرشيف المالي</span>
+            <span>{t("invoiceArchive.financialArchive")}</span>
           </div>
 
           <p className="mt-2 text-[11px] font-bold text-white/65">
-            إجمالي مبيعات الأرشيف
+            {t("invoiceArchive.totalArchiveSales")}
           </p>
           <p className="mt-1 truncate text-3xl font-black tabular-nums tracking-tight sm:text-4xl">
             {formatCurrency(summary.totalRevenue)}
           </p>
 
           <div className="mt-2 flex flex-wrap items-center gap-2 text-[10px] font-bold text-white/60">
-            <span>{summary.totalInvoices} فاتورة نهائية</span>
+            <span>
+              {t("invoiceArchive.finalInvoicesCount", {
+                count: summary.totalInvoices,
+              })}
+            </span>
             <span className="h-1 w-1 rounded-full bg-white/30" />
-            <span>{months.length} أشهر</span>
+            <span>
+              {t("invoiceArchive.monthsCountUnit", { count: months.length })}
+            </span>
             {summary.totalDrafts > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-lg bg-warning-bg px-2 py-1 text-warning">
+              <span className="inline-flex items-center gap-1 rounded-lg bg-warning-bg px-2 py-1 text-warning-content">
                 <FileText size={10} />
-                {summary.totalDrafts} مسودة غير مؤرشفة
+                {t("invoiceArchive.unarchivedDrafts", {
+                  count: summary.totalDrafts,
+                })}
               </span>
             )}
           </div>
@@ -111,7 +125,7 @@ export function ArchiveSummaryCards({
               className={cn(
                 "mt-3 inline-flex max-w-full flex-wrap items-center gap-2 rounded-xl border px-2.5 py-1.5 text-[10px] font-black",
                 comparisonPositive
-                  ? "border-success-line bg-success-bg text-success"
+                  ? "border-success-line bg-success-bg text-success-content"
                   : "border-red-300/20 bg-red-300/10 text-red-200",
               )}
             >
@@ -122,13 +136,13 @@ export function ArchiveSummaryCards({
               )}
               <span dir="ltr">{changeText(comparisonPct)}</span>
               <span className="font-bold text-white/60">
-                {comparison.current.label_ar} مقابل{" "}
-                {comparison.previous.label_ar}
+                {monthLabel(comparison.current)} {t("invoiceArchive.versus")}{" "}
+                {monthLabel(comparison.previous)}
               </span>
             </div>
           ) : (
             <p className="mt-3 text-[10px] font-bold text-white/45">
-              لا توجد مقارنة كافية بعد — يحتاج الأرشيف إلى شهرين على الأقل.
+              {t("invoiceArchive.noComparisonYet")}
             </p>
           )}
         </div>
@@ -136,18 +150,21 @@ export function ArchiveSummaryCards({
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
           <HeroStat
             icon={Receipt}
-            label="فاتورة نهائية"
+            label={t("invoiceArchive.finalInvoices")}
             value={summary.totalInvoices}
           />
           <HeroStat
             icon={Lock}
-            label="أشهر مقفلة"
-            value={`${summary.lockedMonths} من ${months.length}`}
+            label={t("invoiceArchive.lockedMonths")}
+            value={t("invoiceArchive.lockedMonthsOfTotal", {
+              locked: summary.lockedMonths,
+              total: months.length,
+            })}
           />
           <div className="hidden sm:block">
             <HeroStat
               icon={ShieldCheck}
-              label="فواتير ملغاة"
+              label={t("invoiceArchive.voidedInvoices")}
               value={`${summary.totalVoidedInvoices} · ${summary.voidRate}%`}
             />
           </div>
@@ -155,8 +172,12 @@ export function ArchiveSummaryCards({
             icon={Landmark}
             label={
               <>
-                <span className="sm:hidden">المتوسط</span>
-                <span className="hidden sm:inline">متوسط الشهر</span>
+                <span className="sm:hidden">
+                  {t("invoiceArchive.averageShort")}
+                </span>
+                <span className="hidden sm:inline">
+                  {t("invoiceArchive.monthlyAverage")}
+                </span>
               </>
             }
             value={formatCurrency(summary.avg)}
@@ -172,14 +193,14 @@ export function ArchiveSummaryCards({
                 const height = Math.max(
                   8,
                   Math.round(
-                    ((month.total_amount || 0) / maxRevenue) * 100,
+                    ((moneyToCents(month.total_amount) ?? 0) / maxRevenue) * 100,
                   ),
                 );
                 return (
                   <div
                     key={month.key}
                     className="group flex min-w-0 flex-1 flex-col items-center justify-end gap-1.5"
-                    title={`${month.label_ar}: ${formatCurrency(month.total_amount)}`}
+                    title={`${monthLabel(month)}: ${formatCurrency(month.total_amount)}`}
                   >
                     <div className="flex h-8 w-full items-end justify-center">
                       <div
@@ -195,16 +216,16 @@ export function ArchiveSummaryCards({
                       />
                     </div>
                     <span className="w-full truncate text-center text-[8px] font-bold text-white/50 group-hover:text-white/80">
-                      {month.label_ar.split(" ")[0]}
+                      {monthLabel(month).split(" ")[0]}
                     </span>
                   </div>
                 );
               })}
             </div>
             <div className="hidden shrink-0 text-left text-[9px] font-bold text-white/40 sm:block">
-              آخر {chartMonths.length} أشهر
+              {t("invoiceArchive.lastNMonths", { count: chartMonths.length })}
               <br />
-              بالجنيه المصري
+              {t("invoiceArchive.inEgyptianPounds")}
             </div>
           </div>
         </div>
@@ -244,6 +265,7 @@ export function ArchiveInsights({
   summary,
   comparison,
 }: ArchiveInsightsProps) {
+  const { t } = useTranslation("owner");
   if (!summary) return null;
 
   return (
@@ -253,41 +275,45 @@ export function ArchiveInsights({
           <ShieldCheck size={15} />
         </div>
         <div>
-          <h2 className="text-xs font-black text-content">قراءة سريعة</h2>
+          <h2 className="text-xs font-black text-content">
+            {t("invoiceArchive.quickRead")}
+          </h2>
           <p className="text-[9px] font-bold text-content-secondary">
-            أرقام الشهور النهائية
+            {t("invoiceArchive.closedMonthsNumbers")}
           </p>
         </div>
       </div>
 
       <div className="mt-3 space-y-2">
         <InsightRow
-          label="أعلى شهر"
-          value={summary.best?.label_ar || "—"}
+          label={t("invoiceArchive.bestMonth")}
+          value={monthLabel(summary.best) || "—"}
           detail={
             summary.best ? formatCurrency(summary.best.total_amount) : "—"
           }
         />
         <InsightRow
-          label="متوسط الفاتورة"
+          label={t("invoiceArchive.avgInvoice")}
           value={formatCurrency(summary.avgInvoice)}
-          detail={`${summary.totalInvoices} فاتورة نهائية`}
+          detail={t("invoiceArchive.finalInvoicesCount", {
+            count: summary.totalInvoices,
+          })}
         />
         <InsightRow
-          label="آخر مقارنة"
+          label={t("invoiceArchive.lastComparison")}
           value={
             comparison
-              ? `${changeText(comparison.pct)} ${comparison.current.label_ar}`
+              ? `${changeText(comparison.pct)} ${monthLabel(comparison.current)}`
               : "—"
           }
           detail={
             comparison
-              ? `مقابل ${comparison.previous.label_ar}`
-              : "يحتاج شهرين على الأقل"
+              ? `${t("invoiceArchive.versus")} ${monthLabel(comparison.previous)}`
+              : t("invoiceArchive.needsTwoMonths")
           }
           tone={
             comparison
-              ? comparison.diff >= 0
+              ? (moneyToCents(comparison.diff) ?? 0) >= 0
                 ? "up"
                 : "down"
               : "neutral"
@@ -297,7 +323,9 @@ export function ArchiveInsights({
 
       <div className="mt-4 rounded-2xl border border-line/60 bg-sunken/50 p-3">
         <div className="flex items-center justify-between text-[10px] font-black">
-          <span className="text-content">الفواتير الملغاة</span>
+          <span className="text-content">
+            {t("invoiceArchive.voidedInvoicesLabel")}
+          </span>
           <span dir="ltr" className="tabular-nums text-accent">
             {summary.voidRate}%
           </span>
@@ -309,15 +337,16 @@ export function ArchiveInsights({
           />
         </div>
         <p className="mt-1.5 text-[9px] font-bold text-content-secondary">
-          {summary.totalVoidedInvoices} من {summary.totalInvoices} فاتورة
-          ملغاة
+          {t("invoiceArchive.voidedOfTotal", {
+            voided: summary.totalVoidedInvoices,
+            total: summary.totalInvoices,
+          })}
         </p>
       </div>
 
       <p className="mt-3 flex items-start gap-1.5 text-[9px] font-bold leading-relaxed text-content-secondary">
         <FileText size={11} className="mt-0.5 shrink-0" />
-        كل الأرقام تستثني المسودات، وقفل الشهر يمنع تعديل فواتيره فقط، والفاتورة
-        الملغاة منفردة تبقى ملغاة بعد إعادة فتحه.
+        {t("invoiceArchive.insightsFootnote")}
       </p>
     </aside>
   );

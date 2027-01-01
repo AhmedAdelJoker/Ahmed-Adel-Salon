@@ -72,7 +72,7 @@ export default function MobileNav() {
                   strokeWidth={isActive ? 2.5 : 2}
                   aria-hidden="true"
                 />
-                <span className="text-[10px] font-bold">{label}</span>
+                <span className="text-[11px] font-bold">{label}</span>
               </NavLink>
             );
           })}

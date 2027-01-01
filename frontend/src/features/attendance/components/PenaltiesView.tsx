@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BadgeCheck, BadgeX, Receipt, Loader2, RefreshCw, Plus, Lock, ShieldCheck, CalendarClock, Pencil } from "lucide-react";
+import { BadgeCheck, BadgeX, FileSpreadsheet, Loader2, RefreshCw, Plus, Lock, ShieldCheck, CalendarClock, Pencil } from "lucide-react";
 import { toast } from "react-hot-toast";
 import api from "@/services/api";
 import { useAuth } from "@/context/AuthContext";
@@ -19,6 +19,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { EmployeeAvatar } from "@/components/shared/EmployeeAvatar";
+import { TableCard } from "@/components/shared/TableCard";
+import { Pagination, createPaginationState } from "@/components/shared/Pagination";
 import {
   Table,
   TableBody,
@@ -29,11 +31,15 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import {
+  apiErrorDetail,
+  exportPenaltiesCsv,
   formatDateTime,
+  todayKey,
   type TranslateFn,
 } from "@/features/attendance/utils/attendance";
 import { formatEmployeeMoney } from "@/features/hr/utils/helpers";
 import { cn } from "@/lib/core/utils";
+import { TABLE_PAGE_SIZE } from "@/lib/ui/tablePagination";
 
 export interface PenaltyRow {
   id: number;
@@ -68,13 +74,9 @@ export default function PenaltiesView({
 }) {
   const [startDate, setStartDate] = useState(
     () =>
-      new Date(new Date().getFullYear(), new Date().getMonth(), 1)
-        .toISOString()
-        .split("T")[0],
+      todayKey(new Date(new Date().getFullYear(), new Date().getMonth(), 1)),
   );
-  const [endDate, setEndDate] = useState(
-    () => new Date().toISOString().split("T")[0],
-  );
+  const [endDate, setEndDate] = useState(() => todayKey());
   const [rows, setRows] = useState<PenaltyRow[]>([]);
   const [loading, setLoading] = useState(true);
   const scope = "open" as const;
@@ -84,8 +86,8 @@ export default function PenaltiesView({
     const now = new Date();
     const y = now.getFullYear();
     const m = now.getMonth(); // 0-based
-    const first = new Date(y, m, 1).toISOString().split("T")[0];
-    const last = new Date(y, m + 1, 0).toISOString().split("T")[0];
+    const first = todayKey(new Date(y, m, 1));
+    const last = todayKey(new Date(y, m + 1, 0));
     // scope=open → current month bounds; archive → never past last day of previous month.
     return { first, last };
   }, []);
@@ -110,14 +112,19 @@ export default function PenaltiesView({
     String(user?.role || "").toLowerCase(),
   );
   const absenceMonth = useMemo(
-    () => (endDate || new Date().toISOString().split("T")[0]).slice(0, 7),
+    () => (endDate || todayKey()).slice(0, 7),
     [endDate],
   );
+  // Server pagination (daily mode): the page slice + filtered totals come
+  // from the envelope; weekly/monthly rollups fetch the window in one page.
+  const [serverPage, setServerPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [serverTotals, setServerTotals] = useState({ count: 0, amount: 0, waived: 0 });
 
   // Manual-add dialog state
   const [showAddForm, setShowAddForm] = useState(false);
   const [addEmployeeId, setAddEmployeeId] = useState("");
-  const [addDate, setAddDate] = useState(() => new Date().toISOString().split("T")[0]);
+  const [addDate, setAddDate] = useState(() => todayKey());
   const [addMinutes, setAddMinutes] = useState("");
   const [addAmount, setAddAmount] = useState("");
   const [addReason, setAddReason] = useState("");
@@ -146,33 +153,39 @@ export default function PenaltiesView({
           start_date: startDate || undefined,
           end_date: endDate || undefined,
           scope,
+          page: viewMode === "daily" ? serverPage : 1,
+          page_size: viewMode === "daily" ? TABLE_PAGE_SIZE : 5000,
         },
       });
-      setRows(Array.isArray(res.data) ? res.data : []);
+      const data = res.data ?? {};
+      setRows(Array.isArray(data.items) ? data.items : []);
+      setTotal(Number(data.total ?? 0));
+      if (data.totals) {
+        setServerTotals({
+          count: Number(data.totals.count || 0),
+          amount: Number(data.totals.amount || 0),
+          waived: Number(data.totals.waived || 0),
+        });
+      }
     } catch {
       setRows([]);
+      setTotal(0);
       toast.error(t("attendance.loadFailed"));
     } finally {
       setLoading(false);
     }
-  }, [startDate, endDate, t]);
+  }, [startDate, endDate, scope, serverPage, viewMode, t]);
 
   useEffect(() => {
     void fetchPenalties();
   }, [fetchPenalties]);
 
-  const totals = useMemo(
-    () =>
-      rows.reduce(
-        (acc, row) => ({
-          count: acc.count + 1,
-          amount: acc.amount + (row.is_excused ? 0 : Number(row.penalty_amount || 0)),
-          waived: acc.waived + (row.is_excused ? 1 : 0),
-        }),
-        { count: 0, amount: 0, waived: 0 },
-      ),
-    [rows],
-  );
+  // Filter changes restart paging at the first server page.
+  useEffect(() => {
+    setServerPage(1);
+  }, [startDate, endDate, viewMode]);
+
+  const totals = serverTotals;
 
   // Weekly / monthly rollups from the same rows. ISO-week bucketing keeps the
   // grouping stable across locale boundaries; monthly grouping uses YYYY-MM.
@@ -193,7 +206,7 @@ export default function PenaltiesView({
       if (viewMode === "weekly") {
         const monday = new Date(d);
         monday.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-        key = `W:${monday.toISOString().split("T")[0]}`;
+        key = `W:${todayKey(monday)}`;
       } else {
         key = `M:${row.date.slice(0, 7)}`;
       }
@@ -219,7 +232,7 @@ export default function PenaltiesView({
 
   const resetAddForm = () => {
     setAddEmployeeId("");
-    setAddDate(new Date().toISOString().split("T")[0]);
+    setAddDate(todayKey());
     setAddMinutes("");
     setAddAmount("");
     setAddReason("");
@@ -255,9 +268,8 @@ export default function PenaltiesView({
       resetAddForm();
       await fetchPenalties();
     } catch (err) {
-      const e = err as { response?: { data?: { detail?: unknown } }; message?: string };
-      const detail = typeof e?.response?.data?.detail === "string" ? e.response.data.detail : e?.message;
-      toast.error(detail || t("attendance.addPenaltyFailed"));
+      const e = err as { message?: string };
+      toast.error(apiErrorDetail(err) || e?.message || t("attendance.addPenaltyFailed"));
     } finally {
       setIsAdding(false);
     }
@@ -270,7 +282,7 @@ export default function PenaltiesView({
 
   // Waives are irreversible by design: one PIN, one action, no undo.
   const handleConfirmWaive = async () => {
-    if (!waiveTarget || isWaiving || waiverPin.length !== 4) return;
+    if (!waiveTarget || isWaiving || (waiverPin.length !== 4 && waiverPin.length !== 6)) return;
     setIsWaiving(true);
     try {
       await api.patch(`/barber-presence/penalties/${waiveTarget.id}`, {
@@ -281,14 +293,11 @@ export default function PenaltiesView({
         prev.map((r) => (r.id === waiveTarget.id ? { ...r, is_excused: true } : r)),
       );
       toast.success(t("attendance.penaltyWaivedPermanently"));
+      void fetchPenalties();
       setWaiveTarget(null);
       setWaiverPin("");
     } catch (err) {
-      const e = err as { response?: { data?: { detail?: unknown } } };
-      const detail = e?.response?.data?.detail;
-      toast.error(
-        typeof detail === "string" ? detail : t("attendance.penaltyWaiveFailed"),
-      );
+      toast.error(apiErrorDetail(err) || t("attendance.penaltyWaiveFailed"));
     } finally {
       setIsWaiving(false);
     }
@@ -309,11 +318,7 @@ export default function PenaltiesView({
       );
       await fetchPenalties();
     } catch (err) {
-      const e = err as { response?: { data?: { detail?: unknown } } };
-      const detail = e?.response?.data?.detail;
-      toast.error(
-        typeof detail === "string" ? detail : t("attendance.absencesComputedFailed"),
-      );
+      toast.error(apiErrorDetail(err) || t("attendance.absencesComputedFailed"));
     } finally {
       setIsComputingAbsence(false);
     }
@@ -325,7 +330,7 @@ export default function PenaltiesView({
     if (!Number.isFinite(amount) || amount < 0 || amount > 100000) {
       return toast.error(t("attendance.penaltyInvalidAmount"));
     }
-    if (editPin.length !== 4) {
+    if ((editPin.length !== 4 && editPin.length !== 6)) {
       return toast.error(t("attendance.penaltyPinInvalid"));
     }
     setIsSavingEdit(true);
@@ -342,15 +347,12 @@ export default function PenaltiesView({
         ),
       );
       toast.success(t("attendance.penaltyAmountUpdated"));
+      void fetchPenalties();
       setEditTarget(null);
       setEditAmount("");
       setEditPin("");
     } catch (err) {
-      const e = err as { response?: { data?: { detail?: unknown } } };
-      const detail = e?.response?.data?.detail;
-      toast.error(
-        typeof detail === "string" ? detail : t("attendance.penaltyEditFailed"),
-      );
+      toast.error(apiErrorDetail(err) || t("attendance.penaltyEditFailed"));
     } finally {
       setIsSavingEdit(false);
     }
@@ -363,13 +365,7 @@ export default function PenaltiesView({
       role="tabpanel"
       aria-labelledby="attendance-tab-penalties"
     >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h3 className="flex items-center gap-2 text-base font-black text-content">
-            <Receipt size={18} className="text-accent" /> {t("attendance.penaltiesTitle")}
-          </h3>
-          <p className="mt-1 text-xs font-medium text-content-secondary">{t("attendance.penaltiesHint")}</p>
-        </div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
         <div className="flex flex-wrap items-center gap-2">
           {/* العرض: يومي / أسبوعي / شهري */}
           <div className="flex items-center gap-1 rounded-xl border border-line bg-raised/70 p-1 text-[11px] font-black" role="tablist" aria-label={t("attendance.penaltiesViewLabel")}>
@@ -416,28 +412,30 @@ export default function PenaltiesView({
             </Button>
           )}
           <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="h-10 w-auto rounded-xl" aria-label={t("attendance.from")} max={monthBounds.last} />
-          <Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="h-10 w-auto rounded-xl" aria-label={t("attendance.to")} max={new Date().toISOString().split("T")[0]} />
+          <Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="h-10 w-auto rounded-xl" aria-label={t("attendance.to")} max={todayKey()} />
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-10 gap-2 rounded-xl"
+            onClick={() => void exportPenaltiesCsv({ startDate, endDate, scope, t })}
+            aria-label={t("attendance.exportCsv")}
+          >
+            <FileSpreadsheet size={16} />
+            <span className="hidden sm:inline">{t("attendance.exportCsv")}</span>
+          </Button>
           <Button variant="outline" size="icon" className="h-10 w-10 rounded-xl" onClick={() => void fetchPenalties()} aria-label={t("attendance.refresh")}>
             <RefreshCw size={16} className={cn(loading && "animate-spin")} />
           </Button>
         </div>
       </div>
 
-      {/* Lock banners: PIN not configured / closed months frozen */}
+      {/* PIN banner only — closed months are frozen server-side and each
+          locked row already carries its own lock marker; listing every
+          frozen month as chips here was pure noise. */}
       {!pinConfigured && (
         <div className="flex items-center gap-2 rounded-xl border border-warning-line bg-warning-bg px-3 py-2 text-xs font-bold text-warning">
           <Lock size={14} className="shrink-0" />
           {t("attendance.pinNotConfigured")}
-        </div>
-      )}
-
-      {lockedMonths.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-warning-line bg-warning-bg px-3 py-2 text-xs font-bold text-warning">
-          <Lock size={14} className="shrink-0" />
-          <span>{t("attendance.lockedMonthsHint")}</span>
-          {lockedMonths.map((m) => (
-            <span key={m} className="rounded-full border border-warning-line bg-warning-bg px-2 py-0.5 font-mono text-[11px]">{m}</span>
-          ))}
         </div>
       )}
 
@@ -452,10 +450,10 @@ export default function PenaltiesView({
             <div className="overflow-x-auto">
               <table className="min-w-full text-sm">
                 <thead>
-                  <tr className="border-b border-line text-[11px] font-black uppercase tracking-wide text-content-secondary">
+                  <tr className="border-b border-line text-xs font-bold text-content-secondary">
                     <th className="px-3 py-2 text-start">{t(viewMode === "weekly" ? "attendance.rollupWeek" : "attendance.rollupMonth")}</th>
                     <th className="px-3 py-2 text-start">{t("attendance.kpiPenaltyCount")}</th>
-                    <th className="px-3 py-2 text-start">{t("attendance.lateMinutes")}</th>
+                    <th className="px-3 py-2 text-start">{t("attendance.lateMinutesLabel")}</th>
                     <th className="px-3 py-2 text-start">{t("attendance.penaltyAmount")}</th>
                     <th className="px-3 py-2 text-start">{t("attendance.rollupWaived")}</th>
                   </tr>
@@ -463,7 +461,7 @@ export default function PenaltiesView({
                 <tbody className="divide-y divide-border">
                   {rollups.map((r) => (
                     <tr key={r.key}>
-                      <td className="px-3 py-2 font-mono text-xs font-black text-content">{r.label}</td>
+                      <td className="px-3 py-2 tabular-nums text-xs font-bold text-content">{r.label}</td>
                       <td className="px-3 py-2 tabular-nums font-bold text-content">{r.count}</td>
                       <td className="px-3 py-2 tabular-nums text-content-secondary">{r.late_minutes}</td>
                       <td className="px-3 py-2 font-semibold tabular-nums text-danger">{formatEmployeeMoney(r.amount, locale, language)}</td>
@@ -489,32 +487,42 @@ export default function PenaltiesView({
           { label: t("attendance.kpiPenaltyWaived"), value: String(totals.waived) },
         ].map((kpi) => (
           <div key={kpi.label} className="rounded-xl border border-line bg-muted/10 p-3">
-            <p className="text-[11px] font-black uppercase tracking-wide text-content-secondary">{kpi.label}</p>
+            <p className="text-xs font-bold text-content-secondary">{kpi.label}</p>
             <p className="mt-1 text-2xl font-black tabular-nums text-content">{kpi.value}</p>
           </div>
         ))}
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-line bg-raised">
-        {loading ? (
-          <div className="flex items-center justify-center py-16">
-            <Loader2 size={22} className="animate-spin text-accent" />
-          </div>
-        ) : rows.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-14 text-center">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-muted/20 text-content-secondary">
-              <Receipt size={24} />
-            </div>
-            <p className="mt-4 text-sm font-black text-content">{t("attendance.penaltiesEmpty")}</p>
-            <p className="mt-1 max-w-sm text-xs font-medium text-content-secondary">{t("attendance.penaltiesEmptyHint")}</p>
-          </div>
-        ) : (
+      <TableCard
+        title={t("attendance.penaltiesTitle")}
+        description={t("attendance.penaltiesHint")}
+        count={total}
+        loading={loading}
+        empty={!loading && rows.length === 0}
+        emptyTitle={t("attendance.penaltiesEmpty")}
+        emptyDescription={t("attendance.penaltiesEmptyHint")}
+        footer={
+          total > TABLE_PAGE_SIZE ? (
+            <Pagination
+              paginator={createPaginationState({
+                page: serverPage,
+                size: TABLE_PAGE_SIZE,
+                total,
+              })}
+              onPageChange={setServerPage}
+              showSizeChanger={false}
+              locale={locale.startsWith("ar") ? "ar" : "en"}
+            />
+          ) : undefined
+        }
+      >
+        {!loading && rows.length > 0 && (
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>{t("attendance.colEmployee")}</TableHead>
                 <TableHead>{t("attendance.colDateTime")}</TableHead>
-                <TableHead>{t("attendance.lateMinutes")}</TableHead>
+                <TableHead>{t("attendance.lateMinutesLabel")}</TableHead>
                 <TableHead>{t("attendance.colSource")}</TableHead>
                 <TableHead>{t("attendance.reason")}</TableHead>
                 <TableHead>{t("attendance.colPenalty")}</TableHead>
@@ -605,7 +613,7 @@ export default function PenaltiesView({
             </TableBody>
           </Table>
         )}
-      </div>
+      </TableCard>
 
       {/* Waiver confirmation — one-way door, PIN-gated */}
       <Dialog open={waiveTarget != null} onOpenChange={(open) => { if (!open) { setWaiveTarget(null); setWaiverPin(""); } }}>
@@ -623,7 +631,7 @@ export default function PenaltiesView({
               </div>
             ) : (
               <div>
-                <label htmlFor="waive-pin" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-content-secondary">
+                <label htmlFor="waive-pin" className="mb-1 block text-xs font-bold text-content-secondary">
                   {t("attendance.penaltyPinLabel")}
                 </label>
                 <Input
@@ -634,7 +642,7 @@ export default function PenaltiesView({
                   maxLength={4}
                   autoFocus
                   value={waiverPin}
-                  onChange={(e) => setWaiverPin(e.target.value.replace(/\D/g, "").slice(0, 4))}
+                  onChange={(e) => setWaiverPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
                   placeholder="••••"
                   onKeyDown={(e) => { if (e.key === "Enter" && waiverPin.length === 4) void handleConfirmWaive(); }}
                   className="h-12 rounded-xl text-center text-xl tracking-[0.6em]"
@@ -648,7 +656,7 @@ export default function PenaltiesView({
               <Button
                 variant="danger"
                 className="h-11 flex-1 rounded-xl font-black"
-                disabled={!pinConfigured || waiverPin.length !== 4 || isWaiving}
+                disabled={!pinConfigured || (waiverPin.length !== 4 && waiverPin.length !== 6) || isWaiving}
                 onClick={() => void handleConfirmWaive()}
               >
                 {isWaiving ? <Loader2 size={16} className="animate-spin" /> : <ShieldCheck size={16} />}
@@ -670,7 +678,7 @@ export default function PenaltiesView({
               {t("attendance.editPenaltyAmountHint", { amount: editTarget ? formatEmployeeMoney(editTarget.penalty_amount, locale, language) : "" })}
             </div>
             <div>
-              <label htmlFor="edit-amount" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-content-secondary">
+              <label htmlFor="edit-amount" className="mb-1 block text-xs font-bold text-content-secondary">
                 {t("attendance.penaltyAmount")}
               </label>
               <Input
@@ -690,7 +698,7 @@ export default function PenaltiesView({
               </div>
             ) : (
               <div>
-                <label htmlFor="edit-pin" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-content-secondary">
+                <label htmlFor="edit-pin" className="mb-1 block text-xs font-bold text-content-secondary">
                   {t("attendance.penaltyPinLabel")}
                 </label>
                 <Input
@@ -701,7 +709,7 @@ export default function PenaltiesView({
                   maxLength={4}
                   autoFocus
                   value={editPin}
-                  onChange={(e) => setEditPin(e.target.value.replace(/\D/g, "").slice(0, 4))}
+                  onChange={(e) => setEditPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
                   placeholder="••••"
                   onKeyDown={(e) => { if (e.key === "Enter" && editPin.length === 4) void handleConfirmEditAmount(); }}
                   className="h-12 rounded-xl text-center text-xl tracking-[0.6em]"
@@ -714,7 +722,7 @@ export default function PenaltiesView({
               </Button>
               <Button
                 className="h-11 flex-1 rounded-xl"
-                disabled={!pinConfigured || editPin.length !== 4 || isSavingEdit || editAmount.trim() === ""}
+                disabled={!pinConfigured || (editPin.length !== 4 && editPin.length !== 6) || isSavingEdit || editAmount.trim() === ""}
                 onClick={() => void handleConfirmEditAmount()}
               >
                 {isSavingEdit ? <Loader2 size={16} className="animate-spin" /> : <ShieldCheck size={16} />}
@@ -732,7 +740,7 @@ export default function PenaltiesView({
           </DialogHeader>
           <div className="space-y-4">
             <div>
-              <label htmlFor="pn-emp" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-content-secondary">
+              <label htmlFor="pn-emp" className="mb-1 block text-xs font-bold text-content-secondary">
                 {t("attendance.employee")}
               </label>
               <Select value={addEmployeeId} onValueChange={setAddEmployeeId}>
@@ -752,27 +760,27 @@ export default function PenaltiesView({
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label htmlFor="pn-date" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-content-secondary">
+                <label htmlFor="pn-date" className="mb-1 block text-xs font-bold text-content-secondary">
                   {t("attendance.colDateTime")}
                 </label>
                 <Input id="pn-date" type="date" value={addDate} onChange={(e) => setAddDate(e.target.value)} className="h-11 rounded-xl" />
               </div>
               <div>
-                <label htmlFor="pn-minutes" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-content-secondary">
+                <label htmlFor="pn-minutes" className="mb-1 block text-xs font-bold text-content-secondary">
                   {t("attendance.penaltyMinutes")}
                 </label>
                 <Input id="pn-minutes" type="number" min={0} max={1440} placeholder="0" value={addMinutes} onChange={(e) => setAddMinutes(e.target.value)} className="h-11 rounded-xl" />
               </div>
             </div>
             <div>
-              <label htmlFor="pn-amount" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-content-secondary">
+              <label htmlFor="pn-amount" className="mb-1 block text-xs font-bold text-content-secondary">
                 {t("attendance.penaltyAmount")}
               </label>
               <Input id="pn-amount" type="number" min={0} step="0.5" placeholder={t("attendance.penaltyAmountPlaceholder")} value={addAmount} onChange={(e) => setAddAmount(e.target.value)} className="h-11 rounded-xl" />
               <p className="mt-1 text-[11px] font-medium text-content-secondary">{t("attendance.penaltyAmountHint")}</p>
             </div>
             <div>
-              <label htmlFor="pn-reason" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-content-secondary">
+              <label htmlFor="pn-reason" className="mb-1 block text-xs font-bold text-content-secondary">
                 {t("attendance.reason")} <span className="text-danger">*</span>
               </label>
               <Input id="pn-reason" value={addReason} onChange={(e) => setAddReason(e.target.value)} placeholder={t("attendance.penaltyReasonPlaceholder")} className="h-11 rounded-xl" autoFocus />

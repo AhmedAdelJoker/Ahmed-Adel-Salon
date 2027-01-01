@@ -1,0 +1,2024 @@
+{
+  "login": {
+    "url": "http://localhost:5173/owner",
+    "title": "التقارير الإحصائية | Salon Pro",
+    "storageKeys": [
+      "theme",
+      "token",
+      "user",
+      "language",
+      "refresh_token"
+    ]
+  },
+  "owner-customers-archive": {
+    "route": "/owner/customers/archive",
+    "elapsedMs": 4742,
+    "navErr": null,
+    "info": {
+      "url": "http://localhost:5173/owner/customers/archive",
+      "title": "أرشيف العملاء | Salon Pro",
+      "h1": [
+        "أرشيف العملاء"
+      ],
+      "h2": [
+        "أرشيف العملاء"
+      ],
+      "buttons": [
+        {
+          "text": "",
+          "aria": "فتح القائمة الجانبية",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "تسجيل الخروج",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "فتح القائمة الجانبية",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "اختصارات لوحة المفاتيح",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "فتح البحث الذكي",
+          "disabled": false
+        },
+        {
+          "text": "البحث الذكي K",
+          "aria": "فتح البحث الذكي",
+          "disabled": false
+        },
+        {
+          "text": "الخزنة18,936 ج.منقدي 18,936 ج.م",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "2",
+          "aria": "الإشعارات",
+          "disabled": false
+        },
+        {
+          "text": "English",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "التبديل إلى الوضع الداكن",
+          "disabled": false
+        },
+        {
+          "text": "OTowner touches adminمدير النظام",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "العودة لقائمة العملاء",
+          "disabled": false
+        },
+        {
+          "text": "نشط",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "مؤرشف",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "عروض محفوظة",
+          "aria": "عروض محفوظة",
+          "disabled": false
+        },
+        {
+          "text": "تصدير",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "تحديد الظاهر",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "تحديد احمد عادل",
+          "disabled": false
+        },
+        {
+          "text": "استعادة",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "عرض تفاصيل احمد عادل",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "حذف احمد عادل نهائياً",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "تحديد احمد عادل ابراهيم",
+          "disabled": false
+        },
+        {
+          "text": "استعادة",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "عرض تفاصيل احمد عادل ابراهيم",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "حذف احمد عادل ابراهيم نهائياً",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "تحديد احمد عادل ابراهيم ",
+          "disabled": false
+        },
+        {
+          "text": "استعادة",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "عرض تفاصيل احمد عادل ابراهيم ",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "حذف احمد عادل ابراهيم  نهائياً",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "تحديد ahmed Makoto  ",
+          "disabled": false
+        },
+        {
+          "text": "استعادة",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "عرض تفاصيل ahmed Makoto  ",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "حذف ahmed Makoto   نهائياً",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "تحديد احمد عادل ",
+          "disabled": false
+        },
+        {
+          "text": "استعادة",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "عرض تفاصيل احمد عادل ",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "حذف احمد عادل  نهائياً",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "تحديد Aklhj ",
+          "disabled": false
+        },
+        {
+          "text": "استعادة",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "عرض تفاصيل Aklhj ",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "حذف Aklhj  نهائياً",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "تحديد Walk-in Customer",
+          "disabled": false
+        },
+        {
+          "text": "استعادة",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "عرض تفاصيل Walk-in Customer",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "حذف Walk-in Customer نهائياً",
+          "disabled": false
+        }
+      ],
+      "links": [
+        {
+          "text": "لوحة القيادة",
+          "href": "/owner"
+        },
+        {
+          "text": "نقطة البيع",
+          "href": "/pos"
+        },
+        {
+          "text": "المواعيد",
+          "href": "/appointments"
+        },
+        {
+          "text": "العملاء",
+          "href": "/customers"
+        },
+        {
+          "text": "المخزن",
+          "href": "/inventory"
+        }
+      ],
+      "rows": 0,
+      "tables": 0,
+      "headingsCount": 9,
+      "mainText": "الأرشيفأرشيف العملاءسجل العملاء المحذوفين — يمكن استعادتهم أو حذفهم نهائياً.7 عميل محذوفنشطمؤرشفعروض محفوظةإجمالي الأرشيف7عميل محذوفالمحدد حالياً0لإجراء جماعينتائج البحث7كل السجلاتتصديرتحديد الظاهراحمد عادلحذف: 08/12/2026 18:20+201554374823ahmed58585adel@gmail.comبرونزي • 100.00 نقطةمدمج مع العميل #7حذف بواسطة: owner touches admin استعادةاحمد عادل ابراهيمحذف: 08/12/2026 18:2001094693362برونزي • 0.00 نقطةمدمج مع العميل #1حذف بواسطة: owner touches admin استعادةاحمد عادل ابراهيم حذف: 07/08/2026 06:0401094693360برونزي • 47.85 نقطة استعادةahmed Makoto حذف: 16/06/2026 20:510109469361ذهبي • 447.75 نقطة استعادةاحمد عادل حذف: 16/06/2026 20:5101094693368برونزي • 166.00 نقطة استعادةAklhj حذف: 16/06/2026 20:51010946930برونزي • 0.00 نقطة استعادةWalk-in Customerحذف: 10/06/2026 20:250000000000برونزي • 190.30 نقطة استعادة",
+      "bodyScrollWidth": 1430,
+      "innerWidth": 1440,
+      "dir": "rtl",
+      "theme": "light"
+    },
+    "axe": {
+      "violations": [],
+      "passes": 20,
+      "incomplete": 1
+    },
+    "events": {
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "badResponses": [],
+      "apiCalls": [
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/business-settings",
+          "status": 200,
+          "contentLength": "12600"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/services?page=1&page_size=20",
+          "status": 200,
+          "contentLength": "2005"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/auth/me",
+          "status": 200,
+          "contentLength": "295"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/barbers",
+          "status": 200,
+          "contentLength": "699"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/auth/me",
+          "status": 200,
+          "contentLength": "295"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/owner/alerts?limit=1",
+          "status": 200,
+          "contentLength": "638"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/preferences",
+          "status": 200,
+          "contentLength": "80"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/reports/overview",
+          "status": 200,
+          "contentLength": "914"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/owner/alerts?limit=1",
+          "status": 200,
+          "contentLength": "638"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/notifications?page=1&page_size=20&unread_only=true",
+          "status": 200,
+          "contentLength": "2"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/cashbox/summary",
+          "status": 200,
+          "contentLength": "849"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/saved-views?kind=customers_archive",
+          "status": 200,
+          "contentLength": "2"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/customers/archive?limit=12&offset=0",
+          "status": 200,
+          "contentLength": "3014"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/customers/archive?limit=12&offset=0",
+          "status": 200,
+          "contentLength": "3014"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/customers/archive?limit=12&offset=0",
+          "status": 200,
+          "contentLength": "3014"
+        }
+      ]
+    },
+    "screenshot": "C:\\Users\\Ahmed\\Downloads\\Salon-Management-Pro\\AUDIT_V3.1_HR_INVENTORY\\evidence\\live\\owner-customers-archive-desktop.png"
+  },
+  "invoices-archive": {
+    "route": "/invoices/archive",
+    "elapsedMs": 4735,
+    "navErr": null,
+    "info": {
+      "url": "http://localhost:5173/invoices/archive",
+      "title": "أرشيف الفواتير | Salon Pro",
+      "h1": [
+        "أرشيف الفواتير"
+      ],
+      "h2": [
+        "أرشيف الفواتير",
+        "قراءة سريعة"
+      ],
+      "buttons": [
+        {
+          "text": "",
+          "aria": "فتح القائمة الجانبية",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "تسجيل الخروج",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "فتح القائمة الجانبية",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "اختصارات لوحة المفاتيح",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "فتح البحث الذكي",
+          "disabled": false
+        },
+        {
+          "text": "البحث الذكي K",
+          "aria": "فتح البحث الذكي",
+          "disabled": false
+        },
+        {
+          "text": "الخزنة18,936 ج.منقدي 18,936 ج.م",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "2",
+          "aria": "الإشعارات",
+          "disabled": false
+        },
+        {
+          "text": "English",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "التبديل إلى الوضع الداكن",
+          "disabled": false
+        },
+        {
+          "text": "OTowner touches adminمدير النظام",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "الفواتير الحالية",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "طباعة / PDF",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "الكل",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "مفتوح",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "جزئي",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "مقفل",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "تحديث الأرشيف",
+          "disabled": false
+        },
+        {
+          "text": "نوفمبر 2026مفتوح2026-11 · 3 فاتورة نهائية465 ج.مالمبيعات465 ج.م",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "أكتوبر 2026مقفل2026-10 · 1 فاتورة نهائية297 ج.مالمبيعات297 ج.م",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "أغسطس 2026مفتوح2 مسودة2026-08 · 4 فاتورة نهائية1,364 ج.مالمبيعات1,364 ج.م",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "يونيو 2026مفتوح2026-06 · 23 فاتورة نهائية13,365 ج.مالمبيعات13,365 ج.م",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "مايو 2026مفتوح2026-05 · 5 فاتورة نهائية2,137 ج.مالمبيعات2,137 ج.م",
+          "aria": null,
+          "disabled": false
+        }
+      ],
+      "links": [
+        {
+          "text": "لوحة القيادة",
+          "href": "/owner"
+        },
+        {
+          "text": "نقطة البيع",
+          "href": "/pos"
+        },
+        {
+          "text": "المواعيد",
+          "href": "/appointments"
+        },
+        {
+          "text": "العملاء",
+          "href": "/customers"
+        },
+        {
+          "text": "المخزن",
+          "href": "/inventory"
+        }
+      ],
+      "rows": 0,
+      "tables": 0,
+      "headingsCount": 8,
+      "mainText": "الأرشيف الماليأرشيف الفواتيردفتر الأشهر المنتهية — راجع الفواتير، اقفل الشهر، أو أعد فتحه للمراجعةالفواتير الحاليةطباعة / PDFالأرشيف الماليإجمالي مبيعات الأرشيف17,628 ج.م36 فاتورة نهائية5 أشهر2 مسودة غير مؤرشفة+56.6%نوفمبر 2026 مقابل أكتوبر 2026فاتورة نهائية36أشهر مقفلة1 من 5فواتير ملغاة0 · 0%المتوسطمتوسط الشهر3,526 ج.ممايويونيوأغسطسأكتوبرنوفمبرآخر 5 أشهربالجنيه المصريالكلمفتوحجزئيمقفل5 من 5 شهرنوفمبر 2026مفتوح2026-11 · 3 فاتورة نهائية465 ج.مالمبيعات465 ج.مقابل للتعديل+56.6%أكتوبر 2026مقفل2026-10 · 1 فاتورة نهائية297 ج.مالمبيعات297 ج.ممقفل منذ 28 نوفمبر 2026إعادة الفتح حتى 28 ديسمبر 2026 • 10:40 ملا مقارنةأغسطس 2026مفتوح2 مسودة2026-08 · 4 فاتورة نهائية1,364 ج.مالمبيعات1,364 ج.مقابل للتعديللا مقارنةيونيو 2026مفتوح2026-06 · 23 فاتورة نهائية13,365 ج.مالمبيعات13,365 ج.مقابل للتعديل+525.4%مايو 2026مفتوح2026-05 · 5 فاتورة نهائية2,137 ج.مالمبيعات2,137 ج.مقابل للتعديللا مقارنةقراءة سريعةأرقام الشهور النهائيةأعلى شهريونيو 202613,365 ج.ممتوسط الفاتورة490 ج.م36 فاتورة نهائيةآخر مقارنة+56.6% نوفمبر 2026مقابل أكتوبر 2026الفواتير الملغاة0%0 من 36 فاتورة ملغاةكل الأرقام تستثني المسودات، وقفل الشهر يمنع تعديل فواتيره فقط، والفاتورة الملغاة منفردة تبقى ملغاة بعد إعادة فتحه.",
+      "bodyScrollWidth": 1430,
+      "innerWidth": 1440,
+      "dir": "rtl",
+      "theme": "light"
+    },
+    "axe": {
+      "violations": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "nodes": 2,
+          "sample": [
+            ".bg-warning-bg",
+            ".py-1\\.5 > span[dir=\"ltr\"]"
+          ]
+        }
+      ],
+      "passes": 21,
+      "incomplete": 1
+    },
+    "events": {
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "badResponses": [],
+      "apiCalls": [
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/services?page=1&page_size=20",
+          "status": 200,
+          "contentLength": "2005"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/business-settings",
+          "status": 200,
+          "contentLength": "12600"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/barbers",
+          "status": 200,
+          "contentLength": "699"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/auth/me",
+          "status": 200,
+          "contentLength": "295"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/reports/overview",
+          "status": 200,
+          "contentLength": "914"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/auth/me",
+          "status": 200,
+          "contentLength": "295"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/owner/alerts?limit=1",
+          "status": 200,
+          "contentLength": "638"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/preferences",
+          "status": 200,
+          "contentLength": "80"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/notifications?page=1&page_size=20&unread_only=true",
+          "status": 200,
+          "contentLength": "2"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/cashbox/summary",
+          "status": 200,
+          "contentLength": "849"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/owner/alerts?limit=1",
+          "status": 200,
+          "contentLength": "638"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/invoices/archive/monthly",
+          "status": 200,
+          "contentLength": "1979"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/invoices/archive/monthly",
+          "status": 200,
+          "contentLength": "1979"
+        }
+      ]
+    },
+    "screenshot": "C:\\Users\\Ahmed\\Downloads\\Salon-Management-Pro\\AUDIT_V3.1_HR_INVENTORY\\evidence\\live\\invoices-archive-desktop.png"
+  },
+  "manager-hr": {
+    "route": "/manager/hr",
+    "elapsedMs": 4743,
+    "navErr": null,
+    "info": {
+      "url": "http://localhost:5173/manager/hr?view=table",
+      "title": "إدارة الموارد البشرية | Salon Pro",
+      "h1": [
+        "إدارة الموارد البشرية"
+      ],
+      "h2": [
+        "إدارة الموظفين"
+      ],
+      "buttons": [
+        {
+          "text": "",
+          "aria": "فتح القائمة الجانبية",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "تسجيل الخروج",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "فتح القائمة الجانبية",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "اختصارات لوحة المفاتيح",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "فتح البحث الذكي",
+          "disabled": false
+        },
+        {
+          "text": "البحث الذكي K",
+          "aria": "فتح البحث الذكي",
+          "disabled": false
+        },
+        {
+          "text": "الخزنة18,936 ج.منقدي 18,936 ج.م",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "2",
+          "aria": "الإشعارات",
+          "disabled": false
+        },
+        {
+          "text": "English",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "التبديل إلى الوضع الداكن",
+          "disabled": false
+        },
+        {
+          "text": "OTowner touches adminمدير النظام",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "إضافة موظف",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "الأرشيف0",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "2إجمالي الفريق",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "2نشط",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "0في إجازة",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "0الأرشيف",
+          "aria": "الأرشيف: 0",
+          "disabled": false
+        },
+        {
+          "text": "كل الفريق",
+          "aria": "المسمى الوظيفي",
+          "disabled": false
+        },
+        {
+          "text": "كل الفريق",
+          "aria": "القسم:",
+          "disabled": false
+        },
+        {
+          "text": "كل الفريق",
+          "aria": "hr.documentState",
+          "disabled": false
+        },
+        {
+          "text": "كل الفريق2",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "نشط2",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "في إجازة0",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "hr.contractsSoonFilter",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "hr.savedViews",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "hr.exportCsv",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "تحديث",
+          "disabled": false
+        },
+        {
+          "text": "عرض الشبكة",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "عرض القائمة",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "AA",
+          "aria": "لا توجد صورة لـ Ahmed adel",
+          "disabled": true
+        },
+        {
+          "text": "",
+          "aria": "فتح الملف",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "تعديل",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "كشف الراتب",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "تسجيل إجازة",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "أرشفة الموظف (ترك العمل)؟",
+          "disabled": false
+        },
+        {
+          "text": "اا",
+          "aria": "لا توجد صورة لـ احمد عادل ابراهيم",
+          "disabled": true
+        },
+        {
+          "text": "",
+          "aria": "فتح الملف",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "تعديل",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "كشف الراتب",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "تسجيل إجازة",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "أرشفة الموظف (ترك العمل)؟",
+          "disabled": false
+        },
+        {
+          "text": "AA",
+          "aria": "لا توجد صورة لـ Ahmed adel",
+          "disabled": true
+        },
+        {
+          "text": "",
+          "aria": "فتح الملف",
+          "disabled": false
+        },
+        {
+          "text": "تعديل",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "تسجيل إجازة",
+          "disabled": false
+        }
+      ],
+      "links": [
+        {
+          "text": "لوحة القيادة",
+          "href": "/owner"
+        },
+        {
+          "text": "نقطة البيع",
+          "href": "/pos"
+        },
+        {
+          "text": "المواعيد",
+          "href": "/appointments"
+        },
+        {
+          "text": "العملاء",
+          "href": "/customers"
+        },
+        {
+          "text": "المخزن",
+          "href": "/inventory"
+        }
+      ],
+      "rows": 2,
+      "tables": 1,
+      "headingsCount": 2,
+      "mainText": "فريق العملإدارة الموظفينفريقك، أدواره، وملفاته في مكان واحد. إضافة موظفالأرشيف02إجمالي الفريق2نشط0إجازة اليوم0في إجازة0عقود تنتهي خلال 30 يومًا0مستندات منتهية0الأرشيفكل الفريقكل الفريقكل الفريقكل الفريق2نشط2في إجازة0hr.contractsSoonFilterعرض 1–2 من 2hr.savedViewsعرض الشبكةعرض القائمةتحديد الكل في هذه الصفحةاسم الموظفالمسمى الوظيفيالجوالالحالةمتاح فيالراتبالإجراءاتتحديد Ahmed adelAAAhmed adelمنذ 15‏/10‏/2026حلاقدوام كامل01554374825نشطالكاشيرالحجز7,000 ج.م1%تحديد احمد عادل ابراهيماااحمد عادل ابراهيممنذ 29‏/5‏/2026حلاقدوام كامل—نشطالكاشيرالحجز7,000 ج.م25%AAAhmed adelحلاق · دوام كامل · منذ 15‏/10‏/2026نشطالكاشيرالحجز7,000 ج.م1% تعديلاااحمد عادل ابراهيمحلاق · دوام كامل · منذ 29‏/5‏/2026نشطالكاشيرالحجز7,000 ج.م25% تعديل انتقال سريعالرواتبالمستحقات والسلفالحضورالانضباط اليوميتقارير الأداءالإنتاجية والعمولة",
+      "bodyScrollWidth": 1430,
+      "innerWidth": 1440,
+      "dir": "rtl",
+      "theme": "light"
+    },
+    "axe": {
+      "violations": [],
+      "passes": 25,
+      "incomplete": 1
+    },
+    "events": {
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "badResponses": [],
+      "apiCalls": [
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/business-settings",
+          "status": 200,
+          "contentLength": "12600"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/auth/me",
+          "status": 200,
+          "contentLength": "295"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/services?page=1&page_size=20",
+          "status": 200,
+          "contentLength": "2005"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/barbers",
+          "status": 200,
+          "contentLength": "699"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/auth/me",
+          "status": 200,
+          "contentLength": "295"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/owner/alerts?limit=1",
+          "status": 200,
+          "contentLength": "638"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/preferences",
+          "status": 200,
+          "contentLength": "80"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/reports/overview",
+          "status": 200,
+          "contentLength": "914"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/notifications?page=1&page_size=20&unread_only=true",
+          "status": 200,
+          "contentLength": "2"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/owner/alerts?limit=1",
+          "status": 200,
+          "contentLength": "638"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/cashbox/summary",
+          "status": 200,
+          "contentLength": "849"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/employees?page=1&page_size=25&excludeStatus=resigned",
+          "status": 200,
+          "contentLength": "792"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/employees/stats",
+          "status": 200,
+          "contentLength": "138"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/saved-views?kind=hr_roster",
+          "status": 200,
+          "contentLength": "2"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/services?limit=1000",
+          "status": 200,
+          "contentLength": "2005"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/employees/expiring?days=15",
+          "status": 200,
+          "contentLength": "2"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/employees/departments",
+          "status": 200,
+          "contentLength": "2"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/employees/contracts-expiring?days=30",
+          "status": 200,
+          "contentLength": "2"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/employees/expiring?days=15",
+          "status": 200,
+          "contentLength": "2"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/employees/departments",
+          "status": 200,
+          "contentLength": "2"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/employees/contracts-expiring?days=30",
+          "status": 200,
+          "contentLength": "2"
+        }
+      ]
+    },
+    "screenshot": "C:\\Users\\Ahmed\\Downloads\\Salon-Management-Pro\\AUDIT_V3.1_HR_INVENTORY\\evidence\\live\\manager-hr-desktop.png"
+  },
+  "manager-hr-archive": {
+    "route": "/manager/hr/archive",
+    "elapsedMs": 5006,
+    "navErr": null,
+    "info": {
+      "url": "http://localhost:5173/manager/hr/archive",
+      "title": "أرشيف الموظفين | Salon Pro",
+      "h1": [
+        "أرشيف الموظفين"
+      ],
+      "h2": [
+        "أرشيف الموظفين"
+      ],
+      "buttons": [
+        {
+          "text": "",
+          "aria": "فتح القائمة الجانبية",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "تسجيل الخروج",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "فتح القائمة الجانبية",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "اختصارات لوحة المفاتيح",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "فتح البحث الذكي",
+          "disabled": false
+        },
+        {
+          "text": "البحث الذكي K",
+          "aria": "فتح البحث الذكي",
+          "disabled": false
+        },
+        {
+          "text": "الخزنة18,936 ج.منقدي 18,936 ج.م",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "2",
+          "aria": "الإشعارات",
+          "disabled": false
+        },
+        {
+          "text": "English",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "التبديل إلى الوضع الداكن",
+          "disabled": false
+        },
+        {
+          "text": "OTowner touches adminمدير النظام",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "العودة إلى الفريق",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "كل الأسباب",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "تحديث",
+          "disabled": false
+        }
+      ],
+      "links": [
+        {
+          "text": "لوحة القيادة",
+          "href": "/owner"
+        },
+        {
+          "text": "نقطة البيع",
+          "href": "/pos"
+        },
+        {
+          "text": "المواعيد",
+          "href": "/appointments"
+        },
+        {
+          "text": "العملاء",
+          "href": "/customers"
+        },
+        {
+          "text": "المخزن",
+          "href": "/inventory"
+        }
+      ],
+      "rows": 0,
+      "tables": 0,
+      "headingsCount": 3,
+      "mainText": "سجل الانقطاعاتأرشيف الموظفينمن تركوا العمل، ويُسجل مع كل واحد منهم تاريخ الخروج والسبب ومن اتخذ القرار.العودة إلى الفريقفي الأرشيف: 0نتائج التصفية: 0تصفية بالسببكل الأسبابعرض 0–0 من 0الأرشيف فارغلا يوجد موظفون في الأرشيف حالياً — الأرشيف لمن تركوا العمل فقط، أو لا توجد نتائج تطابق بحثك.الأرشفة تُخرج الموظف من الشاشات التشغيلية ولا تحذف سجله: فواتيره وحضوره ورواتبه تظل مرتبطة به، والاستعادة تعيده بمفاتيح الظهور التي كانت محفوظة له.",
+      "bodyScrollWidth": 1430,
+      "innerWidth": 1440,
+      "dir": "rtl",
+      "theme": "light"
+    },
+    "axe": {
+      "violations": [],
+      "passes": 24,
+      "incomplete": 1
+    },
+    "events": {
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "badResponses": [],
+      "apiCalls": [
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/business-settings",
+          "status": 200,
+          "contentLength": "12600"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/services?page=1&page_size=20",
+          "status": 200,
+          "contentLength": "2005"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/barbers",
+          "status": 200,
+          "contentLength": "699"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/auth/me",
+          "status": 200,
+          "contentLength": "295"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/auth/me",
+          "status": 200,
+          "contentLength": "295"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/reports/overview",
+          "status": 200,
+          "contentLength": "914"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/owner/alerts?limit=1",
+          "status": 200,
+          "contentLength": "638"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/preferences",
+          "status": 200,
+          "contentLength": "80"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/notifications?page=1&page_size=20&unread_only=true",
+          "status": 200,
+          "contentLength": "2"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/cashbox/summary",
+          "status": 200,
+          "contentLength": "849"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/owner/alerts?limit=1",
+          "status": 200,
+          "contentLength": "638"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/employees/archive?skip=0&limit=25",
+          "status": 200,
+          "contentLength": "2"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/employees/stats",
+          "status": 200,
+          "contentLength": "138"
+        }
+      ]
+    },
+    "screenshot": "C:\\Users\\Ahmed\\Downloads\\Salon-Management-Pro\\AUDIT_V3.1_HR_INVENTORY\\evidence\\live\\manager-hr-archive-desktop.png"
+  },
+  "attendance": {
+    "route": "/attendance",
+    "elapsedMs": 4851,
+    "navErr": null,
+    "info": {
+      "url": "http://localhost:5173/attendance",
+      "title": "الحضور والانضباط | Salon Pro",
+      "h1": [
+        "الحضور والانضباط"
+      ],
+      "h2": [
+        "الحضور والانضباط"
+      ],
+      "buttons": [
+        {
+          "text": "",
+          "aria": "فتح القائمة الجانبية",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "تسجيل الخروج",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "فتح القائمة الجانبية",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "اختصارات لوحة المفاتيح",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "فتح البحث الذكي",
+          "disabled": false
+        },
+        {
+          "text": "البحث الذكي K",
+          "aria": "فتح البحث الذكي",
+          "disabled": false
+        },
+        {
+          "text": "الخزنة18,936 ج.منقدي 18,936 ج.م",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "2",
+          "aria": "الإشعارات",
+          "disabled": false
+        },
+        {
+          "text": "English",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "التبديل إلى الوضع الداكن",
+          "disabled": false
+        },
+        {
+          "text": "OTowner touches adminمدير النظام",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "attendance.savedViews",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "attendance.exportCsv",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "تصدير PDF",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "تحديث",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "الإعدادات",
+          "aria": "الإعدادات",
+          "disabled": false
+        },
+        {
+          "text": "اليوم",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "attendance.tabRecords",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "الإجازات",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "attendance.tabFinancial",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "attendance.statusAll",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "حضور",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "استراحة",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "انصراف",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "متأخرون",
+          "aria": null,
+          "disabled": false
+        }
+      ],
+      "links": [
+        {
+          "text": "لوحة القيادة",
+          "href": "/owner"
+        },
+        {
+          "text": "نقطة البيع",
+          "href": "/pos"
+        },
+        {
+          "text": "المواعيد",
+          "href": "/appointments"
+        },
+        {
+          "text": "العملاء",
+          "href": "/customers"
+        },
+        {
+          "text": "المخزن",
+          "href": "/inventory"
+        }
+      ],
+      "rows": 0,
+      "tables": 0,
+      "headingsCount": 5,
+      "mainText": "الحضور والانضباطمتابعة حضور الفريق، التسجيل اليدوي، البصمة والاستيراد، الإجازات، والتقارير.متواجد الآن0سجلات حضور فعّالة اليوممتأخرون0تأخر مسجل وفق ساعات العملساعات اليوم0.0إجمالي الساعات المحتسبةمعدل الحضور0%من سجلات اليوم المحتسبةattendance.savedViewsattendance.exportCsvتصدير PDFتحديثالإعداداتاليومattendance.tabRecordsالإجازاتattendance.tabFinancialعرض حي لسجلات اليوم وحالات الفريق.attendance.yesterdaySummary · الأربعاء، 16 ديسمبرمجدول: 2حاضر: 0متأخرون: 0غائب: 2في إجازة اليوم: 0 غياب اليومالغياب يبقى مؤكداً حتى إغلاق المحل (05:00)اااحمد عادل ابراهيم لم يسجل بعدAAAhmed adel لم يسجل بعد لا يوجد غياب نهائي حتى الآن — من لم يسجلوا بعد قد يصلون قبل الإغلاقاليوم0attendance.statusAllحضوراستراحةانصرافمتأخرونattendance.noRecordsForFilter",
+      "bodyScrollWidth": 1430,
+      "innerWidth": 1440,
+      "dir": "rtl",
+      "theme": "light"
+    },
+    "axe": {
+      "violations": [],
+      "passes": 26,
+      "incomplete": 1
+    },
+    "events": {
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "badResponses": [],
+      "apiCalls": [
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/auth/me",
+          "status": 200,
+          "contentLength": "295"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/services?page=1&page_size=20",
+          "status": 200,
+          "contentLength": "2005"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/business-settings",
+          "status": 200,
+          "contentLength": "12600"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/barbers",
+          "status": 200,
+          "contentLength": "699"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/auth/me",
+          "status": 200,
+          "contentLength": "295"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/owner/alerts?limit=1",
+          "status": 200,
+          "contentLength": "638"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/preferences",
+          "status": 200,
+          "contentLength": "80"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/reports/overview",
+          "status": 200,
+          "contentLength": "914"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/owner/alerts?limit=1",
+          "status": 200,
+          "contentLength": "638"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/notifications?page=1&page_size=20&unread_only=true",
+          "status": 200,
+          "contentLength": "2"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/cashbox/summary",
+          "status": 200,
+          "contentLength": "849"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/saved-views?kind=attendance",
+          "status": 200,
+          "contentLength": "2"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/barber-presence/current",
+          "status": 200,
+          "contentLength": "397"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/employees?excludeStatus=resigned",
+          "status": 200,
+          "contentLength": "792"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/barber-presence/working-hours",
+          "status": 200,
+          "contentLength": "619"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/barber-presence/absence-today",
+          "status": 200,
+          "contentLength": "264"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/barber-presence/history?start_date=2026-12-01&end_date=2026-12-17",
+          "status": 200,
+          "contentLength": "2"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/barber-presence/penalties?start_date=2026-12-01&end_date=2026-12-17&scope=all&limit=5000",
+          "status": 200,
+          "contentLength": "2511"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/barber-presence/month-register?year=2026&month=12",
+          "status": 200,
+          "contentLength": "9208"
+        }
+      ]
+    },
+    "screenshot": "C:\\Users\\Ahmed\\Downloads\\Salon-Management-Pro\\AUDIT_V3.1_HR_INVENTORY\\evidence\\live\\attendance-desktop.png"
+  },
+  "inventory": {
+    "route": "/inventory",
+    "elapsedMs": 5139,
+    "navErr": null,
+    "info": {
+      "url": "http://localhost:5173/inventory",
+      "title": "المخزون | Salon Pro",
+      "h1": [
+        "المخزون"
+      ],
+      "h2": [
+        "إدارة المستودع",
+        "رؤى المخزون",
+        "إدارة المستودع"
+      ],
+      "buttons": [
+        {
+          "text": "",
+          "aria": "فتح القائمة الجانبية",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "تسجيل الخروج",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "فتح القائمة الجانبية",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "اختصارات لوحة المفاتيح",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "فتح البحث الذكي",
+          "disabled": false
+        },
+        {
+          "text": "البحث الذكي K",
+          "aria": "فتح البحث الذكي",
+          "disabled": false
+        },
+        {
+          "text": "الخزنة18,936 ج.منقدي 18,936 ج.م",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "2",
+          "aria": "الإشعارات",
+          "disabled": false
+        },
+        {
+          "text": "English",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "التبديل إلى الوضع الداكن",
+          "disabled": false
+        },
+        {
+          "text": "OTowner touches adminمدير النظام",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "تحديث",
+          "aria": "تحديث",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "إجراءات إضافية",
+          "disabled": false
+        },
+        {
+          "text": "إضافة",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "0نواقص في النتائج الحاليةإظهار النواقص فقط",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "الأعلى قيمة",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "الأكثر استهلاكاً",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "راكدة",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "نشط (7)",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "مؤرشف (0)",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "عرض كروت",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "عرض جدول",
+          "disabled": false
+        },
+        {
+          "text": "الكل5",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "زيوت2",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "cream1",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "شامبو1",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "عناية الشعر1",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "الصنف",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "الرصيد",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "عرض التفاصيل (قراءة فقط)",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "توريد",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "سجل الحركات",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "عرض التفاصيل (قراءة فقط)",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "توريد",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "سجل الحركات",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "عرض التفاصيل (قراءة فقط)",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "توريد",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "سجل الحركات",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "عرض التفاصيل (قراءة فقط)",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "توريد",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "سجل الحركات",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "عرض التفاصيل (قراءة فقط)",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "توريد",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "سجل الحركات",
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "عرض التفاصيل (قراءة فقط)",
+          "disabled": false
+        }
+      ],
+      "links": [
+        {
+          "text": "المخزون",
+          "href": "/inventory"
+        },
+        {
+          "text": "الباقات",
+          "href": "/inventory/bundles"
+        },
+        {
+          "text": "سجل الحركة",
+          "href": "/inventory/archive"
+        },
+        {
+          "text": "لوحة القيادة",
+          "href": "/owner"
+        },
+        {
+          "text": "نقطة البيع",
+          "href": "/pos"
+        },
+        {
+          "text": "المواعيد",
+          "href": "/appointments"
+        },
+        {
+          "text": "العملاء",
+          "href": "/customers"
+        },
+        {
+          "text": "المخزن",
+          "href": "/inventory"
+        }
+      ],
+      "rows": 7,
+      "tables": 1,
+      "headingsCount": 4,
+      "mainText": "لوحة المستودعإدارة المستودعنظام أتمتة المخزون والربط المالي الكاملتحديثإضافةالمخزونالباقاتسجل الحركةقيمة المخزون الحاليةكامل الكتالوج6,725 ج.متكلفة المخزون: 3,690 ج.م|7 صنف نشطتوزيع القيمة على التصنيفاتبدون تصنيف54%cream41%عناية الشعر4%شامبو<1%أخرى<1%14,290وحدة على الرف16.5عبوة متاحة0نواقص في النتائج الحاليةإظهار النواقص فقطرؤى المخزونآخر 60 يومهذه الأرقام تخص كامل الكتالوج؛ القائمة بالأسفل تعرض نتائج البحثالأعلى قيمةالأكثر استهلاكاًراكدة1بلسم العناية التجريبي25 قطعة3,500 ج.م2كريم الشعر11,110 جم2,778 ج.م3شامبو1,110 مل278 ج.م4كريم حلاقة1,990 جم139 ج.منشط (7) مؤرشف (0)الأحدثالاسم أ-يالاسم ي-أالكمية (الأعلى)النواقص أولاًالكل5زيوت2cream1شامبو1عناية الشعر17 نتيجةالنتائج المعروضةإدارة المستودع7الصنفالتصنيفالرصيدالعبواتالقيمةاقتراح التوريدإجراءاتبلسم العناية التجريبي—عام25 قطعة—3,500 ج.م—شامبو2565شامبو20 جم0.224 ج.م—كريم الشعر2658cream11,110 جم11.12,778 ج.م—شامبو2589عناية الشعر1,110 مل1.1278 ج.م—كريم حلاقة—عام1,990 جم4139 ج.م—واكس شعر—زيوت15 جم0.14 ج.م—جل شعر—زيوت20 جم0.13 ج.م—",
+      "bodyScrollWidth": 1430,
+      "innerWidth": 1440,
+      "dir": "rtl",
+      "theme": "light"
+    },
+    "axe": {
+      "violations": [],
+      "passes": 33,
+      "incomplete": 2
+    },
+    "events": {
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "pageErrors": [],
+      "failedRequests": [],
+      "badResponses": [],
+      "apiCalls": [
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/business-settings",
+          "status": 200,
+          "contentLength": "12600"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/auth/me",
+          "status": 200,
+          "contentLength": "295"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/barbers",
+          "status": 200,
+          "contentLength": "699"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/services?page=1&page_size=20",
+          "status": 200,
+          "contentLength": "2005"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/auth/me",
+          "status": 200,
+          "contentLength": "295"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/owner/alerts?limit=1",
+          "status": 200,
+          "contentLength": "638"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/preferences",
+          "status": 200,
+          "contentLength": "80"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/reports/overview",
+          "status": 200,
+          "contentLength": "914"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/owner/alerts?limit=1",
+          "status": 200,
+          "contentLength": "638"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/notifications?page=1&page_size=20&unread_only=true",
+          "status": 200,
+          "contentLength": "2"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/cashbox/summary",
+          "status": 200,
+          "contentLength": "849"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/products/insights?days=60&limit=4",
+          "status": 200,
+          "contentLength": "1262"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/products?is_archived=false&page=1&page_size=25",
+          "status": 200,
+          "contentLength": "2629"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/products/facets?is_archived=false",
+          "status": 200,
+          "contentLength": "174"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/products?is_archived=false&low_stock=true&page=1&page_size=1",
+          "status": 200,
+          "contentLength": "2"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/products/summary",
+          "status": 200,
+          "contentLength": "110"
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/products/insights?days=60&limit=4",
+          "status": 200,
+          "contentLength": "1262"
+        }
+      ]
+    },
+    "screenshot": "C:\\Users\\Ahmed\\Downloads\\Salon-Management-Pro\\AUDIT_V3.1_HR_INVENTORY\\evidence\\live\\inventory-desktop.png"
+  },
+  "mobile": {
+    "owner-customers-archive": {
+      "url": "http://localhost:5173/owner/customers/archive",
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "overflowX": false,
+      "mainText": "الأرشيفأرشيف العملاءسجل العملاء المحذوفين — يمكن استعادتهم أو حذفهم نهائياً.7 عميل محذوفنشطمؤرشفعروض محفوظةإجمالي الأرشيف7عميل محذوفالمحدد حالياً0لإجراء جماعينتائج البحث7كل السجلاتتصديرتحديد الظاهراحمد عادلحذف: 08/12/2026 18:20+201554374823ahmed58585adel@gmail.comبرونزي • 100.00 نقطةمدمج مع العميل #7حذف بواسطة: owner touches admin استعادةاحمد عادل ابراهيمحذف: 08/12/2026 18:2001094693362برونزي • 0.00 نقطةمدمج مع العميل #1حذف بواسطة: owner touches admin استعادةاحمد عادل ابراهيم حذف: 07/08/2026 06:"
+    },
+    "invoices-archive": {
+      "url": "http://localhost:5173/invoices/archive",
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "overflowX": false,
+      "mainText": "الأرشيف الماليأرشيف الفواتيردفتر الأشهر المنتهية — راجع الفواتير، اقفل الشهر، أو أعد فتحه للمراجعةالفواتير الحاليةطباعة / PDFالأرشيف الماليإجمالي مبيعات الأرشيف17,628 ج.م36 فاتورة نهائية5 أشهر2 مسودة غير مؤرشفة+56.6%نوفمبر 2026 مقابل أكتوبر 2026فاتورة نهائية36أشهر مقفلة1 من 5فواتير ملغاة0 · 0%المتوسطمتوسط الشهر3,526 ج.ممايويونيوأغسطسأكتوبرنوفمبرآخر 5 أشهربالجنيه المصريالكلمفتوحجزئيمقفل5 من 5 شهرنوفمبر 2026مفتوح2026-11 · 3 فاتورة نهائية465 ج.مالمبيعات465 ج.مقابل للتعديل+56.6%أكتوبر 2026مقفل2026-1"
+    },
+    "manager-hr": {
+      "url": "http://localhost:5173/manager/hr",
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "overflowX": false,
+      "mainText": "فريق العملإدارة الموظفينفريقك، أدواره، وملفاته في مكان واحد. إضافة موظفالأرشيف02إجمالي الفريق2نشط0إجازة اليوم0في إجازة0عقود تنتهي خلال 30 يومًا0مستندات منتهية0الأرشيفكل الفريقكل الفريقكل الفريقكل الفريق2نشط2في إجازة0hr.contractsSoonFilterعرض 1–2 من 2hr.savedViewsعرض الشبكةعرض القائمةنشطتحديد Ahmed adelAAAhmed adelحلاقدوام كاملالراتب7,000 ج.مالعمولة1%الكاشيرالحجزالدخولانضم في 15‏/10‏/20262 شهر01554374825فتح الملفتعديلنشطتحديد احمد عادل ابراهيماااحمد عادل ابراهيمحلاقدوام كاملالراتب7,000 ج.مالعمولة"
+    },
+    "manager-hr-archive": {
+      "url": "http://localhost:5173/manager/hr/archive",
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "overflowX": false,
+      "mainText": "سجل الانقطاعاتأرشيف الموظفينمن تركوا العمل، ويُسجل مع كل واحد منهم تاريخ الخروج والسبب ومن اتخذ القرار.العودة إلى الفريقفي الأرشيف: 0نتائج التصفية: 0تصفية بالسببكل الأسبابعرض 0–0 من 0الأرشيف فارغلا يوجد موظفون في الأرشيف حالياً — الأرشيف لمن تركوا العمل فقط، أو لا توجد نتائج تطابق بحثك.الأرشفة تُخرج الموظف من الشاشات التشغيلية ولا تحذف سجله: فواتيره وحضوره ورواتبه تظل مرتبطة به، والاستعادة تعيده بمفاتيح الظهور التي كانت محفوظة له."
+    },
+    "attendance": {
+      "url": "http://localhost:5173/attendance",
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "overflowX": false,
+      "mainText": "الحضور والانضباطمتابعة حضور الفريق، التسجيل اليدوي، البصمة والاستيراد، الإجازات، والتقارير.متواجد الآن0سجلات حضور فعّالة اليوممتأخرون0تأخر مسجل وفق ساعات العملساعات اليوم0.0إجمالي الساعات المحتسبةمعدل الحضور0%من سجلات اليوم المحتسبةattendance.savedViewsattendance.exportCsvتصدير PDFتحديثالإعداداتاليومattendance.tabRecordsالإجازاتattendance.tabFinancialعرض حي لسجلات اليوم وحالات الفريق.attendance.yesterdaySummary · الأربعاء، 16 ديسمبرمجدول: 2حاضر: 0متأخرون: 0غائب: 2في إجازة اليوم: 0 غياب اليومالغي"
+    },
+    "inventory": {
+      "url": "http://localhost:5173/inventory",
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "overflowX": false,
+      "mainText": "لوحة المستودعإدارة المستودعنظام أتمتة المخزون والربط المالي الكاملتحديثإضافةالمخزونالباقاتسجل الحركةقيمة المخزون الحاليةكامل الكتالوج6,725 ج.متكلفة المخزون: 3,690 ج.م|7 صنف نشطتوزيع القيمة على التصنيفاتبدون تصنيف54%cream41%عناية الشعر4%شامبو<1%أخرى<1%14,290وحدة على الرف16.5عبوة متاحة0نواقص في النتائج الحاليةإظهار النواقص فقطرؤى المخزونآخر 60 يومهذه الأرقام تخص كامل الكتالوج؛ القائمة بالأسفل تعرض نتائج البحثالأعلى قيمةالأكثر استهلاكاًراكدة1بلسم العناية التجريبي25 قطعة3,500 ج.م2كريم الشعر11,110 جم"
+    }
+  }
+}

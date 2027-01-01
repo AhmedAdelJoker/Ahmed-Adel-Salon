@@ -1,0 +1,77 @@
+{
+  "loginUrl": "http://localhost:5174/owner",
+  "attendanceTour": {
+    "autoStarted": true,
+    "sample": "الجولة التعريفية1 / 6مرحبًا بك في صفحة الحضورتتبع هذه الصفحة حضور الموظفين والانضباط: من سجل دخوله، ومن تأخر، والغيابات، ثم الإجازات والتقارير. تجوّل الآن عبر ا",
+    "closedAfterSkip": true,
+    "reopenButton": true
+  },
+  "attendance": {
+    "rawKeysFound": [],
+    "axe": {
+      "violations": []
+    }
+  },
+  "hrPage": {
+    "alertsPanel": false,
+    "onboardingPanel": false,
+    "salaryToggle": true,
+    "salaryVisibleForOwner": true,
+    "maskedAfterToggle": true
+  },
+  "manager-hr": {
+    "rawKeysFound": [],
+    "axe": {
+      "violations": []
+    }
+  },
+  "employeeArchive": {
+    "exportButton": true,
+    "dialogOpens": true,
+    "dialogHasFormat": true,
+    "dialogHasColumns": true,
+    "downloadSuggested": null
+  },
+  "manager-hr-archive": {
+    "rawKeysFound": [],
+    "axe": {
+      "violations": []
+    }
+  },
+  "customerArchive": {
+    "columnsButton": true,
+    "popoverOpens": false,
+    "popoverCheckboxCount": 0,
+    "deletedByShown": true,
+    "deletedByUnknown": true
+  },
+  "owner-customers-archive": {
+    "rawKeysFound": [],
+    "axe": {
+      "violations": []
+    }
+  },
+  "invoiceArchive": {
+    "globalExcelButton": true,
+    "filterBar": true,
+    "perMonthExcel": true
+  },
+  "invoices-archive": {
+    "rawKeysFound": [],
+    "axe": {
+      "violations": [
+        {
+          "id": "aria-hidden-focus",
+          "impact": "serious",
+          "nodes": 1
+        }
+      ]
+    }
+  },
+  "inventory": {
+    "rawKeysFound": [],
+    "axe": {
+      "violations": []
+    }
+  }
+}

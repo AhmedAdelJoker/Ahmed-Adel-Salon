@@ -1,0 +1,26 @@
+{
+  "custArch": {
+    "deletedByOn": "Deleted on {{date}}",
+    "deletedByBy": "by {{name}}",
+    "deletedByRole": "({{role}})",
+    "deletedByUnknown": "Not recorded",
+    "exportColumns": "Export columns",
+    "exportColumnsSelectAll": "Select all",
+    "exportColumnsClear": "Clear all",
+    "exportColumnsConfirm": "Export selected",
+    "exportCol": {
+      "id": "ID",
+      "name": "Full name",
+      "phone": "Phone",
+      "secondPhone": "Second phone",
+      "email": "Email",
+      "loyaltyTier": "Loyalty tier",
+      "loyaltyPoints": "Loyalty points",
+      "visitsCount": "Visits count",
+      "totalSpent": "Total spent",
+      "archivedAt": "Archived at",
+      "archiveReason": "Archive reason",
+      "deletedBy": "Deleted by"
+    }
+  }
+}

@@ -52,10 +52,10 @@ export const posShiftService = {
       countedCash: closingValue,
       closing_note: closingNote,
       closingNote,
-      // Manager co-signature fields for the high-variance close policy — the
-      // backend only requires them for non-supervisory closers over the limit.
-      approver_username: payload.approver_username ?? payload.approverUsername ?? "",
-      approver_password: payload.approver_password ?? payload.approverPassword ?? "",
+      // Manager approval token for the high-variance close policy — the
+      // backend only requires it for non-supervisory closers over the limit.
+      // Minted by POST /auth/manager-approval; credentials never travel here.
+      approval_token: payload.approval_token ?? payload.approvalToken ?? null,
     });
 
     return normalizeItemResponse(response, null);

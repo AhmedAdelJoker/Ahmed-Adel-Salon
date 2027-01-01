@@ -37,6 +37,7 @@ New-Item -ItemType Directory -Force -Path "$resourcesApp\build" | Out-Null
 Copy-Item -Path "$projectDir\dist\*" -Destination $resourcesApp -Recurse -Force
 Copy-Item -Path "$projectDir\electron-main.cjs" -Destination $resourcesApp -Force
 Copy-Item -Path "$projectDir\electron-preload.cjs" -Destination $resourcesApp -Force
+Copy-Item -Path "$projectDir\electron-csp.cjs" -Destination $resourcesApp -Force
 Copy-Item -Path "$projectDir\build\icon.ico" -Destination "$resourcesApp\build\icon.ico" -Force -ErrorAction SilentlyContinue
 Copy-Item -Path "$projectDir\build\icon.png" -Destination "$resourcesApp\build\icon.png" -Force -ErrorAction SilentlyContinue
 

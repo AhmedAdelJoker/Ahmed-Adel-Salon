@@ -16,10 +16,17 @@ interface TimerCardAppointment {
 interface TimerCardProps {
   elapsedTime: number;
   timerRunning: boolean;
+  /**
+   * True while the server holds the timer frozen. Distinct from
+   * `!timerRunning`: a paused job cannot be "started" (it is already in
+   * progress) — it is resumed, and the pause survives a reload.
+   */
+  timerPaused: boolean;
   formatTime: (seconds: number) => string;
   formatCurrency: (value: unknown) => string;
   onStartTimer: () => void;
   onPauseTimer: () => void;
+  onResumeTimer: () => void;
   onComplete: () => void;
   appointment: TimerCardAppointment;
 }
@@ -27,10 +34,12 @@ interface TimerCardProps {
 export const TimerCard = ({
   elapsedTime,
   timerRunning,
+  timerPaused,
   formatTime,
   formatCurrency,
   onStartTimer,
   onPauseTimer,
+  onResumeTimer,
   onComplete,
   appointment,
 }: TimerCardProps) => {
@@ -87,6 +96,29 @@ export const TimerCard = ({
                   aria-label="إيقاف مؤقت"
                 >
                   <Pause size={24} />
+                </Button>
+                {canComplete && (
+                  <Button
+                    size="lg"
+                    className="h-14 w-14 rounded-full bg-success text-white shadow-lg"
+                    onClick={onComplete}
+                    aria-label="إنهاء الخدمة"
+                  >
+                    <CheckCircle size={24} />
+                  </Button>
+                )}
+              </>
+            ) : timerPaused ? (
+              <>
+                {/* A frozen timer: resume it (the pause is server-side), and
+                    the completion action stays available. */}
+                <Button
+                  size="lg"
+                  className="h-14 w-14 rounded-full bg-accent text-white shadow-lg"
+                  onClick={onResumeTimer}
+                  aria-label="استئناف المؤقت"
+                >
+                  <Play size={24} />
                 </Button>
                 {canComplete && (
                   <Button

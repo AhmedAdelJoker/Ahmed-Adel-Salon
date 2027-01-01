@@ -19,8 +19,8 @@ import { usePreferences } from "@/context/PreferencesContext";
  * effectively zero.
  */
 export default function DynamicBackground() {
-  const { preferences } = usePreferences();
-  const isDark = preferences?.theme === "dark";
+  const { resolvedTheme } = usePreferences();
+  const isDark = resolvedTheme === "dark";
 
   // Same colors/sizes as the animated version; placements are frozen and
   // spread across the viewport so the wash reads the same as before.

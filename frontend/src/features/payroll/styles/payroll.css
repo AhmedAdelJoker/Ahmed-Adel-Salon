@@ -1,0 +1,104 @@
+/**
+ * Payroll — feature tokens & surfaces.
+ *
+ * The payroll screens consume the Royal OS semantic layer, but they share
+ * their own vocabulary on top of it (the period card, the KPI strip, the
+ * money figures, the advances aging tints). Those names live here, scoped
+ * under `.payroll-shell`, so a payroll-specific retune never touches the
+ * global token file — and every value still resolves through the global
+ * semantic tokens, so theme/accent/density switches apply everywhere.
+ *
+ * Imported by the two payroll pages (each page's CSS is code-split with its
+ * route, exactly like the cashbox feature styles).
+ */
+
+.payroll-shell {
+  /* ---- Surfaces & lines (payroll vocabulary over the semantic layer) ---- */
+  --payroll-card-bg: var(--surface-raised);
+  --payroll-card-border: var(--line-default);
+  --payroll-card-shadow: var(--elevation-1);
+  --payroll-card-radius: var(--radius-2xl);
+  --payroll-inset-bg: var(--surface-sunken);
+  --payroll-header-bg: var(--surface-sunken);
+  --payroll-row-hover: var(--surface-hover);
+  --payroll-row-selected: var(--surface-selected);
+
+  /* ---- Text ---- */
+  --payroll-label: var(--content-tertiary);
+  --payroll-value: var(--content-primary);
+  --payroll-accent-text: var(--content-accent);
+
+  /* ---- Advances aging (the same buckets the insights endpoint reports) ---- */
+  --payroll-age-ok: var(--status-success-content);
+  --payroll-age-ok-bg: var(--status-success-bg);
+  --payroll-age-warn: var(--status-warning-content);
+  --payroll-age-warn-bg: var(--status-warning-bg);
+  --payroll-age-critical: var(--status-danger-content);
+  --payroll-age-critical-bg: var(--status-danger-bg);
+
+}
+
+/* ---- Rhythm (follows the app density attribute) ----
+   Declared on :root, not only under .payroll-shell, so the cell classes
+   below behave even if a payroll fragment renders outside the shell. */
+:root {
+  --payroll-row-pad-y: var(--density-cell-y);
+  --payroll-control-h: var(--density-control-h);
+}
+
+/* Table cells: vertical rhythm tracks the global density preference
+   (compact / comfortable / spacious) instead of a fixed py-3.5, so the
+   density switch visibly does something on the payroll tables. At the
+   comfortable default these resolve to exactly the former paddings. */
+.payroll-cell {
+  padding-block: var(--payroll-row-pad-y);
+  padding-inline: var(--density-cell-x);
+}
+
+.payroll-cell-tight {
+  padding-block: var(--payroll-row-pad-y);
+  padding-inline: calc(var(--density-cell-x) * 0.75);
+}
+
+.payroll-cell-wide {
+  padding-block: var(--payroll-row-pad-y);
+  padding-inline: calc(var(--density-cell-x) * 1.25);
+}
+
+.payroll-cell-lg {
+  padding-block: calc(var(--payroll-row-pad-y) + 0.125rem);
+  padding-inline: calc(var(--density-cell-x) * 1.25);
+}
+
+/* The one card surface every payroll panel shares (see payrollSurface.ts):
+   radius/shadow/border come from the tokens above, not from a second
+   hand-rolled utility string per panel. */
+.payroll-card {
+  border-radius: var(--payroll-card-radius);
+  border: 1px solid var(--payroll-card-border);
+  background: var(--payroll-card-bg);
+  box-shadow: var(--payroll-card-shadow);
+}
+
+/* Money figures: one treatment for every amount on the payroll screens —
+   tabular digits, slight negative tracking, no wrapping surprises. */
+.payroll-money {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+/* Table header cells share one treatment (label colour, tracking, size). */
+.payroll-th {
+  color: var(--payroll-label);
+  font-size: 0.6875rem;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .payroll-card {
+    transition: none;
+  }
+}

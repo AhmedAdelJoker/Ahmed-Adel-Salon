@@ -43,10 +43,17 @@
           }
         }
 
-        var storedTheme = read("theme", ["light", "dark"], null);
+        var storedTheme = read("theme", ["light", "dark", "system"], null);
         var prefersDark =
           window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-        var theme = storedTheme || (prefersDark ? "dark" : "light");
+        // `system` (and no choice yet) resolves against the OS for the paint;
+        // the stored value itself is left untouched so the preference survives.
+        var theme =
+          storedTheme && storedTheme !== "system"
+            ? storedTheme
+            : prefersDark
+              ? "dark"
+              : "light";
 
         root.dataset.theme = theme;
         root.classList.toggle("dark", theme === "dark");

@@ -32,24 +32,29 @@ export function SlotDropZone({
   return (
     <div
       ref={setNodeRef}
+      onClick={() => {
+        if (!hasAppointment) onDrop(barberId, slot);
+      }}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
         onDrop(barberId, slot);
       }}
       className={cn(
-        "absolute right-0 left-0 rounded-xl border-l border-r border-dashed transition-all duration-200 group",
+        "absolute right-0 left-0 rounded-xl border-l border-r border-dashed motion-safe:transition-all duration-200 group",
         highlighted
           ? "bg-accent/15 border-accent shadow-premium z-20"
           : "border-transparent hover:bg-accent/[0.04]",
         hasAppointment && "pointer-events-none",
       )}
       style={{ top: index * ROW_BLOCK, height: ROW_HEIGHT }}
-      role="gridcell"
+      role="button"
+      aria-disabled={hasAppointment || undefined}
       aria-label={t("slotDropZone.slotLabel", { slot, barberId })}
-      aria-keyshortcuts="Enter"
-      tabIndex={0}
+      aria-keyshortcuts="Enter Space"
+      tabIndex={hasAppointment ? -1 : 0}
       onKeyDown={(e) => {
+        if (hasAppointment) return;
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
           onDrop(barberId, slot);

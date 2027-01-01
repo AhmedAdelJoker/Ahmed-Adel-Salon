@@ -96,3 +96,36 @@ class SalonProUser(HttpUser):
             headers=self._auth_headers(),
             name="GET /api/v1/invoices?page=1&page_size=25",
         )
+
+    @task(3)
+    def pos_catalog(self) -> None:
+        """Till catalogue reads (the POS open path)."""
+        self.client.get(
+            "/api/v1/services?limit=100",
+            headers=self._auth_headers(),
+            name="GET /api/v1/services (POS catalogue)",
+        )
+        self.client.get(
+            "/api/v1/products?limit=100",
+            headers=self._auth_headers(),
+            name="GET /api/v1/products (POS catalogue)",
+        )
+
+    @task(2)
+    def pos_shift_and_queue(self) -> None:
+        """Open-shift check + ready-for-payment queue (till polling path)."""
+        self.client.get(
+            "/api/v1/pos-shifts/current",
+            headers=self._auth_headers(),
+            name="GET /api/v1/pos-shifts/current",
+        )
+        self.client.get(
+            "/api/v1/pos-shifts/current/stats",
+            headers=self._auth_headers(),
+            name="GET /api/v1/pos-shifts/current/stats",
+        )
+        self.client.get(
+            "/api/v1/appointments/ready-for-payment",
+            headers=self._auth_headers(),
+            name="GET /api/v1/appointments/ready-for-payment",
+        )

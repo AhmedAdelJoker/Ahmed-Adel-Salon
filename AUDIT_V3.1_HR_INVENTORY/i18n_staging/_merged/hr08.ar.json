@@ -1,0 +1,10 @@
+{
+  "hr": {
+    "onboardingPanelTitle": "تهيئة الموظفين الجدد",
+    "onboardingPanelCount": "{{count}} موظف",
+    "onboardingNotStarted": "لم تبدأ قائمة التهيئة",
+    "onboardingComplete": "مكتملة",
+    "onboardingRemaining": "متبقٍ {{count}}",
+    "onboardingMoreSteps": "{{count}} أخرى"
+  }
+}

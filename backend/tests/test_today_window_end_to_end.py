@@ -47,7 +47,10 @@ def _invoice_at(db_session, customer, barber, moment_utc: datetime,
         total_amount=amount,
         payment_method="cash",
         is_draft=False,
-        is_closed=True,
+        # A real, counted sale: not voided. (This used to read
+        # `is_closed=True` -- the author meant "finalized", but the flag
+        # has always meant voided, and the cashier summary excludes voids.)
+        is_voided=False,
         created_at=moment_utc,
     )
     db_session.add(inv)

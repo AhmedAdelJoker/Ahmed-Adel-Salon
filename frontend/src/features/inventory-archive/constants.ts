@@ -18,6 +18,7 @@ export const LOG_TYPE_META: Record<
 > = {
   add: { label: "توريد", labelKey: "inventoryArchive.add", badgeVariant: "success", iconBg: "bg-success-soft text-success" },
   remove: { label: "صرف", labelKey: "inventoryArchive.remove", badgeVariant: "danger", iconBg: "bg-danger-soft text-danger" },
+  auto_from_session: { label: "صرف من جلسة", labelKey: "inventoryArchive.autoFromSession", badgeVariant: "danger", iconBg: "bg-danger-soft text-danger" },
   adjust: { label: "تعديل", labelKey: "inventoryArchive.adjust", badgeVariant: "info", iconBg: "bg-info-soft text-info" },
 };
 

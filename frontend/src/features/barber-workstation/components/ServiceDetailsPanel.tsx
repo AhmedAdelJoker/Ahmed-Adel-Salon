@@ -1,168 +1,112 @@
-import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
-import { cn } from "@/lib/core/utils";
-import { motion } from "framer-motion";
 import {
   User,
   Scissors,
-  CheckCircle,
+  Clock,
+  Phone,
+  Wallet,
   MessageSquare,
-  DollarSign,
-  Trash2,
-  Plus,
-  Star,
-  Zap,
 } from "lucide-react";
 
-interface Product {
-  id: number | string;
-  name: string;
-  price: number;
-}
-
 interface ServiceDetailsPanelProps {
-  serviceNotes: string;
-  setServiceNotes: React.Dispatch<React.SetStateAction<string>>;
-  productsUsed: Product[];
-  setProductsUsed: React.Dispatch<React.SetStateAction<Product[]>>;
-  onAddProduct: () => void;
-  totalProducts: number;
+  /** The live appointment record as the server reports it. */
+  appointment: any;
   formatCurrency: (value: unknown) => string;
 }
 
+/**
+ * The service card, from the appointment record only.
+ *
+ * Two sections used to live here — "ملاحظات الخدمة" (a textarea) and
+ * "منتجات مستخدمة" (a `prompt()`-driven list) — and neither had anywhere to
+ * go: no endpoint accepted notes on an appointment from a barber, and product
+ * usage was never linked to inventory or to the invoice. Typing into them
+ * looked like saving and saved nothing, so both are removed. Notes about a
+ * customer's sensitivities belong to the customer record the reception
+ * surface owns; product consumption belongs to inventory, as its own change.
+ */
 export const ServiceDetailsPanel = ({
-  serviceNotes,
-  setServiceNotes,
-  productsUsed,
-  setProductsUsed,
-  onAddProduct,
-  totalProducts,
+  appointment,
   formatCurrency,
 }: ServiceDetailsPanelProps) => {
+  const rows: { icon: typeof User; label: string; value: string }[] = [
+    {
+      icon: User,
+      label: "العميل",
+      value:
+        appointment?.customer_name ||
+        (appointment?.customer_phone
+          ? `عميل — ${appointment.customer_phone}`
+          : "عميل نقدي"),
+    },
+    {
+      icon: Scissors,
+      label: "الخدمة",
+      value: appointment?.service_name || "خدمة",
+    },
+    {
+      icon: Clock,
+      label: "وقت الحجز",
+      value: appointment?.start_time
+        ? `${appointment.start_time}${
+            appointment?.appointment_date ? ` · ${appointment.appointment_date}` : ""
+          }`
+        : "—",
+    },
+    {
+      icon: MessageSquare,
+      label: "ملاحظات الاستقبال",
+      value: appointment?.notes || "لا يوجد",
+    },
+  ];
+
   return (
     <div className="lg:col-span-2 space-y-4">
-      {/* Service Steps */}
       <div className="rounded-2xl border border-line bg-white p-5 shadow-soft">
         <h3 className="text-sm font-black text-content mb-4 flex items-center gap-2">
-          <Zap size={16} className="text-accent" /> خطوات الخدمة
+          <Scissors size={16} className="text-accent" /> تفاصيل الخدمة
         </h3>
-        <div className="space-y-3">
-          {[
-            { id: 1, label: "استقبال العميل", icon: User },
-            { id: 2, label: "استشارة وتحليل", icon: MessageSquare },
-            { id: 3, label: "تنفيذ الخدمة", icon: Scissors },
-            { id: 4, label: "مراجعة نهائية", icon: CheckCircle },
-            { id: 5, label: "تسليم وإيصال", icon: DollarSign },
-          ].map((step, i) => (
-            <motion.div
-              key={step.id}
-              initial={{ opacity: 0, x: -10 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: i * 0.05 }}
-              className="flex items-center gap-3 p-3 rounded-xl bg-sunken/50 hover:bg-sunken transition-colors"
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {rows.map((row) => (
+            <div
+              key={row.label}
+              className="flex items-start gap-3 p-3 rounded-xl bg-sunken/50"
             >
-              <div
-                className={cn(
-                  "h-8 w-8 rounded-lg flex items-center justify-center",
-                  i < 2
-                    ? "bg-success/10 text-success"
-                    : i === 2
-                      ? "bg-accent/10 text-accent"
-                      : "bg-sunken text-content-secondary",
-                )}
-              >
-                <step.icon size={16} />
+              <div className="h-8 w-8 shrink-0 rounded-lg bg-accent/10 flex items-center justify-center">
+                <row.icon size={16} className="text-accent" />
               </div>
-              <span className="text-sm font-black text-content">
-                {step.label}
-              </span>
-              <div className="flex-1" />
-              <Button variant="ghost" size="icon" className="h-8 w-8">
-                <CheckCircle size={14} className="text-success" />
-              </Button>
-            </motion.div>
+              <div className="min-w-0">
+                <p className="text-[9px] font-black uppercase text-content-secondary">
+                  {row.label}
+                </p>
+                <p className="text-sm font-bold text-content break-words">
+                  {row.value}
+                </p>
+              </div>
+            </div>
           ))}
         </div>
-      </div>
-
-      {/* Notes */}
-      <div className="rounded-2xl border border-line bg-white p-5 shadow-soft">
-        <h3 className="text-sm font-black text-content mb-3 flex items-center gap-2">
-          <MessageSquare size={16} className="text-info" /> ملاحظات الخدمة
-        </h3>
-        <Textarea
-          value={serviceNotes}
-          onChange={(e) => setServiceNotes(e.target.value)}
-          placeholder="اكتب ملاحظاتك هنا... (الحساسية، التفضيلات، تعليمات خاصة...)"
-          className="h-28 rounded-xl border border-line bg-sunken focus:border-accent focus:ring-2 focus:ring-accent/20"
-        />
-      </div>
-
-      {/* Products Used */}
-      <div className="rounded-2xl border border-line bg-white p-5 shadow-soft">
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="text-sm font-black text-content flex items-center gap-2">
-            <Star size={16} className="text-warning" /> منتجات مستخدمة
-          </h3>
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-9"
-            onClick={onAddProduct}
-          >
-            <Plus size={12} className="ms-1.5" /> إضافة
-          </Button>
+        <div className="mt-3 flex items-center gap-3 p-3 rounded-xl bg-success/5 border border-success/20">
+          <div className="h-8 w-8 shrink-0 rounded-lg bg-success/10 flex items-center justify-center">
+            <Wallet size={16} className="text-success" />
+          </div>
+          <div>
+            <p className="text-[9px] font-black uppercase text-content-secondary">
+              قيمة الخدمة (التقديرية)
+            </p>
+            <p className="text-lg font-black text-success">
+              {formatCurrency(appointment?.total_amount || 0)}
+            </p>
+          </div>
+          {appointment?.customer_phone && (
+            <a
+              href={`tel:${appointment.customer_phone}`}
+              className="ms-auto inline-flex items-center gap-1.5 h-9 rounded-xl border border-line px-3 text-xs font-bold text-content-secondary hover:text-accent hover:border-accent/40 transition-colors"
+            >
+              <Phone size={13} aria-hidden="true" />
+              اتصال
+            </a>
+          )}
         </div>
-        {productsUsed.length === 0 ? (
-          <div className="text-center py-6 text-content-secondary">
-            <Star size={32} className="mx-auto mb-2 opacity-50" />
-            <p className="text-sm">لا توجد منتجات مضافة</p>
-          </div>
-        ) : (
-          <div className="space-y-2">
-            {productsUsed.map((p) => (
-              <motion.div
-                key={p.id}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="flex items-center justify-between p-3 rounded-xl bg-sunken/50"
-              >
-                <div className="flex items-center gap-3">
-                  <span className="text-sm font-black text-content">
-                    {p.name}
-                  </span>
-                  <Badge
-                    variant="outline"
-                    className="h-5 text-[8px] font-black"
-                  >
-                    {formatCurrency(p.price)}
-                  </Badge>
-                </div>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-7 w-7 text-danger"
-                  onClick={() =>
-                    setProductsUsed((prev) =>
-                      prev.filter((x) => x.id !== p.id),
-                    )
-                  }
-                >
-                  <Trash2 size={14} />
-                </Button>
-              </motion.div>
-            ))}
-            <div className="mt-3 pt-3 border-t border-line flex items-center justify-between">
-              <span className="text-sm font-bold text-content-secondary">
-                إجمالي المنتجات
-              </span>
-              <span className="text-lg font-black text-warning">
-                {formatCurrency(totalProducts)}
-              </span>
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );

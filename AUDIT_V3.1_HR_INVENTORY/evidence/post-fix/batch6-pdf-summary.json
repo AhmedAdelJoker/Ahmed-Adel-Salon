@@ -1,0 +1,36 @@
+{
+  "pdfArabic": {
+    "openArgs": [
+      "",
+      "archive_report",
+      "width=1180,height=820"
+    ],
+    "length": 5010,
+    "dirLtr": true,
+    "dirRtl": true,
+    "englishMonth": null,
+    "arabicMonth": "ديسمبر 2026",
+    "arabicChars": 366,
+    "hasEgp": false,
+    "hasGe": true,
+    "hasPdfTitleKey": "keys-resolved",
+    "sample": "<!doctype html> <html dir=\"rtl\" lang=\"ar\"> <head> <meta charset=\"utf-8\" /> <title>تقرير أرشيف الفواتير</title> <style> * { box-sizing: border-box; } body { margin: 0; padding: 28px; color: rgb(28, 25, 23); font-family: \"Segoe UI\", Tahoma, Arial, sans-serif; ba"
+  },
+  "pdfEnglish": {
+    "openArgs": [
+      "",
+      "archive_report",
+      "width=1180,height=820"
+    ],
+    "length": 5077,
+    "dirLtr": true,
+    "dirRtl": false,
+    "englishMonth": "November 2026",
+    "arabicMonth": null,
+    "arabicChars": 0,
+    "hasEgp": true,
+    "hasGe": false,
+    "hasPdfTitleKey": "keys-resolved",
+    "sample": "<!doctype html> <html dir=\"ltr\" lang=\"en\"> <head> <meta charset=\"utf-8\" /> <title>Invoice archive report</title> <style> * { box-sizing: border-box; } body { margin: 0; padding: 28px; color: rgb(28, 25, 23); font-family: \"Segoe UI\", Tahoma, Arial, sans-serif; "
+  }
+}

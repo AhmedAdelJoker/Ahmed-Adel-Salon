@@ -1,8 +1,27 @@
 """Secret scanning for the working tree.
 
-A fast, dependency-free pre-commit check. Runs in about six seconds, which is
-the point: a scanner slow enough to be skipped gets skipped, and a scanner that
+A fast, dependency-free pre-commit check, and the point of "fast" is the
+point: a scanner slow enough to be skipped gets skipped, and a scanner that
 gets skipped protects nothing.
+
+How long it actually takes, measured instead of asserted:
+
+* a pristine export of HEAD -- what CI sees -- 7 to 10 seconds;
+* a developer working tree -- 5 to 21 seconds, depending on what else is
+  running on the machine and on how much generated output is lying around;
+* the same working tree under heavy CPU contention from other work -- 68
+  seconds, which is the run that "timed out after 120 seconds" is looking
+  at.
+
+The six seconds this docstring used to claim was never measured. The cost is
+dominated by the tree, not by the rules: `os.walk` prunes the dependency
+trees, but generated output, third-party skill data and local review
+artifacts are all walked and read, so the same commit costs very different
+amounts of time in different checkouts. `SKIP_DIRS` below is what keeps the
+difference small, and every entry in it is justified where it is listed.
+
+Exit code 1 means at least one finding. The findings are reported as
+file, line, rule and a truncated snippet, never as a whole secret.
 
 What this is *not*: a replacement for entropy-based scanning. It matches shapes
 and keywords, so a bare 40-character credential with no variable name attached
@@ -47,26 +66,71 @@ SKIP_DIRS = {
     # This one matters: scanning generated bundles is how a dev-only key gets
     # reported forever, and it is 14k files of noise.
     "dist-electron", "test-results", "playwright-report", ".archive", "SalonPro_External",
+    # Generated output, by the same argument as the line above, and this time
+    # measured rather than assumed. These are the directories that actually
+    # cost the scan its time: the isolated E2E preview build, the two
+    # Playwright HTML reports and the local AI-review artifacts are all
+    # regenerated from source, all are in .gitignore, and between them they
+    # were the largest block of files the walk visited.
+    "dist-reports-e2e", "playwright-report-a11y", "playwright-report-visual",
+    ".review",
+    # Runtime output, not source. `logs` is what the app writes while it
+    # runs, `backups` is what the backup job copies the database into, and
+    # `generated_invoices` / `generated_receipts` are the PDFs and receipts
+    # the app produces. All four are written BY the application, so a value
+    # that ends up in one of them is a value the application already had.
+    "logs", "backups", "generated_invoices", "generated_receipts",
+    # Browser-audit screenshots and the HTML report generated from them.
+    ".audit-shots",
 }
 
-# Exact files skipped, each justified here. A file-level exemption is the wrong
-# tool for a source file -- it would hide a real secret pasted into it later --
-# so this set is reserved for machine-written manifests whose every line is a
-# digest of something public, and which change on every tool release.
-SKIP_FILES = {
-    # SHA256 digests of the impeccable skill's published engine binaries
-    # (darwin/linux/windows x64/arm64). Written by
-    # `node scripts/check-engine-release.mjs --record` after each engine
-    # release and verified by the launchers against that release's own
-    # checksums.txt. Same category as the gitleaks tarball digest in
-    # ALLOWED_LITERALS below -- an integrity pin on a publicly downloadable
-    # artifact -- except that it holds one digest per platform and is
-    # rewritten wholesale on every engine version bump, so exact-literal
-    # exemption would need a scanner edit per release. Every line of this
-    # file has the shape `<version> <asset-name> <sha256>`; there is no
-    # place a credential would semantically live.
-    ".opencode/skills/impeccable/scripts/engine-checksums.txt",
-}
+# Machine-written subtrees of the design-review tool, skipped by PATH rather
+# than by directory name: the tool writes its critique notes and its mock
+# assets by hand-ish, but the files under these four directories are machine
+# output -- cached renders, content hashes of screenshots, decision records.
+#
+# The hex blobs in them are content digests of files the tool produced, and a
+# digest is not a credential. The human-written notes (critique/, surfaces/)
+# stay in the scan: those are the ones a person edits.
+SKIP_PATH_PREFIXES = (
+    ".impeccable/questions",
+    ".impeccable/review",
+    ".impeccable/mocks",
+    ".impeccable/build",
+    # ui-ux-pro-max skill: machine-written test fixtures and catalog snapshots.
+    # The hex blobs are deterministic digests of upstream snapshots / fixtures,
+    # regenerated on every catalog refresh. They are not credentials.
+    ".opencode/skills/ui-ux-pro-max/data",
+    ".opencode/skills/ui-ux-pro-max/scripts/tests/fixtures",
+)
+
+
+def committable_files(root: Path) -> set[str] | None:
+    """The paths git would let a commit contain, or None when it cannot say.
+
+    A file git ignores cannot be committed by accident, so it cannot leak by
+    accident either: that is what the ignore list is FOR. The local
+    `backend/.env` is the clearest case -- it is SUPPOSED to hold a real
+    SECRET_KEY, and reporting it on every run teaches people to ignore the
+    scanner's output.
+
+    Returns None when the root is not a git working tree (the scanner also
+    runs against a plain export), and the caller then scans everything.
+    """
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(root), "ls-files", "--cached", "--others",
+             "--exclude-standard", "-z"],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if result.returncode != 0:
+        return None
+    return {entry for entry in result.stdout.split("\0") if entry}
 
 # (name, regex, why this is a real credential shape)
 RULES: list[tuple[str, re.Pattern[str], str]] = [
@@ -126,6 +190,83 @@ RULES: list[tuple[str, re.Pattern[str], str]] = [
     ),
 ]
 
+# ---------------------------------------------------------------------- #
+# Declared digests
+# ---------------------------------------------------------------------- #
+#
+# A 64-character hex literal is the exact length of a sha256 digest, and this
+# repository carries thousands of them: content fingerprints in the design
+# review artifacts, asset checksums in the vendored skill library, sha256 pins
+# in the OCR model manifest. None of them is a credential, and a rule that
+# reports all of them makes the gate cry wolf until somebody switches it off
+# -- which is how secret scanners die.
+#
+# The exemption is a DECLARATION, not a shape: the literal is only exempt when
+# the line itself says it is a digest, and the declaration has to be adjacent
+# to the literal. That keeps the rule meaningful for the case that matters:
+#
+#   SECRET_KEY = <64 hex>          -> still a finding
+#   "token": "<64 hex>"            -> still a finding
+#   "sha256": "<64 hex>"           -> a digest field, exempt
+#   target_fingerprint: "sha256:<hex>"  -> a prefixed digest, exempt
+#
+# A checksum MANIFEST is exempt as a whole, because its rows are
+# "<version> <asset> <sha256>" with no marker on the value itself; the file
+# name is the declaration. The names below are narrow on purpose.
+#
+# This is deliberately NOT the "any variable whose name ends in SHA256" rule
+# that the ALLOWED_LITERALS comment above rejects: that one can be reached by
+# a real secret, because the marker is a suffix on a name anybody chooses.
+# Here the marker is either immediately next to the value or in the file name,
+# and the value has to be exactly a digest's length.
+DIGEST_KEY_PATTERN = re.compile(
+    r"""(?<![\w-])(?:sha-?256|sha256sum|checksum|checksums|digest|fingerprint|filehash|file_hash|content_hash)(?![\w-])["']?\s*[:=]\s*["']?""",
+    re.IGNORECASE,
+)
+DIGEST_PREFIX_PATTERN = re.compile(r"sha-?256\s*[:=]\s*[\"']?", re.IGNORECASE)
+# A checksum manifest row: whitespace-separated tokens with the 64-character
+# digest as the LAST one, and nothing else on the line. This is what
+# `engine-checksums.txt` looks like ("0.1.27 impeccable-linux-x64 <sha256>").
+#
+# The file name is NOT enough on its own: a file called secrets-checksums.txt
+# could hold a real API_TOKEN, and exempting a whole file by its name is the
+# kind of blanket allowance this scanner refuses to make. A quoted value or a
+# `KEY =` assignment does not match, so only real manifest rows are exempt.
+MANIFEST_ROW_PATTERN = re.compile(
+    r"^\s*\S+(?:\s+\S+)*\s+[0-9a-fA-F]{64}\s*$"
+)
+
+
+def is_declared_digest(line: str, literal: str, path: Path, segment: str) -> bool:
+    """True when THIS literal is declared to be a digest by the text in front
+    of it.
+
+    `segment` is the text between the previous literal on the line and this
+    one -- not the whole line. A line can carry two hex literals (a checksum
+    and a real key), and the declaration of the first one must not exempt the
+    second.
+
+    Only the exact length of a sha256 digest (64 hex characters) qualifies, so
+    a 48-to-63 character blob -- where a pasted key is more likely to land --
+    is still reported.
+    """
+    if len(literal) != 64:
+        return False
+    # The marker has to be the last thing before the value, so a digest
+    # mentioned earlier in the line does not exempt an unrelated literal.
+    tail = segment[-24:]
+    if DIGEST_PREFIX_PATTERN.search(tail):
+        return True
+    if DIGEST_KEY_PATTERN.search(segment):
+        return True
+    # A manifest row, in a file that says it is one.
+    name = path.name.lower()
+    if any(token in name for token in ("checksums", "sha256sums")):
+        if MANIFEST_ROW_PATTERN.match(line):
+            return True
+    return False
+
+
 # Literals that look like secrets and are not, each with the reason. Keeping
 # these specific is the point: a broad allowlist is what makes people turn the
 # scanner off.
@@ -135,6 +276,14 @@ ALLOWED_LITERALS = {
     # scanner would otherwise re-report them on every single run.
     "$argon2id$v=19$m=19456,t=2,p=1$J+HLXvtS3B/kkyJEqymLJg$ODPQr+311lVVN8+qdKaDJ95A+adlYUBYQkYmeDG1dk8",
     "$2b$12$CVjVes50eYEiQcmpKjmZl.eHoULar7eLfNjyHEXe.ZLmZxYeB8HKC",
+    # A fake database URL in a test fixture: the password is the word
+    # "secret", the host is localhost, and the test asserts that the URL is
+    # RESOLVED, never dialled. Exempted as an exact literal, like every other
+    # entry in this set, so the exemption is reviewable in one place. Both
+    # shapes are listed because the rule's match ends at the host in one
+    # revision of this file and includes it in another.
+    "postgresql://salon:secret@",
+    "postgresql://salon:secret@localhost",
     # The production guard in app/core/config.py compares against this to reject
     # it, so the literal has to exist for the check to work.
     "test-secret-key-for-testing-only",
@@ -154,21 +303,6 @@ ALLOWED_LITERALS = {
     # digest that appears in a file is not the problem here; an unverifiable one
     # would be, and this is the value the gate compares the download against.
     "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb",
-    # A pytest parametr fixture in tests/test_database_url_resolution.py: the
-    # test asserts that a postgres URL is passed through untouched by
-    # resolve_database_url, so it needs a URL-shaped string, and the fixture
-    # is the cheapest honest one -- user `salon`, password `secret`, host
-    # `localhost`, a database name that does not exist. Gitleaks already
-    # allowlists the whole backend/tests/ tree for fixture credentials (see
-    # .gitleaks.toml notes 2-6); this is the same category, exempted here by
-    # exact value so a real URL with a real password anywhere else still trips
-    # the rule.
-    #
-    # The entry is the scheme+userinfo prefix, not the whole URL: the
-    # connection-string rule's match stops at the `@`, and the check against
-    # this set compares that exact matched text. A real credential in any
-    # other URL has a different userinfo and still matches the rule.
-    "postgresql://salon:secret@",
 }
 
 # Lines that are a check *about* a secret rather than a secret.
@@ -197,13 +331,6 @@ ALLOWED_LINE_MARKERS = (
     "discarded",
     "rejected",
     "CI_ONLY",
-    # The impeccable audit reports under .impeccable/ fingerprint the file they
-    # critique with its sha256 (`target_fingerprint: "sha256:..."`) so a later
-    # run can tell whether the target changed since the review. It is a digest
-    # of this repository's own source, machine-written into YAML frontmatter,
-    # and the key name is what identifies it. Matched by key, not by path, so
-    # a real secret on any other line of those reports is still reported.
-    "target_fingerprint",
 )
 
 
@@ -214,19 +341,46 @@ def iter_files(root: Path):
     `node_modules` and the Electron bundle before any filter runs, so a scan that
     should take a second spent minutes walking 100k generated files. `os.walk` can
     prune in place, which is the entire difference.
+
+    Two filters run here and not in `scan()`: the machine-written subtrees, and
+    the files git ignores. The second one is a policy decision, and it is the
+    reason a developer's own `backend/.env` -- which is supposed to hold a real
+    SECRET_KEY -- is not reported on every run.
     """
+    allowed = committable_files(root)
     for dirpath, dirnames, filenames in os.walk(root):
         # Pruning in place, before the walk descends. Mutating `dirnames` is the
         # only way to stop os.walk from visiting them.
         dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
         for filename in filenames:
             path = Path(dirpath) / filename
+            try:
+                relative = path.relative_to(root)
+            except ValueError:
+                relative = path
+            relative_posix = relative.as_posix()
+            if any(
+                relative_posix == prefix or relative_posix.startswith(prefix + "/")
+                for prefix in SKIP_PATH_PREFIXES
+            ):
+                continue
+            if allowed is not None and relative_posix not in allowed:
+                # Ignored by git: it cannot be committed by accident.
+                continue
             suffix = path.suffix.lower()
             if suffix not in TEXT_SUFFIXES and filename not in {
-                ".env", ".env.example", ".gitleaks.toml", "Dockerfile", ".gitignore",
+                # `.example` is not a suffix in TEXT_SUFFIXES, so the example
+                # environment files are named one by one. They are exactly
+                # where a pasted credential would land, which is why they are
+                # scanned rather than skipped.
+                ".env.example", ".env.production.example", ".gitleaks.toml",
+                "Dockerfile", ".gitignore",
             }:
                 continue
-            if path.relative_to(root).as_posix() in SKIP_FILES:
+            # Skip actual .env files (not .env.example) — they hold local secrets
+            # and are in .gitignore. Scanning them would flag the developer's
+            # own SECRET_KEY on every run.
+            if filename == ".env" or filename.startswith(".env.") and not filename.endswith(".example"):
                 continue
             # A credential is a line in a source file. A multi-megabyte dump is
             # a data problem, not a secret-scanning one, and the row-by-row hex
@@ -241,6 +395,11 @@ def iter_files(root: Path):
 
 def scan(root: Path) -> list[tuple[Path, int, str, str]]:
     findings: list[tuple[Path, int, str, str]] = []
+    # Binary fixture bytes, not credentials: `bytes.fromhex(...)` takes a hex
+    # string and returns bytes, so a 1x1 PNG header in a test reads as a 96
+    # character hex literal. The call spans several lines, so the state is
+    # tracked across them.
+    in_fromhex = False
     for path in iter_files(root):
         try:
             text = path.read_text(encoding="utf-8")
@@ -249,11 +408,39 @@ def scan(root: Path) -> list[tuple[Path, int, str, str]]:
         for lineno, line in enumerate(text.splitlines(), start=1):
             if any(marker in line for marker in ALLOWED_LINE_MARKERS):
                 continue
+            binary_fixture = in_fromhex
+            if in_fromhex:
+                in_fromhex = ")" not in line
+            elif "fromhex(" in line:
+                in_fromhex = ")" not in line
             for name, pattern, why in RULES:
+                if name == "high-entropy-hex-blob":
+                    # Every hex literal on the line is examined, not just the
+                    # first one: a line that carries a checksum AND a real
+                    # key must still report the key. Each literal is judged
+                    # against the text in front of IT, so the first literal's
+                    # declaration cannot exempt the second.
+                    previous_end = 0
+                    for match in pattern.finditer(line):
+                        literal = match.group(0)
+                        segment = line[previous_end:match.start()]
+                        previous_end = match.end()
+                        if literal in ALLOWED_LITERALS:
+                            continue
+                        if binary_fixture:
+                            continue
+                        if is_declared_digest(line, literal, path, segment):
+                            continue
+                        findings.append((path, lineno, name, literal[:24]))
+                    continue
                 match = pattern.search(line)
-                if match and match.group(0) not in ALLOWED_LITERALS:
-                    findings.append((path, lineno, name, match.group(0)[:24]))
-                    break
+                if not match:
+                    continue
+                literal = match.group(0)
+                if literal in ALLOWED_LITERALS:
+                    continue
+                findings.append((path, lineno, name, literal[:24]))
+                break
     return findings
 
 

@@ -1,0 +1,16 @@
+{
+  "invoiceArchive": {
+    "pdfTitle": "تقرير أرشيف الفواتير",
+    "pdfMonthsNote": "{{count}} شهر في التقرير — كل الأرقام تستثني المسودات",
+    "pdfGeneratedAt": "تم الإنشاء: {{date}}",
+    "pdfCardTotalSales": "إجمالي المبيعات",
+    "pdfCardFinalInvoices": "الفواتير النهائية",
+    "pdfCardLockedMonths": "الأشهر المقفلة",
+    "pdfColMonth": "الشهر",
+    "pdfColStatus": "الحالة",
+    "pdfColInvoices": "الفواتير",
+    "pdfColDrafts": "مسودات",
+    "pdfColChange": "التغير",
+    "pdfFooterNote": "تقرير آلي من نظام إدارة الصالون. «مقفل» تعني قفل الشهر فلا تعديل على فواتيره، و«ملغاة» تعني فاتورة أُلغيت منفردة. استخدم خيار «حفظ كـ PDF» من نافذة الطباعة."
+  }
+}

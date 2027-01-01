@@ -25,6 +25,7 @@ export { default as ServicesPanel } from "@/features/catalog/components/Services
 export { default as CategoriesPanel } from "@/features/catalog/components/CategoriesPanel";
 export { default as OffersPanel } from "@/features/catalog/components/OffersPanel";
 export { default as ServiceFormModal } from "@/features/catalog/components/ServiceFormModal";
+export { default as ServiceAuditDrawer } from "@/features/catalog/components/ServiceAuditDrawer";
 export { default as CategoryFormModal } from "@/features/catalog/components/CategoryFormModal";
 export { default as OfferFormModal } from "@/features/catalog/components/OfferFormModal";
 export { default as offerService } from "@/features/catalog/services/offerService";

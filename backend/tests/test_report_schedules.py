@@ -1,6 +1,9 @@
+from datetime import date, datetime, timedelta, timezone
+
 from tests.helpers import auth_headers, make_user
+from app.models.expense import Expense
 from app.models.notification import Notification
-from app.services.scheduled_reports import cleanup_old_pdfs
+from app.services.scheduled_reports import cleanup_old_pdfs, compute_period_summary, period_for_frequency
 from app.utils.media import get_upload_path
 
 OWNER = {"username": "owner1", "password": "Owner123"}
@@ -120,3 +123,32 @@ def test_cleanup_old_pdfs_keeps_recent(tmp_path, monkeypatch):
     remaining = sorted(out_dir.glob("*.pdf"))
     assert len(remaining) == 10
     assert result["deleted"] == 20
+
+
+def test_schedule_window_uses_salon_days_not_utc_dates(db_session, monkeypatch):
+    monkeypatch.setattr("app.core.clock.salon_timezone", lambda: timezone(timedelta(hours=3)))
+    db_session.add(
+        Expense(
+            title="مصروف يوم المحل",
+            amount=125.0,
+            category="أخرى",
+            status="approved",
+            business_date=date(2026, 11, 27),
+        )
+    )
+    db_session.commit()
+
+    summary = compute_period_summary(
+        db_session,
+        datetime(2026, 11, 26, 22, 0),
+        datetime(2026, 11, 26, 23, 0),
+    )
+    assert summary["expenses"] == 125.0
+    assert summary["expense_count"] == 1
+
+    start, end, label = period_for_frequency(
+        "daily", datetime(2026, 11, 27, 22, 0)
+    )
+    assert start == datetime(2026, 11, 26, 21, 0)
+    assert end.date() == datetime(2026, 11, 27).date()
+    assert "2026-11-27" in label

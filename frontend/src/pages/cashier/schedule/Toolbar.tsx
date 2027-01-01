@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Search,
@@ -31,8 +31,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/core/utils";
 import { statusMap } from "@/pages/cashier/schedule/scheduleUtils";
+import type { ScheduleBarber } from "@/pages/cashier/schedule/scheduleUtils";
+import LiveUpdatedBadge from "@/components/shared/LiveUpdatedBadge";
 
 export function useDebounce(value, delay = 300) {
   const [debounced, setDebounced] = useState(value);
@@ -56,13 +59,23 @@ export function shiftDate(dateStr, offsetDays) {
   return formatDateInput(d);
 }
 
-function QuickDateChip({ label, date, selectedDate, setSelectedDate }: any) {
+function QuickDateChip({
+  label,
+  date,
+  selectedDate,
+  setSelectedDate,
+}: {
+  label: string;
+  date: string;
+  selectedDate: string;
+  setSelectedDate: (date: string) => void;
+}) {
   const active = date === selectedDate;
   return (
     <button
       onClick={() => setSelectedDate(date)}
       className={cn(
-        "h-9 px-3.5 rounded-xl text-[10px] font-black transition-all border",
+        "h-9 px-3.5 rounded-xl text-label-sm font-black transition-all border",
         active
           ? "bg-accent text-white border-accent shadow-md shadow-accent/25"
           : "bg-raised text-content-secondary border-line/70 hover:border-accent/40 hover:text-accent",
@@ -72,6 +85,31 @@ function QuickDateChip({ label, date, selectedDate, setSelectedDate }: any) {
       {label}
     </button>
   );
+}
+
+interface ToolbarProps {
+  search: string;
+  setSearch: (value: string) => void;
+  barberFilter: string;
+  setBarberFilter: (value: string) => void;
+  statusFilter: string;
+  setStatusFilter: (value: string) => void;
+  barbers: ScheduleBarber[];
+  selectedDate: string;
+  setSelectedDate: (value: string) => void;
+  viewMode: string;
+  setViewMode: (value: string) => void;
+  hasActiveFilters: boolean;
+  onClearFilters: () => void;
+  onExport: (format: "pdf" | "csv") => void;
+  live: boolean;
+  lastUpdated?: number | null;
+  onRefresh: () => void;
+  range: string;
+  setRange: (value: string) => void;
+  sidebarOpen: boolean;
+  onToggleSidebar: () => void;
+  savedViews?: React.ReactNode;
 }
 
 const Toolbar = ({
@@ -96,7 +134,8 @@ const Toolbar = ({
   setRange,
   sidebarOpen,
   onToggleSidebar,
-}: any) => {
+  savedViews,
+}: ToolbarProps) => {
   const { t, i18n } = useTranslation("schedule");
   const today = formatDateInput(new Date());
 
@@ -106,7 +145,7 @@ const Toolbar = ({
     { label: t("dateFilters.after_tomorrow"), date: shiftDate(today, 2) },
   ];
 
-  const viewButtons = [
+  const viewButtons: Array<{ key: string; label: string; icon: LucideIcon }> = [
     { key: "day", label: t("toolbar.viewDay"), icon: LayoutGrid },
     { key: "week", label: t("toolbar.viewWeek"), icon: ListTree },
     { key: "list", label: t("toolbar.viewList"), icon: ListOrdered },
@@ -152,7 +191,7 @@ const Toolbar = ({
             </SelectItem>
             {barbers.map((b) => (
               <SelectItem key={b.id} value={String(b.id)} className="font-bold">
-                {b.display_name || b.full_name}
+                {String(b.displayName || b.display_name || b.fullName || b.full_name || "")}
               </SelectItem>
             ))}
           </SelectContent>
@@ -254,12 +293,12 @@ const Toolbar = ({
         </div>
 
         <div className="flex items-center bg-sunken p-1 rounded-xl border border-line gap-1 shadow-sm">
-          {viewButtons.map(({ key, label, icon: Icon }: any) => (
+          {viewButtons.map(({ key, label, icon: Icon }) => (
             <button
               key={key}
               onClick={() => setViewMode(key)}
               className={cn(
-                "flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-[10px] font-black transition-all",
+                "flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-label-sm font-black transition-all",
                 viewMode === key
                   ? "bg-accent text-white shadow-lg"
                   : "text-content-secondary hover:text-accent hover:bg-white",
@@ -279,7 +318,7 @@ const Toolbar = ({
 
         <div
           className={cn(
-            "flex items-center gap-2 px-3 h-11 rounded-xl border text-[10px] font-black transition-all",
+            "flex items-center gap-2 px-3 h-11 rounded-xl border text-label-sm font-black transition-all",
             live
               ? "bg-success-bg border-success-line text-success"
               : "bg-danger-bg border-danger-line text-danger",
@@ -296,13 +335,8 @@ const Toolbar = ({
             <WifiOff size={14} />
           )}
           {live ? t("toolbar.liveConnected") : t("toolbar.liveDisconnected")}
-          <span className="hidden sm:inline text-content-secondary font-bold tabular-nums">
-            {lastUpdated ? `· ${t("toolbar.lastUpdated", {
-              time: new Intl.DateTimeFormat(
-                i18n.language === "ar" ? "ar-EG" : "en-US",
-                { hour: "2-digit", minute: "2-digit" },
-              ).format(new Date(lastUpdated)),
-            })}` : ""}
+          <span className="hidden sm:inline-flex">
+            <LiveUpdatedBadge updatedAt={lastUpdated} />
           </span>
           <button
             onClick={onRefresh}
@@ -328,6 +362,8 @@ const Toolbar = ({
         >
           <PanelRight size={16} />
         </Button>
+
+        {savedViews}
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

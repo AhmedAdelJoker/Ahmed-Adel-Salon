@@ -37,6 +37,61 @@ def _client_ip(request: Request | None) -> str | None:
     return request.client.host
 
 
+def _build_log(
+    request: Request | None,
+    user: User | None,
+    *,
+    action: str,
+    entity_type: str,
+    entity_id: int | None,
+    description: str | dict[str, Any] | None,
+) -> ActivityLog:
+    if isinstance(description, dict):
+        description_str = json.dumps(description, ensure_ascii=False, default=str)
+    else:
+        description_str = description
+
+    meta_parts: list[str] = []
+    if request is not None:
+        ip = _client_ip(request)
+        ua = request.headers.get("user-agent")
+        if ip:
+            meta_parts.append(f"ip={ip}")
+        if ua:
+            meta_parts.append(f"ua={ua[:120]}")
+    meta_suffix = f" [{' | '.join(meta_parts)}]" if meta_parts else ""
+
+    return ActivityLog(
+        user_id=user.id if user else None,
+        action=action[:100],
+        entity_type=entity_type[:100],
+        entity_id=entity_id,
+        description=(description_str or "") + meta_suffix,
+    )
+
+
+def audit_log_atomic(
+    db: Session,
+    request: Request | None,
+    user: User | None,
+    *,
+    action: str,
+    entity_type: str,
+    entity_id: int | None = None,
+    description: str | dict[str, Any] | None = None,
+) -> None:
+    """Add a mandatory audit event to the caller's transaction."""
+    db.add(_build_log(
+        request,
+        user,
+        action=action,
+        entity_type=entity_type,
+        entity_id=entity_id,
+        description=description,
+    ))
+    db.flush()
+
+
 def audit_log(
     db: Session,
     request: Request | None,
@@ -49,33 +104,14 @@ def audit_log(
 ) -> None:
     """Persist an audit log entry. Failures here MUST NOT crash the request."""
     try:
-        # Encode dicts as JSON strings for portability
-        if isinstance(description, dict):
-            description_str = json.dumps(description, ensure_ascii=False, default=str)
-        else:
-            description_str = description
-
-        meta_parts: list[str] = []
-        if request is not None:
-            ip = _client_ip(request)
-            ua = request.headers.get("user-agent")
-            if ip:
-                meta_parts.append(f"ip={ip}")
-            if ua:
-                meta_parts.append(f"ua={ua[:120]}")
-        meta_suffix = f" [{' | '.join(meta_parts)}]" if meta_parts else ""
-
-        log = ActivityLog(
-            user_id=user.id if user else None,
-            action=action[:100],
-            entity_type=entity_type[:100],
+        db.add(_build_log(
+            request,
+            user,
+            action=action,
+            entity_type=entity_type,
             entity_id=entity_id,
-            description=(
-                (description_str or "")[:1000]
-                + meta_suffix
-            ),
-        )
-        db.add(log)
+            description=description,
+        ))
         db.commit()
     except Exception:
         # Audit failures must never break the primary operation

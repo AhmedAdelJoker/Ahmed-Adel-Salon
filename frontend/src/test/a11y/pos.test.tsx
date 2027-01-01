@@ -1,6 +1,7 @@
 import React from "react";
 import { vi, expect, describe, beforeEach, test } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import axe from "axe-core";
 import { toHaveNoViolations } from "jest-axe";
@@ -91,10 +92,15 @@ describe("POS Page Accessibility (axe-core)", () => {
   // The page reads/writes the router location (the /bookings handoff), so it
   // needs a routing context to mount.
   const renderPOS = () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
     return render(
-      <MemoryRouter>
-        <POS />
-      </MemoryRouter>,
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <POS />
+        </MemoryRouter>
+      </QueryClientProvider>,
     );
   };
 
@@ -177,15 +183,14 @@ describe("POS Page Accessibility (axe-core)", () => {
       ).not.toBeInTheDocument();
     });
 
-    // Check for bottom nav (mobile view)
-    const bottomNav = container.querySelector('[role="tablist"]');
+    // The bottom bar is a navigation landmark (not an incomplete tablist):
+    // one aria-current="page" marks the visible view.
+    const bottomNav = container.querySelector("nav[aria-label]");
     if (bottomNav) {
-      expect(bottomNav).toHaveAttribute("aria-label");
-
-      const tabs = bottomNav.querySelectorAll('[role="tab"]');
-      tabs.forEach((tab) => {
-        expect(tab).toHaveAttribute("aria-selected");
-        expect(tab).toHaveAttribute("aria-label");
+      const current = bottomNav.querySelectorAll('[aria-current="page"]');
+      expect(current.length).toBeLessThanOrEqual(1);
+      bottomNav.querySelectorAll("button").forEach((button) => {
+        expect(button).toHaveAttribute("aria-label");
       });
     }
   });
@@ -202,6 +207,28 @@ describe("POS Page Accessibility (axe-core)", () => {
     const checkoutBtn = container.querySelector('[data-pos-checkout="true"]');
     expect(checkoutBtn).toBeInTheDocument();
     expect(checkoutBtn).toHaveAttribute("data-pos-checkout", "true");
+  });
+
+  test("quick sale is products-only: no expert picker, customer stays editable", async () => {
+    const { container } = renderPOS();
+    await waitFor(() => {
+      expect(
+        screen.queryByText("تنشيط محطة الـ POS الآمنة..."),
+      ).not.toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /بيع سريع/ }));
+
+    // Products mode hides the default-expert picker entirely and never
+    // locks the customer block (that lock is for reception sessions).
+    await waitFor(() => {
+      expect(screen.queryByText("الخبير الافتراضي")).not.toBeInTheDocument();
+    });
+    const nameInput = container.querySelector(
+      "#pos-customer-name",
+    ) as HTMLInputElement | null;
+    expect(nameInput).not.toBeNull();
+    expect(nameInput?.readOnly).toBe(false);
   });
 
   test("Category tabs have minimum 48px touch targets", async () => {

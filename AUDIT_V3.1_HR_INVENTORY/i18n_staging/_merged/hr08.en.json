@@ -1,0 +1,10 @@
+{
+  "hr": {
+    "onboardingPanelTitle": "New-hire onboarding",
+    "onboardingPanelCount": "{{count}} employees",
+    "onboardingNotStarted": "Checklist not started",
+    "onboardingComplete": "Complete",
+    "onboardingRemaining": "{{count}} remaining",
+    "onboardingMoreSteps": "{{count}} more"
+  }
+}

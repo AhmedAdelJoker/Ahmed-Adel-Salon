@@ -1,22 +1,27 @@
 /** Reception header (moved from ReceptionBoard page, no logic changes). */
-import { Monitor, RefreshCw, UserPlus, Wifi, WifiOff } from "lucide-react";
+import { Monitor, RefreshCw, Ticket } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/shared/PremiumUI";
-import { cn } from "@/lib/core/utils";
+import LiveUpdatedBadge from "@/components/shared/LiveUpdatedBadge";
+import { useAuth } from "@/context/AuthContext";
+import { canFastWalkIn } from "@/features/reception/utils/actionGuard";
 import { useTranslation } from "react-i18next";
 
 export default function ReceptionHeader({
   connected,
   appointmentsFetching,
   onRefresh,
-  onNewClient,
+  onNewTicket,
+  updatedAt,
 }: {
   connected: boolean;
   appointmentsFetching: boolean;
   onRefresh: () => void;
-  onNewClient: () => void;
+  onNewTicket?: () => void;
+  updatedAt?: number | null;
 }) {
   const { t } = useTranslation("reception");
+  const { user } = useAuth();
   return (
     <PageHeader className={undefined}
       title={t("board.title")}
@@ -25,17 +30,10 @@ export default function ReceptionHeader({
       icon={Monitor}
       actions={
         <div className="flex items-center gap-3 flex-wrap">
-          <div
-            className={cn(
-              "hidden lg:flex items-center gap-2 px-3 h-11 rounded-xl border text-[11px] font-black transition-all",
-              connected
-                ? "bg-success-bg border-success-line text-success"
-                : "bg-danger-bg border-danger-line text-danger",
-            )}
-          >
-            {connected ? <Wifi size={14} /> : <WifiOff size={14} />}
-            {connected ? t("board.connection_live") : t("board.connection_reconnecting")}
-          </div>
+          {/* Connection state lives in the PageHeader badge — one source,
+              not a second pill repeating the same message. Liveness of the
+              data itself is shown by LiveUpdatedBadge. */}
+          <LiveUpdatedBadge updatedAt={updatedAt} className="hidden md:inline-flex" />
           <Button
             variant="outline"
             size="icon"
@@ -49,12 +47,15 @@ export default function ReceptionHeader({
               className={appointmentsFetching ? "animate-spin" : ""}
             />
           </Button>
-          <Button
-            onClick={onNewClient}
-            className="h-11 px-8 rounded-xl font-black bg-accent text-white shadow-lg shadow-accent/20 hover:scale-[1.02] active:scale-95 transition-all flex items-center gap-3 text-sm"
-          >
-            <UserPlus size={20} /> {t("board.new_client")}
-          </Button>
+          {canFastWalkIn(user?.role) && onNewTicket && (
+            <Button
+              variant="outline"
+              onClick={onNewTicket}
+              className="h-11 px-5 rounded-xl font-black text-sm"
+            >
+              <Ticket size={18} className="ms-2" /> {t("board.new_ticket")}
+            </Button>
+          )}
         </div>
       }
     />

@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Numeric, Boolean, DateTime, ForeignKey, Text
+from sqlalchemy import Column, Index, Integer, String, Numeric, Boolean, DateTime, ForeignKey, Text
 from sqlalchemy.sql import func
 from sqlalchemy.orm import relationship
 from app.models.employee_service_link import employee_services
@@ -8,6 +8,9 @@ from app.db.base_class import Base
 
 class Service(Base):
     __tablename__ = "services"
+    __table_args__ = (
+        Index("ix_services_active", "is_active"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
 
@@ -24,6 +27,10 @@ class Service(Base):
     is_active = Column(Boolean, nullable=False, default=True)
 
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at = Column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=True
+    )
+    version = Column(Integer, nullable=False, default=1, server_default="1")
 
     appointment_services = relationship("AppointmentService", back_populates="service")
     invoice_items = relationship("InvoiceItem", back_populates="service")

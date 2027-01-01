@@ -11,8 +11,15 @@ def _owner(client, db_session):
     return auth_headers(client, "owner1")
 
 
-def _put(client, headers, payload):
-    return client.put("/api/v1/business-settings", json=payload, headers=headers)
+def _patch(client, headers, payload):
+    # Every payload in this file is single-domain: schedule writes go to the
+    # working-hours endpoint, everything else (identity, address, print,
+    # currency) to the shop endpoint — the two PATCH domains that replaced
+    # the legacy full-row PUT these tests used to exercise.
+    domain = "working-hours" if "workingHours" in payload else "shop"
+    return client.patch(
+        f"/api/v1/business-settings/{domain}", json=payload, headers=headers
+    )
 
 
 def test_currency_reaches_the_public_catalog(client, db_session):
@@ -22,7 +29,7 @@ def test_currency_reaches_the_public_catalog(client, db_session):
     `None` for it forever no matter what the salon chose.
     """
     headers = _owner(client, db_session)
-    _put(client, headers, {"currency": "EGP"})
+    _patch(client, headers, {"currency": "EGP"})
     client.post("/api/v1/business-settings/publish-site", headers=headers)
 
     catalog = client.get("/api/v1/public/booking-catalog").json()
@@ -41,7 +48,7 @@ def test_read_exposes_a_version(client, db_session):
 
 def test_legal_identity_fields_round_trip(client, db_session):
     headers = _owner(client, db_session)
-    resp = _put(client, headers, {
+    resp = _patch(client, headers, {
         "salonName": "صالون",
         "legalName": "صالون مصر للتجارة",
         "taxId": "123-456-789",
@@ -61,7 +68,7 @@ def test_legal_identity_fields_round_trip(client, db_session):
 
 def test_save_bumps_the_version(client, db_session):
     headers = _owner(client, db_session)
-    resp = _put(client, headers, {"salonName": "صالون الأناقة"})
+    resp = _patch(client, headers, {"salonName": "صالون الأناقة"})
     assert resp.status_code == 200, resp.text
     assert resp.json()["version"] == 2
     assert resp.json()["salonName"] == "صالون الأناقة"
@@ -69,32 +76,32 @@ def test_save_bumps_the_version(client, db_session):
 
 def test_etag_header_is_returned(client, db_session):
     headers = _owner(client, db_session)
-    resp = _put(client, headers, {"salonName": " محل"})
+    resp = _patch(client, headers, {"salonName": " محل"})
     assert resp.headers["ETag"] == 'W/"2"'
 
 
 def test_matching_expected_version_succeeds(client, db_session):
     headers = _owner(client, db_session)
     current = client.get("/api/v1/business-settings", headers=headers).json()["version"]
-    resp = _put(client, headers, {"salonName": "س", "expectedVersion": current})
+    resp = _patch(client, headers, {"salonName": "س", "expectedVersion": current})
     assert resp.status_code == 200, resp.text
 
 
 def test_stale_expected_version_is_rejected_with_409(client, db_session):
     """Two owners editing at once: the second save must not clobber the first."""
     headers = _owner(client, db_session)
-    first = _put(client, headers, {"salonName": "من المالك الأول"})
+    first = _patch(client, headers, {"salonName": "من المالك الأول"})
     assert first.status_code == 200
 
-    stale = _put(client, headers, {"salonName": "من المالك الثاني", "expectedVersion": 1})
+    stale = _patch(client, headers, {"salonName": "من المالك الثاني", "expectedVersion": 1})
     assert stale.status_code == 409, stale.text
     assert "مستخدم آخر" in stale.json()["detail"]
 
 
 def test_rejected_save_does_not_mutate_the_row(client, db_session):
     headers = _owner(client, db_session)
-    _put(client, headers, {"salonName": "الأول"})
-    _put(client, headers, {"salonName": "الثاني", "expectedVersion": 1})
+    _patch(client, headers, {"salonName": "الأول"})
+    _patch(client, headers, {"salonName": "الثاني", "expectedVersion": 1})
 
     final = client.get("/api/v1/business-settings", headers=headers).json()
     assert final["salonName"] == "الأول"
@@ -106,10 +113,10 @@ def test_safe_merge_applies_non_conflicting_fields_and_reports_conflicts(client,
     base = client.get("/api/v1/business-settings", headers=headers).json()
     original_name = base["salonName"]
 
-    first = _put(client, headers, {"salonName": "اسم من المستخدم الأول"})
+    first = _patch(client, headers, {"salonName": "اسم من المستخدم الأول"})
     assert first.status_code == 200
 
-    merged = _put(client, headers, {
+    merged = _patch(client, headers, {
         "salonName": original_name,
         "legalName": "اسم قانوني من المستخدم الثاني",
         "expectedVersion": base["version"],
@@ -120,7 +127,7 @@ def test_safe_merge_applies_non_conflicting_fields_and_reports_conflicts(client,
     assert merged.json()["salonName"] == "اسم من المستخدم الأول"
     assert merged.json()["legalName"] == "اسم قانوني من المستخدم الثاني"
 
-    conflict = _put(client, headers, {
+    conflict = _patch(client, headers, {
         "salonName": "اسم من المستخدم الثاني",
         "expectedVersion": base["version"],
         "merge": True,
@@ -134,18 +141,18 @@ def test_safe_merge_applies_non_conflicting_fields_and_reports_conflicts(client,
 def test_omitting_expected_version_still_saves(client, db_session):
     """Backwards compatibility: clients that do not send the field are not blocked."""
     headers = _owner(client, db_session)
-    _put(client, headers, {"salonName": "أ"})
-    resp = _put(client, headers, {"salonName": "ب"})
+    _patch(client, headers, {"salonName": "أ"})
+    resp = _patch(client, headers, {"salonName": "ب"})
     assert resp.status_code == 200, resp.text
     assert resp.json()["salonName"] == "ب"
 
 
 def test_working_hours_save_honours_the_version_guard(client, db_session):
     headers = _owner(client, db_session)
-    _put(client, headers, {
+    _patch(client, headers, {
         "workingHours": {"monday": {"is_open": True, "open_time": "10:00", "close_time": "22:00"}}
     })
-    stale = _put(client, headers, {
+    stale = _patch(client, headers, {
         "workingHours": {"monday": {"is_open": True, "open_time": "12:00", "close_time": "23:00"}},
         "expectedVersion": 1,
     })
@@ -154,7 +161,7 @@ def test_working_hours_save_honours_the_version_guard(client, db_session):
 
 def test_empty_payload_does_not_bump_the_version(client, db_session):
     headers = _owner(client, db_session)
-    resp = _put(client, headers, {})
+    resp = _patch(client, headers, {})
     assert resp.status_code == 200
     assert resp.json()["version"] == 1
 
@@ -164,7 +171,7 @@ def test_empty_payload_does_not_bump_the_version(client, db_session):
 
 def test_settings_update_writes_an_audit_entry(client, db_session):
     headers = _owner(client, db_session)
-    _put(client, headers, {"salonName": "salon name"})
+    _patch(client, headers, {"salonName": "salon name"})
 
     entries = (
         db_session.query(ActivityLog)
@@ -180,7 +187,7 @@ def test_settings_update_writes_an_audit_entry(client, db_session):
 def test_working_hours_save_logs_its_own_action(client, db_session):
     """Hours changes get a distinct action so they can be audited separately."""
     headers = _owner(client, db_session)
-    _put(client, headers, {"salonName": "salon name"})
+    _patch(client, headers, {"salonName": "salon name"})
 
     generic = (
         db_session.query(ActivityLog)
@@ -190,7 +197,7 @@ def test_working_hours_save_logs_its_own_action(client, db_session):
     assert len(generic) == 1
     assert "ساعات العمل" not in generic[0].description
 
-    _put(client, headers, {
+    _patch(client, headers, {
         "workingHours": {"monday": {"is_open": True, "open_time": "10:00", "close_time": "22:00"}}
     })
 
@@ -241,7 +248,7 @@ def test_presence_endpoint_logs_a_per_day_hours_diff(client, db_session):
 
 def test_audit_entry_records_the_actor(client, db_session):
     headers = _owner(client, db_session)
-    _put(client, headers, {"salonName": "x"})
+    _patch(client, headers, {"salonName": "x"})
 
     entry = (
         db_session.query(ActivityLog)
@@ -254,9 +261,9 @@ def test_audit_entry_records_the_actor(client, db_session):
 
 def test_no_audit_entry_when_nothing_changed(client, db_session):
     headers = _owner(client, db_session)
-    _put(client, headers, {"salonName": "unchanged"})
+    _patch(client, headers, {"salonName": "unchanged"})
 
-    again = _put(client, headers, {"salonName": "unchanged"})
+    again = _patch(client, headers, {"salonName": "unchanged"})
     assert again.status_code == 200
     # still only the first write produced a diff worth logging
     count = (
@@ -285,7 +292,7 @@ def test_publish_writes_an_audit_entry(client, db_session):
 
 def test_structured_address_composes_the_legacy_one_line_field(client, db_session):
     headers = _owner(client, db_session)
-    resp = _put(client, headers, {
+    resp = _patch(client, headers, {
         "addressCountry": "مصر",
         "addressCity": "القاهرة",
         "addressArea": "مدينة نصر",
@@ -306,7 +313,7 @@ def test_structured_address_composes_the_legacy_one_line_field(client, db_sessio
 
 def test_plain_address_update_still_works_for_older_clients(client, db_session):
     headers = _owner(client, db_session)
-    resp = _put(client, headers, {"address": "عنوان قديم فقط"})
+    resp = _patch(client, headers, {"address": "عنوان قديم فقط"})
     assert resp.status_code == 200, resp.text
     body = resp.json()
     assert body["address"] == "عنوان قديم فقط"
@@ -316,7 +323,7 @@ def test_plain_address_update_still_works_for_older_clients(client, db_session):
 
 def test_structured_address_rejects_overlong_parts(client, db_session):
     headers = _owner(client, db_session)
-    resp = _put(client, headers, {"addressStreet": "ش" * 250})
+    resp = _patch(client, headers, {"addressStreet": "ش" * 250})
     assert resp.status_code == 422, resp.text
 
 
@@ -339,7 +346,7 @@ def test_print_settings_round_trip_camel_case(client, db_session):
     headers = _owner(client, db_session)
     desired = {"paperWidth": 58, "showLogo": False, "showTax": False, "autoPrint": True}
 
-    resp = _put(client, headers, {"printSettings": desired})
+    resp = _patch(client, headers, {"printSettings": desired})
     assert resp.status_code == 200, resp.text
     saved = resp.json()["printSettings"]
     assert saved["paper_width"] == 58
@@ -356,7 +363,7 @@ def test_print_settings_round_trip_camel_case(client, db_session):
 
 def test_print_settings_reject_unsupported_paper_width(client, db_session):
     headers = _owner(client, db_session)
-    resp = _put(client, headers, {"printSettings": {"paperWidth": 120}})
+    resp = _patch(client, headers, {"printSettings": {"paperWidth": 120}})
     assert resp.status_code == 422, resp.text
 
 
@@ -365,7 +372,7 @@ def test_print_settings_reject_unsupported_paper_width(client, db_session):
 
 def test_settings_audit_trail_reports_actor_fields_and_version(client, db_session):
     headers = _owner(client, db_session)
-    _put(client, headers, {"salonName": "audit name", "currency": "USD"})
+    _patch(client, headers, {"salonName": "audit name", "currency": "USD"})
 
     resp = client.get("/api/v1/business-settings/audit", headers=headers)
     assert resp.status_code == 200, resp.text
@@ -382,7 +389,7 @@ def test_settings_audit_trail_reports_actor_fields_and_version(client, db_sessio
 
 def test_settings_audit_trail_includes_publish_and_honours_the_limit(client, db_session):
     headers = _owner(client, db_session)
-    _put(client, headers, {"salonName": "before publish"})
+    _patch(client, headers, {"salonName": "before publish"})
     client.post("/api/v1/business-settings/publish-site", headers=headers)
 
     resp = client.get("/api/v1/business-settings/audit?limit=1", headers=headers)
@@ -416,7 +423,7 @@ def test_never_published_site_reports_stale_and_the_catalogue_is_404(client, db_
 
 def test_publish_stamps_the_published_version(client, db_session):
     headers = _owner(client, db_session)
-    _put(client, headers, {"salonName": "before publish"})
+    _patch(client, headers, {"salonName": "before publish"})
     published = client.post("/api/v1/business-settings/publish-site", headers=headers).json()
 
     assert published["publicSitePublishedVersion"] == published["version"]
@@ -425,10 +432,10 @@ def test_publish_stamps_the_published_version(client, db_session):
 
 def test_editing_after_publish_marks_the_site_stale(client, db_session):
     headers = _owner(client, db_session)
-    _put(client, headers, {"salonName": "v1"})
+    _patch(client, headers, {"salonName": "v1"})
     client.post("/api/v1/business-settings/publish-site", headers=headers)
 
-    _put(client, headers, {
+    _patch(client, headers, {
         "workingHours": {"monday": {"is_open": True, "open_time": "10:00", "close_time": "22:00"}}
     })
     after = client.get("/api/v1/business-settings", headers=headers).json()
@@ -439,9 +446,9 @@ def test_editing_after_publish_marks_the_site_stale(client, db_session):
 
 def test_republishing_clears_the_stale_flag(client, db_session):
     headers = _owner(client, db_session)
-    _put(client, headers, {"salonName": "v1"})
+    _patch(client, headers, {"salonName": "v1"})
     client.post("/api/v1/business-settings/publish-site", headers=headers)
-    _put(client, headers, {"salonName": "v2"})
+    _patch(client, headers, {"salonName": "v2"})
 
     republished = client.post("/api/v1/business-settings/publish-site", headers=headers).json()
     assert republished["publicSiteStale"] is False
@@ -450,10 +457,10 @@ def test_republishing_clears_the_stale_flag(client, db_session):
 def test_stale_fields_list_the_changed_snapshot_fields(client, db_session):
     """The stale flag is not enough: the owner should see *which* fields drifted."""
     headers = _owner(client, db_session)
-    _put(client, headers, {"salonName": "v1"})
+    _patch(client, headers, {"salonName": "v1"})
     client.post("/api/v1/business-settings/publish-site", headers=headers)
 
-    _put(client, headers, {"salonName": "v2", "currency": "USD"})
+    _patch(client, headers, {"salonName": "v2", "currency": "USD"})
     after = client.get("/api/v1/business-settings", headers=headers).json()
 
     assert after["publicSiteStale"] is True
@@ -468,7 +475,7 @@ def test_stale_fields_list_the_changed_snapshot_fields(client, db_session):
 def test_snapshot_captures_working_hours(client, db_session):
     headers = _owner(client, db_session)
     hours = {"monday": {"is_open": True, "open_time": "22:00", "close_time": "02:00"}}
-    _put(client, headers, {"workingHours": hours})
+    _patch(client, headers, {"workingHours": hours})
     client.post("/api/v1/business-settings/publish-site", headers=headers)
 
     row = db_session.query(BusinessSettings).first()

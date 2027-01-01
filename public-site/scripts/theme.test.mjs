@@ -137,7 +137,7 @@ test("an unknown theme id falls back to the default rather than throwing", () =>
   assert.equal(fallback.accent, THEME_PALETTES[DEFAULT_THEME_NAME].accent);
 });
 
-test("all six palettes are registered", () => {
+test("every palette the admin panel offers is registered", () => {
   // The admin panel offers exactly these. Dropping one silently resets any
   // salon that had selected it, because the id still resolves in the database
   // but not here.
@@ -145,6 +145,8 @@ test("all six palettes are registered", () => {
     "clay",
     "gold",
     "graphite",
+    "ink",
+    "ivory",
     "midnight",
     "moss",
     "silver",

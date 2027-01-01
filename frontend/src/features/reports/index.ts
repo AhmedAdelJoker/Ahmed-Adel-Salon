@@ -12,5 +12,18 @@ export {
   shiftDaysKey,
   presetRange,
   PRESET_OPTIONS,
+  moneyValue,
+  fetchEmployeeRoster,
+  buildEmployeePrintHtml,
+  printEmployeeDocument,
+  EMPLOYEE_ROSTER_PAGE_SIZE,
+  EMPLOYEE_ROSTER_MAX_PAGES,
 } from "./utils";
-export type { ReportPreset } from "./utils";
+export type {
+  ReportPreset,
+  EmployeePerformanceRow,
+  EmployeePerformanceSummary,
+  EmployeePerformanceResponse,
+  EmployeePrintLabels,
+  EmployeePrintPayload,
+} from "./utils";

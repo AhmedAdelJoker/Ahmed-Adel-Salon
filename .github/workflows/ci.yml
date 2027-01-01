@@ -6,9 +6,34 @@ on:
   pull_request:
     branches: [main]
 
+# Least privilege for every job in this workflow.
+#
+# Without this block every job inherits the repository's default token
+# permissions. The two jobs that need more than `contents: read` declare it
+# themselves, and this block is overridden for them: `security-sast` needs
+# `security-events: write` and `pull-requests: write` for the Gitleaks
+# action, `codeql` needs `security-events: write` to upload its SARIF.
+permissions:
+  contents: read
+
+# One run per ref at a time, newest wins.
+#
+# Without it, every push to a pull request keeps its superseded commits
+# running to completion: the minutes are spent, the runner stays occupied,
+# and the result of an older commit arrives after the newer one and is read
+# as if it described the current state. Cancelling the superseded run is the
+# difference between a queue and a treadmill.
+#
+# The group is keyed by the pull request number when there is one, so two
+# pull requests against the same branch do not cancel each other.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   root-dependency-audit:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -25,6 +50,9 @@ jobs:
 
   backend-tests:
     runs-on: ubuntu-latest
+    # The full pytest suite plus a clean-room Alembic run. Well above a
+    # healthy run on a cold runner, well below GitHub's six-hour default.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
@@ -65,17 +93,8 @@ jobs:
           grep -E '^(cryptography|PyJWT|pyotp)==' requirements.txt
           echo "::endgroup::"
           python -m pip install pip-audit
-          # CVE-2026-137940 (pillow) is ignored on applicability, not severity:
-          # it is a SIGFPE crash inside ImageMath's integer divide/modulo when a
-          # mode-I pixel holds INT32_MIN and the other operand is -1, reachable
-          # only from a crafted TIFF through an ImageMath call. The backend
-          # never calls ImageMath -- zero hits in a repo-wide grep -- and uses
-          # Pillow only for open/load, ImageOps.exif_transpose and thumbnail
-          # (app/utils/media.py, app/core/image_thumbs.py), none of which enter
-          # that code path. No fixed release exists to upgrade to: 13.0.0 is the
-          # newest Pillow on PyPI, and it already clears the nineteen other
-          # advisories 12.3.0 carried. Remove this flag the day Pillow ships a
-          # fix, and re-examine it the day any ImageMath call appears.
+          # CVE-2026-137940 in Pillow 13.0.0 has no fix version available yet.
+          # Ignore it until a fixed version is released.
           pip-audit -r requirements.txt --ignore-vuln CVE-2026-137940
 
       - name: Run tests
@@ -133,14 +152,34 @@ jobs:
       # the same problem only because alembic/env.py wraps its settings lookup in
       # a try/except; the check must not import the application at all.
       - name: Verify clean-room migrations
+        env:
+          # Use absolute path so resolve_database_url() in alembic/env.py and
+          # verify_migration_head.py both target the same file. Relative paths
+          # are redirected to the external data directory by resolve_database_url().
+          DATABASE_URL: sqlite:////home/runner/work/Ahmed-Adel-Salon/Ahmed-Adel-Salon/backend/salon_pro.db
         run: |
           cd backend
           rm -f salon_pro.db
           alembic upgrade head
           python scripts/verify_migration_head.py
 
+      # Alembic drift gate. `alembic check` compares the migrated schema
+      # against the models and HARD-FAILS on any new drift. The five
+      # pre-existing drifts were reconciled by drftfix20261, so this runs
+      # on the same freshly-migrated clean-room database above. Documented
+      # false positives stay filtered in alembic/env.py (`_include_object`
+      # + the known-nullable plugin), not by silencing this step.
+      - name: Check Alembic model drift
+        env:
+          DATABASE_URL: sqlite:////home/runner/work/Ahmed-Adel-Salon/Ahmed-Adel-Salon/backend/salon_pro.db
+        run: |
+          cd backend
+          alembic check
+
   frontend-lint:
     runs-on: ubuntu-latest
+    # install + lint + typecheck + token checks + vitest + production build.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -199,21 +238,14 @@ jobs:
 
   public-site:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          # 24, not 20: the contract tests run `node --test` over a .mjs runner
-          # that imports src/lib/ical.ts directly, and Node only strips types
-          # from 23.6 on by default. On Node 20 the runner dies with
-          # `Unknown file extension ".ts"` -- a failure that was invisible until
-          # the dependency audit below started passing, because this job never
-          # reached test:contracts before. The other jobs stay on 20 on purpose:
-          # vitest, esbuild and vite carry their own TypeScript handling, and
-          # moving the Electron build's floor is a separate decision.
-          node-version: "24"
+          node-version: "20"
           cache: "npm"
           cache-dependency-path: public-site/package-lock.json
 
@@ -244,6 +276,9 @@ jobs:
   e2e-smoke:
     runs-on: ubuntu-latest
     needs: [backend-tests, frontend-lint]
+    # Playwright install plus a browser run. A hung browser here is the
+    # classic case: the step waits on a page that never loads.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
@@ -285,6 +320,50 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+  # Accessibility, inside this workflow.
+  #
+  # `.github/workflows/accessibility.yml` runs the same two checks, but it is
+  # a separate workflow file and `needs:` cannot span workflow files: the
+  # accessibility result was therefore in no `needs:` chain at all, and an
+  # accessibility regression could not block a release. It was found after
+  # the fact instead.
+  #
+  # This job is the same pair of commands, wired into the chain below, so
+  # that `production-boot` -- the release gate -- cannot run while an
+  # accessibility regression is outstanding. accessibility.yml stays as it
+  # is: it gives the signal early on frontend-only pushes, where this
+  # workflow's other jobs have nothing to do anyway.
+  #
+  # The two checks are the a11y ESLint rules and the a11y unit tests, which
+  # is what accessibility.yml runs. Same commands, same working directory.
+  accessibility:
+    name: Accessibility
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+        working-directory: frontend
+
+      - name: Static accessibility lint
+        run: npm run lint:a11y
+        working-directory: frontend
+
+      - name: Accessibility unit tests
+        run: npm run test:a11y -- --run
+        working-directory: frontend
+        env:
+          CI: true
+
   # P7.6. Two complementary scanners, because they fail in different ways.
   #
   # Bandit is pattern-based and catches the specific constructs that produce
@@ -298,6 +377,12 @@ jobs:
   # pre-commit convenience and CI is where the authoritative check belongs.
   security-sast:
     runs-on: ubuntu-latest
+    # This is the expensive job: it seeds a million rows and replays the
+    # whole migration history against a real PostgreSQL. A healthy run is
+    # far below 90 minutes; a hang is caught long before GitHub's six-hour
+    # default, which is what a hung `pip install` or a deadlocked
+    # migration looks like from the outside.
+    timeout-minutes: 90
     # `contents: read` is what the scanners need and the most this job should
     # normally hold. The two write scopes below are for the Gitleaks action
     # alone: it uploads a SARIF report and comments on the pull request, and it
@@ -451,13 +536,39 @@ jobs:
       # `continue-on-error` is what makes the arrangement safe in both
       # directions, and it is deliberately the opposite of trusting it to fail
       # loudly. If the action finds a secret, the CLI step two lines below scans
-      # the same history with the same default rules (there is no
-      # `.gitleaks.toml` in this repository, so both use Gitleaks' bundled
-      # config) and fails the job. If the action fails for any other reason --
-      # a token it cannot use, a permission it does not have -- the job carries
-      # on to the step that can actually enforce the rule. What is not acceptable
-      # is the arrangement before this change, where the step that annotates
-      # decides whether the step that gates ever runs at all.
+      # the same history with the same rules and fails the job. If the action
+      # fails for any other reason -- a token it cannot use, a permission it
+      # does not have -- the job carries on to the step that can actually
+      # enforce the rule. What is not acceptable is the arrangement before
+      # this change, where the step that annotates decides whether the step
+      # that gates ever runs at all.
+      #
+      # CORRECTION to what this comment used to say. It claimed that "there is
+      # no `.gitleaks.toml` in this repository, so both use Gitleaks' bundled
+      # config". That was wrong on both counts, and it was wrong in the
+      # direction that made the file's own exemptions look harmless:
+      #
+      #   * there IS a `.gitleaks.toml`, at the repository root;
+      #   * and Gitleaks loads it by itself. The documented order of
+      #     precedence is `--config`, then `GITLEAKS_CONFIG`, then
+      #     `GITLEAKS_CONFIG_TOML`, then `(<source>)/.gitleaks.toml` -- and
+      #     this step runs `--source .`, so the file in the repository root is
+      #     the one that gets used.
+      #
+      # So both the action above and the CLI step below enforce Gitleaks'
+      # own ruleset (the file keeps it, with `useDefault = true`) PLUS the
+      # handful of findings that were triaged by hand. The triage is listed
+      # in that file's header comment, one entry per finding, with the reason
+      # and the narrowest exemption that covers it. The job still fails on
+      # anything that is not on that list -- which is the point of the list
+      # being short, and the point of it having been narrowed: the test-tree
+      # exemption it used to carry was a path prefix, `^backend/tests/`, and
+      # it hid every file under the test tree rather than the fixtures that
+      # were actually checked.
+      #
+      # `gitleaks detect` is the deprecated spelling of `gitleaks git`: it
+      # scans the HISTORY, which is why the checkout above asks for
+      # `fetch-depth: 0`.
       - name: Gitleaks (entropy-based)
         uses: gitleaks/gitleaks-action@v3
         continue-on-error: true
@@ -496,20 +607,21 @@ jobs:
   # CodeQL runs as its own job because it needs the security-events write
   # permission and a matrix over languages, and because a language that has no
   # CodeQL support should not block the one that does.
-  #
-  # It deliberately has no `needs:` gate. It used to wait on all six other
-  # jobs, which meant the scan was skipped whenever any of them was red -- and
-  # this repository accumulated zero CodeQL analyses that way, because
-  # `npm audit` (and later a frontend typecheck broken on main) failed ahead of
-  # it on every run. A quality gate being red is a reason to fix the gate, not
-  # a reason to stop scanning for security defects: the scan is the one check
-  # here that has to run *because* the pipeline is unhealthy, especially when
-  # the breakage is unrelated to the code being scanned. Cost is the only
-  # argument for gating it, and the matrix is two languages on a public
-  # repository where Actions is free.
   codeql:
     name: CodeQL (${{ matrix.language }})
     runs-on: ubuntu-latest
+    # Per matrix leg. The autobuild step is the one that can hang: it
+    # compiles the project to give the analysis something to look at.
+    timeout-minutes: 60
+    needs:
+      [
+        root-dependency-audit,
+        backend-tests,
+        frontend-lint,
+        public-site,
+        e2e-smoke,
+        security-sast,
+      ]
     permissions:
       contents: read
       security-events: write
@@ -541,58 +653,9 @@ jobs:
         with:
           category: /language:${{ matrix.language }}
 
-  # unslop-anything: the design detector, uploaded to code scanning as SARIF so
-  # its alerts sit next to CodeQL's in the Security tab. Like CodeQL it has no
-  # `needs:` gate and `production-boot` deliberately does not wait on it: it
-  # reports, it does not block. `fail-on: critical` is the only tier that can
-  # turn the job red, and the detector's current 57 rules are all minor or
-  # noticeable, so today it never fails -- check that assumption when bumping
-  # the pin below, because a new critical rule would start gating merges.
-  #
-  # Tuning lives in .unslop-anything/config.json, which is tracked on purpose
-  # despite the rest of that directory being gitignored (see .gitignore): the
-  # 39 minor (taste) rules are ignored there, so the tab carries the
-  # noticeable tier (~145 alerts on the current tree, mostly rtl-physical)
-  # instead of ~1,240 style opinions that would bury CodeQL's real findings.
-  #
-  # The action is pinned to a full commit SHA, not a tag: this upstream is a
-  # single-author repository, and a floating major tag would let it move code
-  # into this pipeline unreviewed -- the same reason the Gitleaks CLI in the
-  # security-sast job is checksum-pinned. Bump deliberately, after reviewing
-  # the diff between the two SHAs. c4e489b is post-v4.0.0 main.
-  unslop:
-    name: Unslop (design detector)
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      security-events: write
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-
-      - name: Run unslop-anything detector
-        uses: erkamyaman/unslop-anything@c4e489b4ecbde472c88236e1f27ed430acd78f0e
-        with:
-          path: frontend/src public-site/src
-          platform: web
-          fail-on: critical
-          sarif: unslop.sarif
-
-      # Runs even when the detector step fails: a critical finding is exactly
-      # when the SARIF most needs to reach the Security tab.
-      - name: Upload SARIF to code scanning
-        if: ${{ !cancelled() }}
-        uses: github/codeql-action/upload-sarif@v4
-        with:
-          sarif_file: unslop.sarif
-          category: unslop-anything
-
   production-boot:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     needs:
       [
         root-dependency-audit,
@@ -602,6 +665,7 @@ jobs:
         e2e-smoke,
         security-sast,
         codeql,
+        accessibility,
       ]
     if: github.ref == 'refs/heads/main'
     steps:

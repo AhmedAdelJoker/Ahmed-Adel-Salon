@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Clock,
   DollarSign,
+  Download,
   Eye,
   MoreVertical,
   Pencil,
@@ -16,6 +17,7 @@ import {
   TrendingUp,
   Users,
   Wallet,
+  X,
   XCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -31,6 +33,8 @@ import { useTranslation } from "react-i18next";
 import { getIntlLocale } from "@/lib/format/locale";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { cn } from "@/lib/core/utils";
+import { useBulkSelection } from "@/features/hr/hooks/useBulkSelection";
+import { useHideSalaries } from "@/features/hr/hooks/useHideSalaries";
 import {
   employmentTypeLabel,
   formatEmployeeDate,
@@ -39,6 +43,7 @@ import {
   tenureLabel,
 } from "@/features/hr/utils/helpers";
 import type { EmployeeRecord } from "@/types/employee";
+import type { TranslateFn } from "@/i18n";
 
 /** Local calendar day, so tenure does not drift across a UTC boundary. */
 const todayDateOnly = () => {
@@ -55,16 +60,16 @@ function VisibilityFlag({
 }: {
   on: boolean;
   label: string;
-  t: (key: string, options?: Record<string, unknown>) => string;
+  t: TranslateFn;
 }) {
   return (
     <span
       title={t(on ? "hr.visibleIn" : "hr.hiddenFrom", { what: label })}
       className={cn(
-        "inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[9px] font-semibold",
+        "inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-xs font-semibold",
         on
           ? "border-line bg-raised text-content-secondary"
-          : "border-line bg-sunken text-content-disabled line-through",
+          : "border-line bg-sunken text-content-tertiary line-through",
       )}
     >
       <span
@@ -96,6 +101,9 @@ export default function EmployeeCardGrid({
   onCreate,
   hasActiveFilters = false,
   onClearFilters,
+  onBulkArchive,
+  onBulkExport,
+  selectionResetKey,
 }: {
   employees: EmployeeRecord[];
   onEdit: (emp: any) => void;
@@ -104,6 +112,9 @@ export default function EmployeeCardGrid({
   onCreate: () => void;
   hasActiveFilters?: boolean;
   onClearFilters?: () => void;
+  onBulkArchive?: (employees: EmployeeRecord[]) => void;
+  onBulkExport?: (employees: EmployeeRecord[]) => void;
+  selectionResetKey?: string | number;
 }) {
   const { t, i18n } = useTranslation("owner");
   const language = i18n.resolvedLanguage || i18n.language || "ar";
@@ -111,7 +122,17 @@ export default function EmployeeCardGrid({
   const navigate = useNavigate();
   const { openEmployeeQuickView } = useUI();
   const reduceMotion = useReducedMotion();
+  // F-10 privacy: mask the salary and commission tiles for non-owner/admin
+  // viewers when the owner enabled the setting (fails open without providers).
+  const { salaryHidden } = useHideSalaries();
   const today = todayDateOnly();
+  const {
+    selectedList,
+    toggleOne,
+    selectMany,
+    clear: clearSelection,
+    isSelected,
+  } = useBulkSelection(selectionResetKey);
 
   const statusMeta = (status?: string) => {
     if (status === "active") {
@@ -139,12 +160,62 @@ export default function EmployeeCardGrid({
   };
 
   return (
-    <motion.div
-      initial={reduceMotion ? false : { opacity: 0, y: 10 }}
-      animate={reduceMotion ? undefined : { opacity: 1, y: 0 }}
-      exit={reduceMotion ? undefined : { opacity: 0, y: -10 }}
-      className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3"
-    >
+    <>
+      {selectedList.length > 0 && (onBulkArchive || onBulkExport) && (
+        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-raised px-4 py-2.5">
+          <span className="text-sm font-bold text-content">
+            {t("hr.bulkSelected", { count: selectedList.length })}
+          </span>
+          <div className="ms-auto flex items-center gap-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-10 rounded-lg px-3 text-xs font-semibold"
+              onClick={() => selectMany(employees)}
+            >
+              {t("hr.selectAllOnPage")}
+            </Button>
+            {onBulkExport && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-10 rounded-lg"
+                onClick={() => onBulkExport(selectedList)}
+              >
+                <Download size={15} className="ms-1.5" aria-hidden="true" />
+                {t("hr.bulkExport")}
+              </Button>
+            )}
+            {onBulkArchive && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-10 rounded-lg border-danger-line text-danger hover:bg-danger-bg"
+                onClick={() => onBulkArchive(selectedList)}
+              >
+                <Archive size={15} className="ms-1.5" aria-hidden="true" />
+                {t("hr.bulkArchive")}
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-10 w-10"
+              aria-label={t("hr.clearSelection")}
+              title={t("hr.clearSelection")}
+              onClick={clearSelection}
+            >
+              <X size={16} aria-hidden="true" />
+            </Button>
+          </div>
+        </div>
+      )}
+      <motion.div
+        initial={reduceMotion ? false : { opacity: 0, y: 10 }}
+        animate={reduceMotion ? undefined : { opacity: 1, y: 0 }}
+        exit={reduceMotion ? undefined : { opacity: 0, y: -10 }}
+        className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3"
+      >
       {employees.length === 0 ? (
         <div className="col-span-full">
           <EmptyState
@@ -168,7 +239,7 @@ export default function EmployeeCardGrid({
               ) : (
                 <Button
                   onClick={onCreate}
-                  className="rounded-lg bg-accent font-semibold text-content-on-accent"
+                  className="rounded-lg bg-accent-600 font-semibold text-white"
                 >
                   <Plus size={16} className="ms-1.5" /> {t("hr.addEmployee")}
                 </Button>
@@ -191,7 +262,10 @@ export default function EmployeeCardGrid({
           return (
             <article
               key={emp.id}
-              className="group relative flex flex-col overflow-hidden rounded-2xl border border-line bg-raised shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/35 hover:shadow-premium"
+              className={cn(
+                "group relative flex flex-col overflow-hidden rounded-2xl border border-line bg-raised shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/35 hover:shadow-premium",
+                isSelected(emp.id) && "border-accent/60 ring-1 ring-accent/40",
+              )}
             >
               <div
                 aria-hidden="true"
@@ -205,7 +279,7 @@ export default function EmployeeCardGrid({
                 <div className="absolute start-3 top-3 z-10">
                   <span
                     className={cn(
-                      "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[9px] font-semibold shadow-sm backdrop-blur-sm",
+                      "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold shadow-sm backdrop-blur-sm",
                       status.chip,
                     )}
                   >
@@ -213,13 +287,26 @@ export default function EmployeeCardGrid({
                     {status.label}
                   </span>
                 </div>
+                <div className="absolute start-3 top-12 z-10">
+                  <label className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-line/60 bg-raised/80 backdrop-blur-sm">
+                    <span className="sr-only">
+                      {t("hr.selectEmployee", { name: emp.fullName })}
+                    </span>
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 accent-accent"
+                      checked={isSelected(emp.id)}
+                      onChange={() => toggleOne(emp)}
+                    />
+                  </label>
+                </div>
                 <div className="absolute end-2 top-2 z-10">
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-8 w-8 rounded-full border border-line/60 bg-raised/70 text-content-tertiary backdrop-blur-sm hover:bg-raised hover:text-content"
+                        className="h-10 w-10 rounded-full border border-line/60 bg-raised/70 text-content-tertiary backdrop-blur-sm hover:bg-raised hover:text-content"
                         aria-label={t("hr.employeeActions", {
                           name: emp.fullName,
                         })}
@@ -331,11 +418,11 @@ export default function EmployeeCardGrid({
                     {emp.fullName}
                   </h3>
                   <div className="mt-1.5 flex flex-wrap items-center justify-center gap-1.5">
-                    <span className="inline-flex items-center rounded-full border border-line bg-sunken/70 px-2 py-0.5 text-[10px] font-semibold text-content-secondary">
+                    <span className="inline-flex items-center rounded-full border border-line bg-sunken/70 px-2 py-0.5 text-xs font-semibold text-content-secondary">
                       {job}
                     </span>
                     {employment && (
-                      <span className="text-[10px] font-medium text-content-tertiary">
+                      <span className="text-xs font-medium text-content-tertiary">
                         {employment}
                       </span>
                     )}
@@ -344,16 +431,28 @@ export default function EmployeeCardGrid({
 
                 <div className="mt-4 grid grid-cols-2 gap-2">
                   <div className="rounded-xl border border-line bg-sunken/50 px-2.5 py-2.5 text-center">
-                    <div className="flex items-center justify-center gap-1 text-[9px] font-semibold uppercase tracking-[0.12em] text-content-tertiary">
+                    <div className="flex items-center justify-center gap-1 text-xs font-semibold uppercase tracking-[0.12em] text-content-tertiary">
                       <Wallet size={11} className="text-success" aria-hidden="true" />
                       {t("hr.salaryLabel")}
                     </div>
-                    <div className="mt-1 truncate font-mono text-xs font-semibold tabular-nums text-content">
-                      {formatEmployeeMoney(emp.baseSalary, locale, language)}
+                    <div
+                      className={cn(
+                        "mt-1 truncate text-xs font-semibold text-content",
+                        salaryHidden
+                          ? "text-content-tertiary"
+                          : "font-mono tabular-nums",
+                      )}
+                      title={
+                        salaryHidden ? t("hr.salaryHiddenHint") : undefined
+                      }
+                    >
+                      {salaryHidden
+                        ? t("hr.salaryHidden")
+                        : formatEmployeeMoney(emp.baseSalary, locale, language)}
                     </div>
                   </div>
                   <div className="rounded-xl border border-line bg-sunken/50 px-2.5 py-2.5 text-center">
-                    <div className="flex items-center justify-center gap-1 text-[9px] font-semibold uppercase tracking-[0.12em] text-content-tertiary">
+                    <div className="flex items-center justify-center gap-1 text-xs font-semibold uppercase tracking-[0.12em] text-content-tertiary">
                       <TrendingUp
                         size={11}
                         className="text-warning"
@@ -361,8 +460,20 @@ export default function EmployeeCardGrid({
                       />
                       {t("hr.commissionLabel")}
                     </div>
-                    <div className="mt-1 font-mono text-xs font-semibold tabular-nums text-content">
-                      {emp.commissionRate ?? 0}%
+                    <div
+                      className={cn(
+                        "mt-1 text-xs font-semibold text-content",
+                        salaryHidden
+                          ? "text-content-tertiary"
+                          : "font-mono tabular-nums",
+                      )}
+                      title={
+                        salaryHidden ? t("hr.salaryHiddenHint") : undefined
+                      }
+                    >
+                      {salaryHidden
+                        ? t("hr.salaryHidden")
+                        : `${emp.commissionRate ?? 0}%`}
                     </div>
                   </div>
                 </div>
@@ -385,7 +496,7 @@ export default function EmployeeCardGrid({
                   />
                 </div>
 
-                <div className="mt-3 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[10px] font-medium text-content-tertiary">
+                <div className="mt-3 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs font-medium text-content-tertiary">
                   <span className="inline-flex items-center gap-1">
                     <Calendar size={11} aria-hidden="true" />
                     {joined
@@ -405,13 +516,13 @@ export default function EmployeeCardGrid({
                     <a
                       href={`tel:${emp.phonePrimary}`}
                       dir="ltr"
-                      className="inline-flex min-w-0 flex-1 items-center gap-1.5 rounded-xl border border-line bg-sunken/40 px-2.5 py-2 font-mono text-[11px] font-medium tabular-nums text-content-secondary transition-colors hover:border-accent/30 hover:text-content"
+                      className="inline-flex min-w-0 flex-1 items-center gap-1.5 rounded-xl border border-line bg-sunken/40 px-2.5 py-2 font-mono text-xs font-medium tabular-nums text-content-secondary transition-colors hover:border-accent/30 hover:text-content"
                     >
                       <Phone size={12} className="shrink-0" aria-hidden="true" />
                       {emp.phonePrimary}
                     </a>
                   ) : (
-                    <span className="flex-1 text-[11px] text-content-tertiary">
+                    <span className="flex-1 text-xs text-content-tertiary">
                       —
                     </span>
                   )}
@@ -422,7 +533,7 @@ export default function EmployeeCardGrid({
                       hasId && openEmployeeQuickView(emp.id as string | number)
                     }
                     disabled={!hasId}
-                    className="h-9 rounded-xl border-line px-2.5 text-[11px] font-semibold"
+                    className="h-10 rounded-xl border-line px-2.5 text-xs font-semibold"
                   >
                     <Eye size={13} className="ms-1" aria-hidden="true" />
                     {t("hr.openFile")}
@@ -430,7 +541,7 @@ export default function EmployeeCardGrid({
                   <Button
                     size="sm"
                     onClick={() => onEdit(emp)}
-                    className="h-9 rounded-xl bg-accent px-2.5 text-[11px] font-semibold text-content-on-accent shadow-sm"
+                    className="h-10 rounded-xl bg-accent-600 px-2.5 text-xs font-semibold text-white shadow-sm"
                   >
                     <Pencil size={13} className="ms-1" aria-hidden="true" />
                     {t("hr.edit")}
@@ -442,5 +553,6 @@ export default function EmployeeCardGrid({
         })
       )}
     </motion.div>
+    </>
   );
 }

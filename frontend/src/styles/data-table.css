@@ -1,0 +1,137 @@
+/* ============================================================
+   UNIFIED DATA TABLE — modern, professional, global
+   Applies to every table on screen. Print keeps its own rules.
+   Semantic tokens only; RTL-safe logical properties.
+   Lives in `@layer components` so Tailwind utilities can still
+   override any individual table that opts out.
+   ============================================================ */
+
+@layer components {
+  @media screen {
+    /* ── Card shell ──
+       The table itself becomes the card so raw tables get the same
+       rounded, bordered, soft-shadow surface as shared components. */
+    table:not(:where(.premium-table table)) {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      background: var(--surface-raised);
+      color: var(--content-primary);
+      border: 1px solid var(--line-default);
+      border-radius: 1rem;
+      box-shadow: 0 18px 44px -36px rgba(15, 23, 42, 0.30);
+      overflow: hidden;
+      text-align: start;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Cells — hairline rules, 44px row height, logical padding */
+    table:not(:where(.premium-table table)) :is(th, td) {
+      padding-block: 0.75rem;
+      padding-inline: 1rem;
+      border-bottom: 1px solid var(--line-subtle, var(--line-default));
+      vertical-align: middle;
+      line-height: 1.45;
+    }
+
+    table:not(:where(.premium-table table)) tbody :is(th, td) {
+      min-height: 44px; /* row height policy */
+      height: 44px;
+    }
+
+    /* Financial numbers: tabular + end-aligned (direction-aware) */
+    table:not(:where(.premium-table table)) :is(th, td).is-numeric,
+    table:not(:where(.premium-table table)) [data-numeric] {
+      font-variant-numeric: tabular-nums;
+      text-align: end;
+    }
+
+    /* data-numeric on a cell itself (e.g. <td data-numeric>) */
+    table:not(:where(.premium-table table)) :is(th, td)[data-numeric] {
+      font-variant-numeric: tabular-nums;
+      text-align: end;
+    }
+
+    /* ── Header (sticky) ── */
+    table:not(:where(.premium-table table)) thead :is(th, td) {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background: var(--surface-sunken, var(--surface-raised));
+      color: var(--content-tertiary);
+      font-size: 0.6875rem; /* 11px */
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      border-bottom: 1px solid var(--line-default);
+    }
+
+    table:not(:where(.premium-table table)) thead tr:first-child :is(th, td):first-child {
+      border-start-start-radius: calc(1rem - 1px);
+    }
+
+    table:not(:where(.premium-table table)) thead tr:first-child :is(th, td):last-child {
+      border-start-end-radius: calc(1rem - 1px);
+    }
+
+    /* ── Body ── */
+    table:not(:where(.premium-table table)) tbody tr {
+      transition: background-color 150ms ease;
+    }
+
+    table:not(:where(.premium-table table)) tbody tr:nth-child(even) :is(th, td) {
+      background: color-mix(in srgb, var(--surface-sunken, var(--surface-raised)) 42%, transparent);
+    }
+
+    /* Light hover on the record */
+    table:not(:where(.premium-table table)) tbody tr:hover :is(th, td) {
+      background: color-mix(in srgb, var(--accent-500) 5%, transparent);
+    }
+
+    table:not(:where(.premium-table table)) tbody tr:last-child :is(th, td) {
+      border-bottom: 0;
+    }
+
+    table:not(:where(.premium-table table)) tbody tr:last-child :is(th, td):first-child {
+      border-end-start-radius: calc(1rem - 1px);
+    }
+
+    table:not(:where(.premium-table table)) tbody tr:last-child :is(th, td):last-child {
+      border-end-end-radius: calc(1rem - 1px);
+    }
+
+    /* ── Footer ── */
+    table:not(:where(.premium-table table)) tfoot :is(th, td) {
+      background: var(--surface-sunken, var(--surface-raised));
+      color: var(--content-primary);
+      font-weight: 800;
+      border-top: 1px solid var(--line-default);
+      border-bottom: 0;
+    }
+
+    /* Body cells stay readable on both palettes */
+    table:not(:where(.premium-table table)) td {
+      color: var(--content-primary);
+    }
+
+    /* ── Dark palette ── */
+    :where(.dark, [data-theme="dark"]) table:not(:where(.premium-table table)) {
+      box-shadow: 0 22px 52px -42px rgba(2, 8, 23, 0.82);
+    }
+
+    /* ── Clear keyboard focus ── */
+    table:not(:where(.premium-table table)) :focus-visible {
+      outline: 2px solid color-mix(in srgb, var(--accent-500) 55%, transparent);
+      outline-offset: -2px;
+      border-radius: 0.375rem;
+    }
+
+    /* ── Reduced motion ── */
+    @media (prefers-reduced-motion: reduce) {
+      table:not(:where(.premium-table table)) tbody tr {
+        transition: none;
+      }
+    }
+  }
+}

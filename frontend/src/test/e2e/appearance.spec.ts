@@ -340,13 +340,23 @@ test.describe("v2 appearance system", () => {
     await page.unroute("**/*");
 
     // And it must not survive into the running app, or it would sit on top of
-    // every page forever.
-    await page.goto("/login", { waitUntil: "networkidle" });
-    await page.waitForTimeout(400);
+    // every page forever. Phase two runs on a fresh page: WebKit keeps the
+    // aborted module responses from phase one in this page's cache, so the
+    // bundle never boots here and the splash legitimately stays — a harness
+    // artefact, not an app bug. Wait on the condition itself, not a fixed
+    // pause, for the same engine-timing reason.
+    const booted = await page.context().newPage();
+    await booted.goto("/login", { waitUntil: "networkidle" });
+    await booted.waitForFunction(
+      () => !document.getElementById("boot-splash"),
+      null,
+      { timeout: 10_000 },
+    );
     expect(
-      await page.evaluate(() => Boolean(document.getElementById("boot-splash"))),
+      await booted.evaluate(() => Boolean(document.getElementById("boot-splash"))),
       "splash must be removed once React has mounted",
     ).toBe(false);
+    await booted.close();
   });
 
   test("the canvas is painted before the bundle boots, in both themes", async ({ page }) => {

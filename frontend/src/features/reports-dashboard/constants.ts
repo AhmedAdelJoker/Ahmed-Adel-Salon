@@ -1,22 +1,3 @@
-import {
-  Banknote,
-  Calendar,
-  Receipt,
-  TrendingDown,
-  Wallet,
-  Zap,
-  type LucideIcon,
-} from "lucide-react";
-
-export interface KpiConfigEntry {
-  key: string;
-  label: string;
-  icon: LucideIcon;
-  variant: string;
-  trendKey: string;
-  isPercent?: boolean;
-}
-
 export interface PeriodOption {
   value: string;
   label: string;
@@ -24,6 +5,8 @@ export interface PeriodOption {
 
 export interface WeeklyRow {
   name: string;
+  /** ISO day (`YYYY-MM-DD`); the label is localized from this when present. */
+  date?: string;
   revenue: number;
   appointments: number;
 }
@@ -41,27 +24,22 @@ export interface DashboardStats {
   avgInvoice: number;
   /** null when the server could not compute it. Distinct from 0. */
   occupancy: number | null;
-  todayRevenueTrend: number;
-  todayExpensesTrend: number;
-  netProfitTrend: number;
-  todayAppointmentsTrend: number;
-  avgInvoiceTrend: number;
-  occupancyTrend: number;
-  newCustomersThisWeek?: number;
+  // Trends are `null` when the server had no measurable previous window.
+  // Rendering that as 0 would read as "flat", which is a measurement the
+  // server did not make. (DEFAULT_STATS still initializes them to 0 for
+  // the loading window only.)
+  todayRevenueTrend: number | null;
+  todayExpensesTrend: number | null;
+  netProfitTrend: number | null;
+  todayAppointmentsTrend: number | null;
+  avgInvoiceTrend: number | null;
+  occupancyTrend: number | null;
+  newCustomersThisWeek?: number | null;
   // Widened to admit `null` for `occupancy`. Every other declared key stays a
   // plain number, so this only loosens the catch-all rather than making all
   // seven figures nullable at every call site.
   [key: string]: number | null | undefined;
 }
-
-export const KPI_CONFIG: KpiConfigEntry[] = [
-  { key: "todayRevenue", label: "إيرادات اليوم", icon: Wallet, variant: "primary", trendKey: "todayRevenueTrend" },
-  { key: "todayExpenses", label: "مصروفات اليوم", icon: TrendingDown, variant: "danger", trendKey: "todayExpensesTrend" },
-  { key: "netProfit", label: "صافي الربح", icon: Banknote, variant: "success", trendKey: "netProfitTrend" },
-  { key: "todayAppointments", label: "حجوزات اليوم", icon: Calendar, variant: "info", trendKey: "todayAppointmentsTrend" },
-  { key: "avgInvoice", label: "متوسط الفاتورة", icon: Receipt, variant: "warning", trendKey: "avgInvoiceTrend" },
-  { key: "occupancy", label: "معدل الإشغال", icon: Zap, variant: "secondary", isPercent: true, trendKey: "occupancyTrend" },
-];
 
 export const PERIODS: PeriodOption[] = [
   { value: "today", label: "periodToday" },

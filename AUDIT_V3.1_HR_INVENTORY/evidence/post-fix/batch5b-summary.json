@@ -1,0 +1,70 @@
+{
+  "invoiceArchive": {
+    "monthButtonInMain": true,
+    "expanded": "false -> true",
+    "filterChips": true,
+    "dateInputs": 2,
+    "filterSearch": 1,
+    "perMonthExcel": true,
+    "axeExpanded": {
+      "violations": []
+    },
+    "monthExcelDownload": "no-download-event"
+  },
+  "invoices-archive": {
+    "rawKeysFound": [],
+    "axe": {
+      "violations": []
+    }
+  },
+  "employeeArchive": {
+    "exportButton": true,
+    "dialogOpen": true,
+    "downloadButton": true,
+    "download": "no-download-event"
+  },
+  "manager-hr-archive": {
+    "rawKeysFound": [],
+    "axe": {
+      "violations": []
+    }
+  },
+  "customerArchive": {
+    "slidersButton": true,
+    "popoverOpen": true,
+    "checkboxCount": 12
+  },
+  "owner-customers-archive": {
+    "rawKeysFound": [],
+    "axe": {
+      "violations": []
+    }
+  },
+  "hrPage": {
+    "alertsPanel": false,
+    "onboardingPanel": false,
+    "salaryToggle": true,
+    "apiProbe": {
+      "contracts": 200,
+      "contractsCount": 0,
+      "onboarding": 200,
+      "onboardingCount": 0
+    }
+  },
+  "manager-hr": {
+    "rawKeysFound": [],
+    "axe": {
+      "violations": []
+    }
+  },
+  "exportCalls": [
+    {
+      "url": "http://localhost:5174/api/v1/exports/invoices/archive/excel?month_key=2026-11",
+      "status": 200
+    },
+    {
+      "url": "http://localhost:5174/api/v1/exports/employees/archive/csv",
+      "status": 200
+    }
+  ]
+}

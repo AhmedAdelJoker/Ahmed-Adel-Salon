@@ -102,7 +102,7 @@ export default function PersonalTab({
                   )}
                   {uploading && (
                     <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-raised/70 backdrop-blur-sm">
-                      <div className="h-8 w-8 rounded-full border-2 border-accent/20 border-t-accent animate-spin" />
+                      <div className="h-10 w-10 rounded-full border-2 border-accent/20 border-t-accent animate-spin" />
                       <span className="text-xs font-black text-accent animate-pulse">{t("hr.uploading")}</span>
                     </div>
                   )}
@@ -118,7 +118,7 @@ export default function PersonalTab({
                       setImagePreview(null);
                       setFormData((p) => ({ ...p, profileImageUrl: "" }));
                     }}
-                    className="absolute -top-2 -left-2 h-8 w-8 rounded-full bg-danger-soft text-danger shadow-sm flex items-center justify-center hover:bg-danger/15 transition-colors border-2 border-card"
+                    className="absolute -top-2 -left-2 h-10 w-10 rounded-full bg-danger-soft text-danger shadow-sm flex items-center justify-center hover:bg-danger/15 transition-colors border-2 border-card"
                     title={t("hr.removePhoto")}
                   >
                     <X size={14} strokeWidth={3} />
@@ -129,7 +129,7 @@ export default function PersonalTab({
                 <h3 className="text-[17px] font-black text-content leading-tight">
                   {formData.fullName || t("hr.noName")}
                 </h3>
-                <p className="text-[11px] font-bold text-accent flex items-center justify-center gap-1.5">
+                <p className="text-xs font-bold text-accent flex items-center justify-center gap-1.5">
                   <span className="h-1.5 w-1.5 rounded-full bg-accent" /> {blueprint.title}
                 </p>
                 <p className="text-xs font-bold text-content-secondary">{t("hr.photoHint")}</p>
@@ -240,7 +240,7 @@ export default function PersonalTab({
                     {t("hr.birthDateAuto", { date: idAnalysis.info.birthDate, governorate: idAnalysis.info.governorateName })}
                   </p>
                 ) : (
-                  <p className="text-[11px] font-bold text-content-secondary">
+                  <p className="text-xs font-bold text-content-secondary">
                     {t("hr.idInfo")}
 
                   </p>

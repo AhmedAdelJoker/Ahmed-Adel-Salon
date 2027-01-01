@@ -17,19 +17,76 @@ permissions:
 jobs:
   prepare:
     runs-on: windows-latest
+    # The whole job is one PyInstaller freeze + one electron-builder package.
+    # 45 minutes is generous for both; the point is that a hung job fails
+    # instead of burning the runner for the default 6 hours.
+    timeout-minutes: 45
+    env:
+      PYTHON_VERSION: '3.14'
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'npm'
           cache-dependency-path: frontend/package-lock.json
-      - name: Install dependencies
+
+      # 3.14 is the SHIPPING interpreter (backend/.venv is 3.14.3). Running CI
+      # on 3.12 resolved different wheels than production: rapidocr-onnxruntime
+      # 1.4.x has no Python 3.14 wheel, so the desktop build froze 1.2.3 while
+      # CI tested 1.4.x. It also only exercises the Africa/Cairo timezone path
+      # (tzdata pinned for Windows, which has no system tzdata) on Windows.
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: 'pip'
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements-build.txt
+
+      - name: Assert the Python version matches the shipping interpreter
+        shell: pwsh
+        run: |
+          $expected = $env:PYTHON_VERSION
+          $actual = python -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')"
+          Write-Host "python: $actual (expected $expected)"
+          if ($actual -ne $expected) { throw "CI must run Python $expected to match the desktop build" }
+
+      - name: Install frontend dependencies
         working-directory: frontend
         run: npm ci
-      - name: Build unpacked application
-        working-directory: frontend
-        run: npx electron-builder --win --dir
+
+      - name: Install backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r backend/requirements.txt
+          python -m pip install -r backend/requirements-build.txt
+
+      # The frontend build MUST run before electron-builder: frontend/dist is
+      # gitignored, so without it the packaged app has no index.html and opens
+      # a blank window.
+      - name: Build frontend and backend (PyInstaller)
+        shell: pwsh
+        run: pwsh -NoProfile -ExecutionPolicy Bypass -File tools/release/build-release.ps1 -Phase build
+
+      # PyInstaller must run BEFORE electron-builder: extraResources copies the
+      # backend tree, so backend/dist/backend.exe only exists in the package
+      # when the freeze happened first. Without it the app falls back to
+      # `python`, which ENOENTs on a salon PC with no Python.
+      - name: Package desktop app (electron-builder)
+        shell: pwsh
+        run: pwsh -NoProfile -ExecutionPolicy Bypass -File tools/release/build-release.ps1 -Phase package
+
+      - name: Verify package assertions
+        shell: pwsh
+        run: pwsh -NoProfile -ExecutionPolicy Bypass -File tools/release/assert-package.ps1
+
+      # The update archive mirrors resources/: app/ and backend/. The updater
+      # must copy app/ over resources/app and backend/ over resources/backend,
+      # otherwise the backend can never be updated on an installed machine.
       - name: Create signed update package
         shell: pwsh
         env:
@@ -40,10 +97,24 @@ jobs:
           if ($version -notmatch '^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$') { throw 'Invalid release version' }
           $workspace = $env:GITHUB_WORKSPACE
           $artifact = Join-Path $workspace "update-$version.zip"
-          $appRoot = Join-Path $workspace 'frontend\dist-electron\win-unpacked\resources\app'
+          $resources = Join-Path $workspace 'frontend\dist-electron\win-unpacked\resources'
+          $appRoot = Join-Path $resources 'app'
+          $backendRoot = Join-Path $resources 'backend'
           if (-not (Test-Path -LiteralPath $appRoot)) { throw "Application bundle not found: $appRoot" }
-          Compress-Archive -Path (Join-Path $appRoot '*') -DestinationPath $artifact -Force
+          if (-not (Test-Path -LiteralPath $backendRoot)) { throw "Backend bundle not found: $backendRoot" }
+
+          $stage = Join-Path $workspace 'update-stage'
+          if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
+          New-Item -ItemType Directory -Force -Path (Join-Path $stage 'app') | Out-Null
+          New-Item -ItemType Directory -Force -Path (Join-Path $stage 'backend') | Out-Null
+          Copy-Item -Path (Join-Path $appRoot '*') -Destination (Join-Path $stage 'app') -Recurse -Force
+          Copy-Item -Path (Join-Path $backendRoot '*') -Destination (Join-Path $stage 'backend') -Recurse -Force
+
+          Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $artifact -Force
+          Write-Host "Update archive contains:"
+          Get-ChildItem -LiteralPath $stage | ForEach-Object { Write-Host "  $($_.Name)" }
           node frontend/scripts/prepare-update.mjs --artifact $artifact --version $version --output (Join-Path $workspace 'release') --notes "Signed release $version"
+
       - name: Upload signed update
         uses: actions/upload-artifact@v4
         with:

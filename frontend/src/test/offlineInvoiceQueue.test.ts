@@ -14,6 +14,7 @@ vi.mock("@/services/api", () => ({
 
 import api from "@/services/api";
 import {
+  approveOfflineInvoiceReprice,
   discardOfflineInvoice,
   enqueueOfflineInvoice,
   isRecoverableNetworkError,
@@ -108,30 +109,104 @@ describe("enqueueOfflineInvoice", () => {
   beforeEach(clearStorages);
 
   it("stores the payload with the idempotency key it will retry under", () => {
-    const entry = enqueueOfflineInvoice(PAYLOAD, "key-1");
+    const entry = enqueueOfflineInvoice(PAYLOAD, "key-1", "user-1");
 
     expect(entry?.id).toBe("key-1");
-    expect(loadOfflineQueue()).toHaveLength(1);
-    expect(loadOfflineQueue()[0].payload).toEqual(PAYLOAD);
-    expect(loadOfflineQueue()[0].createdAt).toBeTruthy();
+    expect(entry?.userId).toBe("user-1");
+    expect(loadOfflineQueue("user-1")).toHaveLength(1);
+    expect(loadOfflineQueue("user-1")[0].payload).toEqual(PAYLOAD);
+    expect(loadOfflineQueue("user-1")[0].createdAt).toBeTruthy();
+  });
+
+  it("never persists manager-approval tokens (POS-13)", () => {
+    const payloadWithToken = {
+      ...PAYLOAD,
+      approval_token: "approval-secret",
+      meta: { approvalToken: "nested-secret", keep: "yes" },
+    };
+    enqueueOfflineInvoice(payloadWithToken, "key-token", "user-1");
+
+    const stored = loadOfflineQueue("user-1")[0].payload as Record<string, any>;
+    expect(stored.approval_token).toBeUndefined();
+    expect(stored.meta.approvalToken).toBeUndefined();
+    expect(stored.meta.keep).toBe("yes");
+    // The rest of the sale is intact, so replay still has what it needs.
+    expect(stored.payment_method).toBe("cash");
+  });
+
+  it("scrubs tokens from entries written before the guard existed", () => {
+    window.localStorage.setItem(
+      KEYS.store,
+      JSON.stringify([
+        {
+          id: "legacy-key",
+          version: 1,
+          createdAt: new Date().toISOString(),
+          userId: "user-1",
+          payload: { ...PAYLOAD, approval_token: "legacy-secret" },
+        },
+      ]),
+    );
+
+    const loaded = loadOfflineQueue("user-1");
+    expect((loaded[0].payload as Record<string, unknown>).approval_token).toBeUndefined();
+    expect(window.localStorage.getItem(KEYS.store)).not.toContain("legacy-secret");
+  });
+
+  it("captures the total shown to the customer and backfills legacy entries", () => {
+    const entry = enqueueOfflineInvoice(PAYLOAD, "key-total", "user-1", 250);
+    expect(entry?.expectedTotal).toBe(250);
+
+    // An entry queued before totals were captured gets the baseline on the
+    // next submit under the same key, so replay can still flag a re-price.
+    enqueueOfflineInvoice(PAYLOAD, "key-legacy", "user-1");
+    enqueueOfflineInvoice(PAYLOAD, "key-legacy", "user-1", 80);
+    expect(
+      loadOfflineQueue().find((item) => item.id === "key-legacy")?.expectedTotal,
+    ).toBe(80);
   });
 
   it("never duplicates the same idempotency key", () => {
-    enqueueOfflineInvoice(PAYLOAD, "key-1");
-    const again = enqueueOfflineInvoice(PAYLOAD, "key-1");
+    enqueueOfflineInvoice(PAYLOAD, "key-1", "user-1");
+    const again = enqueueOfflineInvoice(PAYLOAD, "key-1", "user-1");
 
     expect(again?.id).toBe("key-1");
     expect(loadOfflineQueue()).toHaveLength(1);
   });
 
-  it("refuses empty keys", () => {
-    expect(enqueueOfflineInvoice(PAYLOAD, "")).toBeNull();
+  it("refuses empty keys or a missing owner", () => {
+    expect(enqueueOfflineInvoice(PAYLOAD, "", "user-1")).toBeNull();
+    expect(enqueueOfflineInvoice(PAYLOAD, "key-1", "")).toBeNull();
     expect(pendingOfflineInvoiceCount()).toBe(0);
   });
 
+  it("does not hand another user's entry to a new cashier", () => {
+    enqueueOfflineInvoice(PAYLOAD, "key-1", "user-1");
+
+    expect(loadOfflineQueue("user-2")).toHaveLength(0);
+    expect(pendingOfflineInvoiceCount("user-2")).toBe(0);
+    // Legacy entries written before the owner field existed stay visible in
+    // the unfiltered view but are never attributed to a user.
+    expect(loadOfflineQueue("user-1")).toHaveLength(1);
+  });
+
+  it("reports storage failure instead of pretending the sale is queued", () => {
+    const spy = vi
+      .spyOn(window.localStorage, "setItem")
+      .mockImplementationOnce(() => {
+        throw new Error("QuotaExceededError");
+      });
+
+    const entry = enqueueOfflineInvoice(PAYLOAD, "key-quota", "user-1");
+    spy.mockRestore();
+
+    expect(entry).toBeNull();
+    expect(loadOfflineQueue("user-1")).toHaveLength(0);
+  });
+
   it("discard removes exactly one entry", () => {
-    enqueueOfflineInvoice(PAYLOAD, "key-a");
-    enqueueOfflineInvoice(PAYLOAD, "key-b");
+    enqueueOfflineInvoice(PAYLOAD, "key-a", "user-1");
+    enqueueOfflineInvoice(PAYLOAD, "key-b", "user-1");
     discardOfflineInvoice("key-a");
 
     expect(loadOfflineQueue().map((entry) => entry.id)).toEqual(["key-b"]);
@@ -141,29 +216,86 @@ describe("enqueueOfflineInvoice", () => {
 describe("replayOfflineQueue", () => {
   beforeEach(clearStorages);
 
-  it("sends the queued payload under its captured key and clears it on success", async () => {
-    enqueueOfflineInvoice(PAYLOAD, "key-a");
+  it("quotes first, then sends the queued payload under its captured key", async () => {
+    enqueueOfflineInvoice(PAYLOAD, "key-a", "user-1", 100);
 
-    postMock.mockResolvedValueOnce({ data: { item: { invoice_no: "X-1" } } });
-    const result = await replayOfflineQueue();
+    postMock
+      .mockResolvedValueOnce({ data: { total_amount: 100 } })
+      .mockResolvedValueOnce({ data: { item: { invoice_no: "X-1" } } });
+    const result = await replayOfflineQueue("user-1");
 
     expect(result.sent).toBe(1);
     expect(result.stillPending).toBe(0);
-    expect(postMock).toHaveBeenCalledWith("/invoices/manual", PAYLOAD, {
+    expect(postMock).toHaveBeenNthCalledWith(1, "/invoices/quote", PAYLOAD);
+    expect(postMock).toHaveBeenNthCalledWith(2, "/invoices/manual", PAYLOAD, {
       headers: { "Idempotency-Key": "key-a" },
     });
     expect(loadOfflineQueue()).toHaveLength(0);
   });
 
-  it("keeps a rejected invoice with the server's detail instead of deleting money", async () => {
-    enqueueOfflineInvoice(PAYLOAD, "key-b");
+  it("holds a sale whose price changed instead of charging it silently", async () => {
+    enqueueOfflineInvoice(PAYLOAD, "key-price", "user-1", 100);
 
-    postMock.mockRejectedValueOnce(
-      Object.assign(new Error("Request failed"), {
-        response: { status: 400, data: { detail: "لا يوجد مخزون كافي" } },
-      }),
-    );
-    const result = await replayOfflineQueue();
+    postMock.mockResolvedValueOnce({ data: { total_amount: 130 } });
+    const result = await replayOfflineQueue("user-1");
+
+    expect(result.sent).toBe(0);
+    expect(result.needsReview).toBe(1);
+    expect(postMock).toHaveBeenCalledTimes(1);
+    const kept = loadOfflineQueue()[0];
+    expect(kept.id).toBe("key-price");
+    expect(kept.priceReview).toMatchObject({
+      expectedTotal: 100,
+      quotedTotal: 130,
+    });
+
+    // While the review is pending a second replay must not send it either.
+    await replayOfflineQueue("user-1");
+    expect(postMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends at the new price only after the cashier approves the re-price", async () => {
+    enqueueOfflineInvoice(PAYLOAD, "key-approve", "user-1", 100);
+    postMock.mockResolvedValueOnce({ data: { total_amount: 130 } });
+    await replayOfflineQueue("user-1");
+
+    expect(approveOfflineInvoiceReprice("key-approve")).toBe(true);
+    const approved = loadOfflineQueue()[0];
+    expect(approved.expectedTotal).toBe(130);
+    expect(approved.priceReview).toBeUndefined();
+
+    postMock
+      .mockResolvedValueOnce({ data: { total_amount: 130 } })
+      .mockResolvedValueOnce({ data: { item: { invoice_no: "X-2" } } });
+    const result = await replayOfflineQueue("user-1");
+
+    expect(result.sent).toBe(1);
+    expect(loadOfflineQueue()).toHaveLength(0);
+  });
+
+  it("never replays a sale queued by another user", async () => {
+    enqueueOfflineInvoice(PAYLOAD, "key-other", "user-1");
+
+    const result = await replayOfflineQueue("user-2");
+
+    expect(postMock).not.toHaveBeenCalled();
+    expect(result.sent).toBe(0);
+    expect(result.stillPending).toBe(0);
+    expect(loadOfflineQueue("user-1")).toHaveLength(1);
+    expect(loadOfflineQueue("user-2")).toHaveLength(0);
+  });
+
+  it("keeps a rejected invoice with the server's detail instead of deleting money", async () => {
+    enqueueOfflineInvoice(PAYLOAD, "key-b", "user-1");
+
+    postMock
+      .mockResolvedValueOnce({ data: { total_amount: 100 } })
+      .mockRejectedValueOnce(
+        Object.assign(new Error("Request failed"), {
+          response: { status: 400, data: { detail: "لا يوجد مخزون كافي" } },
+        }),
+      );
+    const result = await replayOfflineQueue("user-1");
 
     expect(result.failed).toBe(1);
     expect(result.stillPending).toBe(1);
@@ -174,11 +306,11 @@ describe("replayOfflineQueue", () => {
   });
 
   it("stops and keeps the rest when the network dies mid-replay", async () => {
-    enqueueOfflineInvoice(PAYLOAD, "key-first");
-    enqueueOfflineInvoice(PAYLOAD, "key-second");
+    enqueueOfflineInvoice(PAYLOAD, "key-first", "user-1");
+    enqueueOfflineInvoice(PAYLOAD, "key-second", "user-1");
 
     postMock.mockRejectedValueOnce(new Error("Network Error"));
-    const result = await replayOfflineQueue();
+    const result = await replayOfflineQueue("user-1");
 
     expect(result.wentOffline).toBe(true);
     expect(result.sent).toBe(0);
@@ -188,9 +320,9 @@ describe("replayOfflineQueue", () => {
 
   it("respects the cross-tab replay lock", async () => {
     window.localStorage.setItem(KEYS.lock, String(Date.now()));
-    enqueueOfflineInvoice(PAYLOAD, "key-locked");
+    enqueueOfflineInvoice(PAYLOAD, "key-locked", "user-1");
 
-    const result = await replayOfflineQueue();
+    const result = await replayOfflineQueue("user-1");
 
     expect(result.sent).toBe(0);
     expect(result.stillPending).toBe(1);

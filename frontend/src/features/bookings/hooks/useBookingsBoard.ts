@@ -1,23 +1,29 @@
 import { useCallback, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { useQueryClient } from "@tanstack/react-query";
-import api from "@/services/api";
 import {
-  QUERY_KEYS,
-  useAppointments,
+  useAppointmentSummary,
   useEmployees,
   useServices,
   useServiceCategories,
 } from "@/hooks/useAppointments";
+import { useAppointmentsBoardData } from "@/features/appointments/useAppointmentsBoard";
+import {
+  appointmentBarberId,
+  appointmentMatchesSearch,
+} from "@/features/appointments/filtering";
 import {
   TODAY,
   TAB_CATEGORIES,
+  capacityFromSummary,
   getBookingCustomerName,
   isOpenBooking,
+  isoWeekBounds,
   matchesTab,
   normalizeStatus,
   rawStatus,
+  statsFromSummary,
 } from "@/features/bookings/utils/board";
+import { getToday } from "@/lib/format/date";
 import type { BookingRecord } from "@/features/bookings/types";
 
 /**
@@ -29,7 +35,7 @@ export function useBookingsBoard() {
   const [dateFilter, setDateFilter] = useState("today");
   const [startDate, setStartDate] = useState(TODAY);
   const [endDate, setEndDate] = useState(TODAY);
-  const [activeTab, setActiveTab] = useState("الكل");
+  const [activeTab, setActiveTab] = useState("all");
   const [searchParams] = useSearchParams();
   const [quickFilter, setQuickFilter] = useState(
     () => searchParams.get("quickFilter") ?? "all",
@@ -39,19 +45,25 @@ export function useBookingsBoard() {
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState(new Date());
 
-  const queryClient = useQueryClient();
-
-  // React Query data sources
+  // React Query data sources (appointments via the shared board core)
    
-  const appointmentsQuery = useAppointments({ dateFilter, startDate, endDate } as any);
+  const {
+    query: appointmentsQuery,
+    appointments: bookings,
+    invalidateAppointments,
+  } = useAppointmentsBoardData({ dateFilter, startDate, endDate } as any);
   const employeesQuery = useEmployees();
   const servicesQuery = useServices();
   const categoriesQuery = useServiceCategories();
+  // Server-authoritative KPIs/capacity for the same range (and barber) the
+  // board shows (APPT-11). Invalidated with the rest of ["appointments"].
+  const summaryQuery = useAppointmentSummary({
+    dateFilter,
+    startDate,
+    endDate,
+    barberId: selectedEmployeeId,
+  });
 
-  const bookings: BookingRecord[] = useMemo(
-    () => appointmentsQuery.data || [],
-    [appointmentsQuery.data],
-  );
   const employees: BookingRecord[] = useMemo(
     () => employeesQuery.data || [],
     [employeesQuery.data],
@@ -65,18 +77,9 @@ export function useBookingsBoard() {
     [categoriesQuery.data],
   );
 
-  const invalidateAppointments = useCallback(() => {
-    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.appointments });
-  }, [queryClient]);
-
+  // Pure refetch: expiry is scheduler-owned now (scheduled_appointment_expiry),
+  // so refreshing the board no longer mutates bookings as a side effect.
   const refreshBookings = useCallback(async () => {
-    if (dateFilter === "today") {
-      try {
-        await api.post("/appointments/auto-cancel-expired");
-      } catch (e) {
-        console.debug("auto-cancel-expired failed:", e);
-      }
-    }
     setRefreshing(true);
     try {
       await appointmentsQuery.refetch();
@@ -84,11 +87,16 @@ export function useBookingsBoard() {
     } finally {
       setRefreshing(false);
     }
-     
-  }, [dateFilter, appointmentsQuery.refetch]);
+  }, [appointmentsQuery.refetch]);
 
-  // Salon Capacity & Busyness Gauge Stats
+  // Salon Capacity & Busyness Gauge Stats.
+  // A concrete day gets real chair-minutes from /summary (working hours x
+  // providers, capped by chairs). Multi-day ranges have no server capacity by
+  // contract, so only they keep the coarse list-based estimate.
   const salonCapacity = useMemo(() => {
+    const fromServer = capacityFromSummary(summaryQuery.data);
+    if (fromServer) return fromServer;
+
     const todayList = (bookings || []).filter(
       (b) => b.appointment_date === TODAY,
     );
@@ -105,29 +113,13 @@ export function useBookingsBoard() {
       activeCount,
       isBusy: percentage >= 70,
     };
-  }, [bookings, employees]);
+  }, [summaryQuery.data, bookings, employees]);
 
-  const stats = useMemo(() => {
-    const list = Array.isArray(bookings) ? bookings : [];
-    return {
-      total: list.length,
-      online: list.filter(
-        (b) => isOpenBooking(b) && b.booking_source === "online",
-      ).length,
-      waiting: list.filter((b) =>
-        ["pending", "confirmed", "waiting"].includes(rawStatus(b)),
-      ).length,
-      reception: list.filter((b) =>
-        [
-          "in_progress",
-          "ready_for_payment",
-          "ready_for_pos",
-          "completed",
-        ].includes(rawStatus(b)),
-      ).length,
-      cancelled: list.filter((b) => rawStatus(b) === "cancelled").length,
-    };
-  }, [bookings]);
+  // KPI strip: straight from the server aggregate, never recounted locally.
+  const stats = useMemo(
+    () => statsFromSummary(summaryQuery.data),
+    [summaryQuery.data],
+  );
 
   // Per-tab counters shown on the tab bar
   const tabCounts = useMemo(() => {
@@ -163,10 +155,9 @@ export function useBookingsBoard() {
       else if (dateFilter === "after_tomorrow")
         matchesDate = bDate === afterTomorrowStr;
       else if (dateFilter === "this_week") {
-        const nextWeek = new Date();
-        nextWeek.setDate(nextWeek.getDate() + 7);
-        matchesDate =
-          bDate >= todayStr && bDate <= nextWeek.toISOString().slice(0, 10);
+        // Same Monday..Sunday window the server applies for this preset.
+        const week = isoWeekBounds(getToday());
+        matchesDate = bDate >= week.start && bDate <= week.end;
       } else if (dateFilter === "custom" && startDate && endDate) {
         matchesDate = bDate >= startDate && bDate <= endDate;
       } else if (dateFilter === "all") {
@@ -193,16 +184,13 @@ export function useBookingsBoard() {
         matchesQuick = rawStatus(b) === "cancelled";
       }
 
-      const matchesSearch =
-        !searchTerm ||
-        getBookingCustomerName(b)
-          .toLowerCase()
-          .includes(searchTerm.toLowerCase()) ||
-        (b.customer_phone || "").includes(searchTerm);
+      const matchesSearch = appointmentMatchesSearch(b, searchTerm, {
+        customerName: getBookingCustomerName(b),
+      });
 
       const matchesEmployee =
         selectedEmployeeId === "all" ||
-        String(b.barber_id) === String(selectedEmployeeId);
+        appointmentBarberId(b) === Number(selectedEmployeeId);
 
       return (
         matchesDate &&
@@ -223,7 +211,20 @@ export function useBookingsBoard() {
     selectedEmployeeId,
   ]);
 
+  // One reset for every surface that shows the filter state (toolbar and
+  // empty state): the three filter rows used to reset different subsets.
+  const resetFilters = useCallback(() => {
+    setSearchTerm("");
+    setQuickFilter("all");
+    setActiveTab(TAB_CATEGORIES[0].id);
+    setSelectedEmployeeId("all");
+    setDateFilter("today");
+    setStartDate(TODAY);
+    setEndDate(TODAY);
+  }, []);
+
   return {
+    resetFilters,
     dateFilter,
     setDateFilter,
     startDate,
@@ -246,6 +247,7 @@ export function useBookingsBoard() {
     services,
     categories,
     appointmentsQuery,
+    summaryQuery,
     salonCapacity,
     stats,
     tabCounts,

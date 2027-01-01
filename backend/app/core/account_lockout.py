@@ -110,11 +110,20 @@ class AccountLockout:
 _instance: AccountLockout | None = None
 
 
-def get_lockout() -> AccountLockout:
+def get_lockout(threshold: int | None = None) -> AccountLockout:
     global _instance
-    if _instance is None:
-        from app.core.config import settings
+    from app.core.config import settings
 
+    if threshold is not None:
+        # Owner-configured threshold (security settings): the counters live in
+        # the shared limiter store, so a fresh stateless instance per call is
+        # correct and picks up policy changes without a restart.
+        return AccountLockout(
+            threshold=max(1, min(20, int(threshold))),
+            window_seconds=settings.ACCOUNT_LOCKOUT_WINDOW_SECONDS,
+            lockout_seconds=settings.ACCOUNT_LOCKOUT_DURATION_MINUTES * 60,
+        )
+    if _instance is None:
         _instance = AccountLockout(
             threshold=settings.ACCOUNT_LOCKOUT_THRESHOLD,
             window_seconds=settings.ACCOUNT_LOCKOUT_WINDOW_SECONDS,

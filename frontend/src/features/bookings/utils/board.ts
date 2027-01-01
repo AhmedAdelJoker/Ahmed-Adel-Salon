@@ -1,25 +1,49 @@
-import { formatTime12h, getApiErrorMessage } from "@/lib/core/utils";
+import { formatDate, formatTime12h, getApiErrorMessage } from "@/lib/core/utils";
+import { normalizeRole } from "@/lib/access/roles";
 import { toast } from "react-hot-toast";
+import i18n from "@/i18n";
+import { BRAND_NAME } from "@/lib/core/brand";
+import { toBoardStatusKey } from "@/features/appointments/status";
+import type { AppointmentSummary } from "@/hooks/useAppointments";
 
 export const TODAY = new Date().toISOString().slice(0, 10);
 
-export const normalizeStatus = (status) => {
-  const value = String(status || "").toUpperCase();
-  const map = {
-    PENDING: "PENDING",
-    SCHEDULED: "PENDING",
-    WAITING: "ACTIVE_BOARD",
-    CONFIRMED: "CONFIRMED",
-    IN_PROGRESS: "ACTIVE_BOARD",
-    COMPLETED: "ACTIVE_BOARD",
-    READY_FOR_PAYMENT: "ACTIVE_BOARD",
-    READY_FOR_POS: "ACTIVE_BOARD",
-    DONE: "DONE",
-    CANCELLED: "CANCELLED",
-    AUTO_CANCELLED: "CANCELLED",
-  };
-  return map[value] || value;
-};
+/**
+ * Monday..Sunday calendar week containing a YYYY-MM-DD day.
+ *
+ * Mirrors `week_bounds` in `backend/app/services/appointments/date_filters.py`:
+ * "this week" used to mean today..today+7 (eight days) in the browser while
+ * the server matched the ISO week, so the client re-filter disagreed with
+ * the fetched range (APPT-26).
+ */
+export function isoWeekBounds(day: string): { start: string; end: string } {
+  const date = new Date(`${day}T00:00:00`);
+  const mondayIndex = (date.getDay() + 6) % 7;
+  const start = new Date(date);
+  start.setDate(date.getDate() - mondayIndex);
+  const end = new Date(start);
+  end.setDate(start.getDate() + 6);
+  const key = (value: Date) =>
+    `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(
+      value.getDate(),
+    ).padStart(2, "0")}`;
+  return { start: key(start), end: key(end) };
+}
+
+/**
+ * Roles the appointment write endpoints accept (`require_cashier_manager_owner_write`).
+ * The UI uses this to hide create/edit-to-POS/waitlist/bulk actions that the
+ * server would answer with 403 for a barber or accountant (APPT-19).
+ */
+const BOOKING_WRITE_ROLES = new Set(["OWNER", "ADMIN", "MANAGER", "CASHIER"]);
+
+export const canWriteBookings = (role: unknown): boolean =>
+  BOOKING_WRITE_ROLES.has(normalizeRole(role));
+
+/** The POS surface is limited to the same desk roles. */
+export const canUsePOS = canWriteBookings;
+
+export const normalizeStatus = (status) => toBoardStatusKey(status);
 
 export const rawStatus = (b) => String(b?.status || "").toLowerCase();
 
@@ -93,8 +117,8 @@ export const statusConfig = (status) => {
       PENDING: {
         label: "status.PENDING",
         variant: "info",
-        color: "text-sky-600 dark:text-sky-400",
-        bg: "bg-sky-500/10 border-sky-500/20",
+        color: "text-info-content",
+        bg: "bg-info-bg border-info-line",
       },
       CONFIRMED: {
         label: "status.CONFIRMED",
@@ -105,8 +129,8 @@ export const statusConfig = (status) => {
       ACTIVE_BOARD: {
         label: "status.ACTIVE_BOARD",
         variant: ("accent" as any),
-        color: "text-indigo-600 dark:text-indigo-400",
-        bg: "bg-indigo-500/10 border-indigo-500/20",
+        color: "text-accent",
+        bg: "bg-accent/10 border-accent-200",
       },
       DONE: {
         label: "status.DONE",
@@ -123,14 +147,16 @@ export const statusConfig = (status) => {
     }[normalized] || {
       label: normalized,
       variant: "outline",
-      color: "text-slate-500",
-      bg: "bg-slate-500/10 border-slate-500/20",
+      color: "text-neutral-content",
+      bg: "bg-neutral-bg border-neutral-line",
     }
   );
 };
 
 export const getBookingCustomerName = (booking) =>
-  booking?.customerName || booking?.customer_name || "عميل مجهول";
+  booking?.customerName ||
+  booking?.customer_name ||
+  i18n.t("bookings:card.unknownCustomer", { defaultValue: "عميل مجهول" });
 
 export const DATE_FILTERS = [
   { id: "today", label: "اليوم" },
@@ -141,38 +167,95 @@ export const DATE_FILTERS = [
   { id: "custom", label: "تاريخ مخصص" },
 ];
 
-// Unified tab categories — the single source of truth for the tab bar + stats
+// Unified tab categories — the single source of truth for the tab bar + stats.
+// IDs are stable English keys (labels resolve via i18n in the toolbar);
+// they were Arabic display strings, which broke the tabs under English.
 export const TAB_CATEGORIES = [
-  { id: "الكل", label: "الكل" },
-  { id: "بانتظار الخدمة", label: "بانتظار الخدمة" },
-  { id: "عند الاستقبال", label: "عند الاستقبال" },
-  { id: "أونلاين", label: "أونلاين" },
-  { id: "الأرشيف", label: "الأرشيف" },
-  { id: "الملغاة", label: "الملغاة" },
+  { id: "all", label: "الكل" },
+  { id: "waiting", label: "بانتظار الخدمة" },
+  { id: "at_reception", label: "عند الاستقبال" },
+  { id: "online", label: "أونلاين" },
+  { id: "archive", label: "الأرشيف" },
+  { id: "cancelled", label: "الملغاة" },
 ];
 
 export const isOpenBooking = (b) => !["done", "cancelled"].includes(rawStatus(b));
 
+// --- KPI strip / capacity gauge (APPT-11) ------------------------------------
+// The board used to recount these in the browser from the loaded list. They
+// now come from GET /appointments/summary, which is the same aggregate the
+// backend uses for the board vocabulary.
+
+export interface BoardSummaryStats {
+  total: number;
+  online: number;
+  waiting: number;
+  reception: number;
+  cancelled: number;
+}
+
+/** Map the server summary onto the KPI strip's five cards (1:1 fields). */
+export function statsFromSummary(
+  summary?: AppointmentSummary | null,
+): BoardSummaryStats {
+  return {
+    total: summary?.total ?? 0,
+    online: summary?.online ?? 0,
+    waiting: summary?.waiting ?? 0,
+    reception: summary?.at_reception ?? 0,
+    cancelled: summary?.cancelled ?? 0,
+  };
+}
+
+export interface SalonCapacity {
+  percentage: number;
+  activeCount: number;
+  isBusy: boolean;
+}
+
+/**
+ * Capacity gauge from the server summary.
+ *
+ * `capacity_minutes` is only defined for a concrete day (real working hours
+ * x active providers, capped by chairs); multi-day ranges deliberately report
+ * null, so this returns null and the caller keeps its coarse estimate. The
+ * active count is the non-released, non-settled part of the same range.
+ */
+export function capacityFromSummary(
+  summary?: AppointmentSummary | null,
+): SalonCapacity | null {
+  const utilization = summary?.utilization_percent;
+  if (utilization == null) return null;
+  const percentage = Math.min(100, Math.max(0, Math.round(utilization)));
+  const settled = summary?.by_status?.done ?? 0;
+  const activeCount = Math.max(
+    (summary?.total ?? 0) - (summary?.cancelled ?? 0) - settled,
+    0,
+  );
+  return { percentage, activeCount, isBusy: percentage >= 70 };
+}
+
 export const matchesTab = (b, activeTab) => {
   const raw = rawStatus(b);
   switch (activeTab) {
-    case "الكل":
+    case "all":
       return isOpenBooking(b);
-    case "بانتظار الخدمة":
+    case "waiting":
       return ["pending", "confirmed", "waiting"].includes(raw);
-    case "عند الاستقبال":
+    case "at_reception":
       return [
         "in_progress",
+        "in-service",
         "ready_for_payment",
         "ready_for_pos",
         "completed",
       ].includes(raw);
-    case "أونلاين":
+    case "online":
       return isOpenBooking(b) && b.booking_source === "online";
-    case "الأرشيف":
-      return raw === "done" || raw === "cancelled";
-    case "الملغاة":
-      return raw === "cancelled";
+    case "archive":
+      return raw === "done" || raw === "cancelled" || raw === "auto_cancelled";
+    case "cancelled":
+      return raw === "cancelled" || raw === "auto_cancelled";
     default:
       return true;
   }
@@ -193,21 +276,31 @@ export const emptyForm = {
 // WhatsApp Message Automation Helper
 export const sendWhatsAppMessage = (booking, type) => {
   const phone = String(booking.customer_phone || "").replace(/\D/g, "");
-  if (!phone) return toast.error("رقم هاتف العميل غير متوفر");
+  if (!phone) return toast.error(i18n.t("bookings:whatsapp.noPhone"));
 
   const name = getBookingCustomerName(booking);
   const time = formatTime12h(timeOnly(booking.appointment_time));
-  const date = booking.appointment_date;
-  const barber = booking.barber_name || "الخبير المختص";
+  const date = formatDate(booking.appointment_date);
+  const barber =
+    booking.barber_name || i18n.t("bookings:whatsapp.barberFallback");
 
-  let message = "";
-  if (type === "reminder") {
-    message = `مرحباً ${name} 👋✨\nنود تذكيرك بموعدك اليوم ${date} في تمام الساعة ${time} مع الخبير (${barber}) في صالون Salon Pro Pro.\nننتظر زيارتك بكل رحب وسرور! 💈✂️`;
-  } else if (type === "confirm") {
-    message = `أهلاً بك ${name} ✨\nتم تأكيد حجز موعدك بنجاح يوم ${date} الساعة ${time} مع الخبير (${barber}) في صالون Salon Pro Pro.\nيسعدنا دائماً تقديم أرقى الخدمات لك! ✂️🌟`;
-  } else if (type === "thank_you") {
-    message = `عزيزنا ${name} 🌟\nسعدنا جداً بزيارتك اليوم في صالون Salon Pro Pro!\nنأمل أن تكون التجربة والخدمة قد حازت على رضاك التام. نتطلع لرؤيتك مجدداً قريباً! ✨💈`;
-  }
+  const messageKey =
+    type === "reminder"
+      ? "reminder"
+      : type === "confirm"
+        ? "confirm"
+        : type === "thank_you"
+          ? "thankYou"
+          : null;
+  const message = messageKey
+    ? i18n.t(`bookings:whatsapp.${messageKey}`, {
+        name,
+        date,
+        time,
+        barber,
+        brand: BRAND_NAME,
+      })
+    : "";
 
   const url = `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
   window.open(url, "_blank");

@@ -94,7 +94,7 @@ export default function HrStatStrip({
             <div
               className={cn(
                 "mt-4 font-mono text-3xl font-bold leading-none tracking-tight tabular-nums",
-                loading ? "text-content-disabled" : VALUE_TONE[tone],
+                loading ? "text-content-tertiary" : VALUE_TONE[tone],
               )}
             >
               {loading ? "—" : cell.value}
@@ -105,7 +105,7 @@ export default function HrStatStrip({
             {cell.hint ? (
               <div
                 className={cn(
-                  "mt-1 text-[11px] font-medium leading-relaxed",
+                  "mt-1 text-xs font-medium leading-relaxed",
                   cell.onClick
                     ? "text-accent underline-offset-2 group-hover:underline"
                     : "text-content-tertiary",

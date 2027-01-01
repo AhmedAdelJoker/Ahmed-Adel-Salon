@@ -1,28 +1,35 @@
 import { memo, useMemo } from "react";
+import type { BookingRecord } from "@/features/bookings/types";
 import { useTranslation } from "react-i18next";
 import { cn, formatTime12h } from "@/lib/core/utils";
 import { getStatusConfig } from "@/pages/cashier/schedule/scheduleUtils";
 import { Badge } from "@/components/ui/badge";
 import { CalendarDays } from "lucide-react";
 
-function formatDateInput(date) {
+function formatDateInput(date: Date) {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, "0");
   const d = String(date.getDate()).padStart(2, "0");
   return `${y}-${m}-${d}`;
 }
 
-function parseDateInput(value) {
+function parseDateInput(value: string) {
   if (!value) return new Date();
   const [y, m, d] = String(value).split("-").map(Number);
   return new Date(y, (m || 1) - 1, d || 1);
+}
+
+interface WeekBoardProps {
+  appointments: BookingRecord[];
+  selectedDate: string;
+  onOpenDetails: (appointment: BookingRecord) => void;
 }
 
 const WeekBoard = memo(function WeekBoard({
   appointments,
   selectedDate,
   onOpenDetails,
-}: any) {
+}: WeekBoardProps) {
   const { t, i18n } = useTranslation("schedule");
   const weekStart = useMemo(() => {
     const d = parseDateInput(selectedDate);
@@ -107,14 +114,14 @@ const WeekBoard = memo(function WeekBoard({
               <div className="text-center space-y-0.5">
                 <p
                   className={cn(
-                    "text-[11px] font-black",
+                    "text-label-sm font-black",
                     isToday ? "text-accent" : "text-content-secondary",
                   )}
                 >
                   {day.label}
                 </p>
                 <p className="text-lg font-black text-content">{day.shortLabel}</p>
-                <p className="text-[9px] font-bold text-content-secondary">
+                <p className="text-label-sm font-bold text-content-secondary">
                   {countLabel}
                 </p>
               </div>
@@ -123,7 +130,7 @@ const WeekBoard = memo(function WeekBoard({
                 {dayAppts.length === 0 ? (
                   <div className="h-full flex flex-col items-center justify-center opacity-30">
                     <CalendarDays size={32} className="text-content-secondary" />
-                    <p className="text-[10px] font-bold mt-2">
+                    <p className="text-label-sm font-bold mt-2">
                       {t("weekBoard.noAppointments")}
                     </p>
                   </div>
@@ -145,13 +152,13 @@ const WeekBoard = memo(function WeekBoard({
                         className="p-3.5 bg-raised rounded-2xl shadow-sm border border-line/60 space-y-2.5 hover:shadow-md hover:border-accent/30 transition-all group relative overflow-hidden cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                       >
                         {appt.booking_source === "online" && (
-                          <div className="absolute top-0 left-0 w-1 h-full bg-sky-500" />
+                          <div className="absolute top-0 left-0 w-1 h-full bg-info" />
                         )}
                         <div className="flex justify-between items-start gap-2 min-w-0">
                           <p className="text-xs font-black text-content truncate">
                             {appt.customer_name || t("appointmentCard.unknownCustomer")}
                           </p>
-                          <span className="text-[10px] font-black text-accent bg-accent/5 px-2 py-0.5 rounded-lg tabular-nums shrink-0">
+                          <span className="text-label-sm font-black text-accent bg-accent/5 px-2 py-0.5 rounded-lg tabular-nums shrink-0">
                             {formatTime12h(
                               String(
                                 appt.appointment_time || appt.appointmentTime,
@@ -163,14 +170,14 @@ const WeekBoard = memo(function WeekBoard({
                         <div className="flex items-center justify-between gap-2">
                           <Badge
                             className={cn(
-                              "text-[9px] h-5 px-2 font-black rounded-md border-none",
+                              "text-label-sm h-5 px-2 font-black rounded-md border-none",
                               status.color,
                               status.bg,
                             )}
                           >
                             {i18n.t("schedule:" + status.label)}
                           </Badge>
-                          <p className="text-[9px] font-bold text-content-secondary truncate max-w-[90px]">
+                          <p className="text-label-sm font-bold text-content-secondary truncate max-w-[90px]">
                             {appt.barber_name || appt.employee_name || "—"}
                           </p>
                         </div>

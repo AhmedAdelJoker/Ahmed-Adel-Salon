@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, useCallback } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   Copy,
   Eye,
@@ -24,10 +25,11 @@ import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { PremiumCard, PageHeader } from "@/components/shared/PremiumUI";
 import { Badge } from "@/components/ui/badge";
+import SecondarySwitcher from "@/components/shared/SecondarySwitcher";
 import { AnimatePresence } from "framer-motion";
 import { useTranslation } from "react-i18next";
 
-export default function BusinessSettingsPage({ hideHeader = false }: { hideHeader?: boolean }) {
+export default function BusinessSettingsPage({ hideHeader = false, businessSettings, onDirtyChange }: { hideHeader?: boolean; businessSettings?: unknown; onDirtyChange?: (dirty: boolean) => void }) {
   const { t, i18n } = useTranslation("owner");
   const [form, setForm] = useState({
     salon_name: "",
@@ -54,7 +56,37 @@ export default function BusinessSettingsPage({ hideHeader = false }: { hideHeade
     publishedAt: null,
     hasDraftChanges: false,
   });
-  const [activeMainTab, setActiveMainTab] = useState("website");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const sectionFromUrl = searchParams.get("section");
+  const [activeMainTab, setActiveMainTab] = useState(() =>
+    sectionFromUrl === "share" || sectionFromUrl === "preview"
+      ? sectionFromUrl
+      : "website",
+  );
+
+  // The settings shell deep-links here (?tab=website&section=share), and the
+  // browser back/forward buttons change the param while this page is mounted.
+  useEffect(() => {
+    if (
+      (sectionFromUrl === "share" || sectionFromUrl === "preview" || sectionFromUrl === "website") &&
+      sectionFromUrl !== activeMainTab
+    ) {
+      setActiveMainTab(sectionFromUrl);
+    }
+  }, [sectionFromUrl, activeMainTab]);
+
+  const handleMainTabChange = (id: string) => {
+    setActiveMainTab(id);
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (id === "website") next.delete("section");
+        else next.set("section", id);
+        return next;
+      },
+      { replace: true },
+    );
+  };
   const [publicSiteBaseUrl, setPublicSiteBaseUrl] = useState(() => {
     if (typeof window !== "undefined") {
       const stored = localStorage.getItem("public_site_base_url");
@@ -200,6 +232,15 @@ export default function BusinessSettingsPage({ hideHeader = false }: { hideHeade
 
   const loadSettings = useCallback(
     async (options: { silent?: boolean } = {}) => {
+      if (businessSettings) {
+        syncSettingsState(businessSettings);
+        setLoading(false);
+        return;
+      }
+      if (hideHeader && businessSettings == null) {
+        setLoading(true);
+        return;
+      }
       if (!options.silent) setLoading(true);
       try {
         const data = await businessSettingsService.get();
@@ -210,7 +251,7 @@ export default function BusinessSettingsPage({ hideHeader = false }: { hideHeade
         if (!options.silent) setLoading(false);
       }
     },
-    [syncSettingsState],
+    [syncSettingsState, businessSettings],
   );
 
   useEffect(() => {
@@ -237,6 +278,32 @@ export default function BusinessSettingsPage({ hideHeader = false }: { hideHeade
     { id: "preview", key: "businessSettings.tabPreview", icon: Eye },
   ];
 
+  // Shared by the standalone page header and the embedded settings intro so
+  // publish state and the public-site link behave identically in both.
+  const headerActions = (
+    <div className="flex flex-wrap items-center gap-2">
+      <Badge variant={completedCount === 4 ? "success" : completedCount >= 2 ? "warning" : "secondary"} className="h-11 rounded-full px-4 font-black tabular-nums">
+        {t("businessSettings.ready", { done: completedCount })}
+      </Badge>
+      <Button
+        onClick={handlePublish}
+        disabled={publishing || !publication.hasDraftChanges}
+        variant={publication.hasDraftChanges ? "primary" : "outline"}
+        className="h-11 rounded-xl px-6 text-[11px] font-black shadow-glow"
+        loading={publishing}
+      >
+        {publishing ? t("businessSettings.publishing") : publication.hasDraftChanges ? t("businessSettings.publishChanges") : t("businessSettings.siteUpdated")}
+      </Button>
+      <Button
+        variant="outline"
+        onClick={() => window.open(finalPublicSiteUrl, "_blank", "noopener,noreferrer")}
+        className="h-11 rounded-xl px-5 text-[11px] font-black"
+      >
+        <ExternalLink size={14} className="ms-2" /> {t("businessSettings.viewSite")}
+      </Button>
+    </div>
+  );
+
   if (loading)
     return (
       <div className="flex h-64 items-center justify-center">
@@ -252,60 +319,46 @@ export default function BusinessSettingsPage({ hideHeader = false }: { hideHeade
           subtitle={t("businessSettings.subtitle")}
           badge={t("businessSettings.badge")}
           icon={Globe}
-          actions={
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant={completedCount === 4 ? "success" : completedCount >= 2 ? "warning" : "secondary"} className="rounded-full h-11 px-4 font-black tabular-nums">
-                {t("businessSettings.ready", { done: completedCount })}
-              </Badge>
-              <Button
-                onClick={handlePublish}
-                disabled={publishing || !publication.hasDraftChanges}
-                variant={publication.hasDraftChanges ? "primary" : "outline"}
-                className="h-11 rounded-xl px-6 text-[11px] font-black"
-                loading={publishing}
-              >
-                {publishing ? t("businessSettings.publishing") : publication.hasDraftChanges ? t("businessSettings.publishChanges") : t("businessSettings.siteUpdated")}
-              </Button>
-              {/*
-                Open the public site in a new tab. The duplicate
-                `OwnerWebsiteSettingsPage` used to carry this button and nothing
-                else of value — it rendered the same `WebsiteSettingsPanel` this
-                page renders, so it is gone and this is the single place to open
-                the site from.
-              */}
-              <Button
-                variant="outline"
-                onClick={() => window.open(finalPublicSiteUrl, "_blank", "noopener")}
-                className="h-11 rounded-xl px-5 text-[11px] font-black"
-              >
-                <ExternalLink size={14} className="ms-2" /> {t("businessSettings.viewSite")}
-              </Button>
-            </div>
-          }
+          actions={headerActions}
         />
       )}
+      {hideHeader && (
+        <div className="flex flex-col gap-3 rounded-2xl border border-line bg-raised p-4 shadow-elev1 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex min-w-0 items-center gap-3">
+            <span
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-accent/15 bg-accent/10 text-accent"
+              aria-hidden="true"
+            >
+              <Globe size={18} />
+            </span>
+            <div className="min-w-0">
+              <h3 className="font-display text-[15px] font-bold leading-snug text-content">
+                {t("businessSettings.title")}
+              </h3>
+              <p className="mt-0.5 text-[13px] leading-relaxed text-content-secondary">
+                {t("businessSettings.subtitle")}
+              </p>
+            </div>
+          </div>
+          {headerActions}
+        </div>
+      )}
 
-      <div className="flex gap-2 p-1.5 bg-sunken rounded-2xl border border-line w-fit">
-        {MAIN_TABS.map((tab) => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveMainTab(tab.id)}
-            className={`flex items-center gap-2 px-6 py-3 rounded-xl text-[10px] font-black transition-all ${
-              activeMainTab === tab.id
-                ? "bg-raised text-accent shadow-sm border border-line"
-                : "text-content-secondary hover:text-content"
-            }`}
-          >
-            <tab.icon size={14} />
-            {t(tab.key)}
-          </button>
-        ))}
-      </div>
+      <SecondarySwitcher
+        tabs={MAIN_TABS.map((tab) => ({ id: tab.id, label: t(tab.key), icon: tab.icon }))}
+        value={activeMainTab}
+        onChange={handleMainTabChange}
+        label={t("businessSettings.title")}
+        className="w-fit"
+      />
 
       <AnimatePresence>
         {activeMainTab === "website" && (
           <motion.div
             key="website"
+            id="website-main-panel-website"
+            tabIndex={-1}
+            className="focus-visible:outline-none"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
@@ -314,6 +367,7 @@ export default function BusinessSettingsPage({ hideHeader = false }: { hideHeade
               embedded
               onSaved={() => setPreviewVersion((v) => v + 1)}
               onChangeDraft={setContentDraft}
+              onDirtyChange={onDirtyChange}
             />
           </motion.div>
         )}
@@ -321,18 +375,22 @@ export default function BusinessSettingsPage({ hideHeader = false }: { hideHeade
         {activeMainTab === "share" && (
           <motion.div
             key="share"
+            id="website-main-panel-share"
+            tabIndex={-1}
+            className="grid gap-6 md:grid-cols-2 focus-visible:outline-none"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
-            className="grid gap-6 md:grid-cols-2"
           >
             <PublicLinkCard
               title={t("businessSettings.siteLinkTitle")}
               url={finalPublicSiteUrl}
               qrCode={publicSiteQr}
               onCopy={() => {
-                navigator.clipboard.writeText(finalPublicSiteUrl);
-                toast.success(t("businessSettings.copied"));
+                void navigator.clipboard
+                  .writeText(finalPublicSiteUrl)
+                  .then(() => toast.success(t("businessSettings.copied")))
+                  .catch(() => toast.error(t("settings.copyFailed")));
               }}
             />
             <PublicLinkCard
@@ -340,8 +398,10 @@ export default function BusinessSettingsPage({ hideHeader = false }: { hideHeade
               url={finalPublicBookingUrl}
               qrCode={publicBookingQr}
               onCopy={() => {
-                navigator.clipboard.writeText(finalPublicBookingUrl);
-                toast.success(t("businessSettings.copied"));
+                void navigator.clipboard
+                  .writeText(finalPublicBookingUrl)
+                  .then(() => toast.success(t("businessSettings.copied")))
+                  .catch(() => toast.error(t("settings.copyFailed")));
               }}
             />
 
@@ -352,8 +412,10 @@ export default function BusinessSettingsPage({ hideHeader = false }: { hideHeade
               <div className="flex flex-col md:flex-row gap-4 items-center">
                 <input
                   type="text"
+                  name="public_site_base_url"
                   value={publicSiteBaseUrl}
                   onChange={(e) => setPublicSiteBaseUrl(e.target.value)}
+                  aria-label={t("businessSettings.domainTitle")}
                   className="flex-1 h-12 rounded-xl bg-sunken border border-line px-4 font-mono text-xs outline-none focus:border-accent"
                   dir="ltr"
                 />
@@ -383,44 +445,34 @@ export default function BusinessSettingsPage({ hideHeader = false }: { hideHeade
         {activeMainTab === "preview" && (
           <motion.div
             key="preview"
+            id="website-main-panel-preview"
+            tabIndex={-1}
+            className="space-y-4 focus-visible:outline-none"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
-            className="space-y-4"
           >
             <div className="flex justify-between items-center bg-raised p-4 rounded-2xl border border-line">
-              <div className="flex gap-2">
-                <Button
-                  variant={previewTarget === "site" ? "primary" : "outline"}
-                  size="sm"
-                  onClick={() => setPreviewTarget("site")}
-                >
-                  {t("businessSettings.site")}
-                </Button>
-                <Button
-                  variant={previewTarget === "booking" ? "primary" : "outline"}
-                  size="sm"
-                  onClick={() => setPreviewTarget("booking")}
-                >
-                  {t("businessSettings.booking")}
-                </Button>
-              </div>
-              <div className="flex gap-2">
-                <Button
-                  variant={previewDevice === "desktop" ? "primary" : "outline"}
-                  size="sm"
-                  onClick={() => setPreviewDevice("desktop")}
-                >
-                  <Monitor size={14} />
-                </Button>
-                <Button
-                  variant={previewDevice === "mobile" ? "primary" : "outline"}
-                  size="sm"
-                  onClick={() => setPreviewDevice("mobile")}
-                >
-                  <Smartphone size={14} />
-                </Button>
-              </div>
+              <SecondarySwitcher
+                tabs={[
+                  { id: "site", label: t("businessSettings.site") },
+                  { id: "booking", label: t("businessSettings.booking") },
+                ]}
+                value={previewTarget}
+                onChange={setPreviewTarget}
+                label={t("businessSettings.tabPreview")}
+                className="border-none bg-transparent p-0"
+              />
+              <SecondarySwitcher
+                tabs={[
+                  { id: "desktop", label: t("businessSettings.desktop"), icon: Monitor },
+                  { id: "mobile", label: t("businessSettings.mobile"), icon: Smartphone },
+                ]}
+                value={previewDevice}
+                onChange={setPreviewDevice}
+                label={t("businessSettings.title")}
+                className="border-none bg-transparent p-0"
+              />
             </div>
             <div className="rounded-[2.5rem] border border-line bg-slate-950 p-4 min-h-[600px] flex justify-center overflow-hidden">
               <iframe
@@ -448,7 +500,7 @@ function PublicLinkCard({ title, url, qrCode, onCopy }: { title: string; url: st
         <div className="space-y-1">
           <h3 className="text-lg font-black text-content">{title}</h3>
           <p
-            className="text-[10px] font-bold text-content-secondary tabular-nums"
+            className="text-[11px] font-bold text-content-secondary tabular-nums"
             dir="ltr"
           >
             {url}
@@ -461,7 +513,7 @@ function PublicLinkCard({ title, url, qrCode, onCopy }: { title: string; url: st
 
       <div className="flex items-center gap-4 bg-sunken p-4 rounded-2xl border border-line">
         <div className="h-24 w-24 bg-white p-1 rounded-xl shrink-0">
-          <img src={qrCode} alt="QR" className="w-full h-full" />
+          <img src={qrCode} alt={t("businessSettings.qrAlt")} className="w-full h-full" />
         </div>
         <div className="space-y-2">
           <p className="text-xs font-bold text-content-secondary leading-relaxed">
@@ -470,7 +522,7 @@ function PublicLinkCard({ title, url, qrCode, onCopy }: { title: string; url: st
           <Button
             variant="outline"
             size="sm"
-            className="h-9 px-4 text-[10px]"
+            className="h-9 px-4 text-[11px]"
             onClick={() => {
               const a = document.createElement("a");
               a.href = qrCode;

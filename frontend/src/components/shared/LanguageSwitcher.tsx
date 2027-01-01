@@ -5,7 +5,7 @@ import { Languages } from "lucide-react";
 
 export default function LanguageSwitcher({ className = "" }) {
   const { loading } = useAuth();
-  const { t, i18n } = useTranslation("common");
+  const { i18n } = useTranslation("common");
   const { toggleLanguage } = usePreferences();
   const isArabic = i18n.language === "ar";
 
@@ -14,8 +14,7 @@ export default function LanguageSwitcher({ className = "" }) {
       type="button"
       disabled={loading}
       onClick={toggleLanguage}
-      className={`btn btn-secondary btn-md rounded-2xl font-black ${className}`}
-      aria-label={t(isArabic ? "switch_to_english" : "switch_to_arabic")}
+      className={`btn btn-secondary btn-md h-12 rounded-2xl font-bold ${className}`}
       dir={isArabic ? "rtl" : "ltr"}
     >
       <Languages size={16} aria-hidden="true" />

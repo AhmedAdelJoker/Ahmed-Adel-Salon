@@ -9,35 +9,43 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
+        // The filled buttons paint their OWN surface tokens, not a status
+        // colour with a literal text-white on top: a status colour is the
+        // light step (so it reads as text on the canvas), and white on that
+        // step is 2.69:1 for danger, 1.92:1 for success and 1.67:1 for
+        // warning in the dark theme. The action tokens are the steps that
+        // carry their label at AA.
         primary:
-          "bg-accent text-bg-main shadow-lg shadow-accent/10 hover:bg-accent-strong",
+          "bg-action-primary text-action-primary-content shadow-lg shadow-primary/20 hover:bg-action-primary-hover active:bg-action-primary-active",
         secondary:
           "bg-accent/10 text-accent border border-accent/20 hover:bg-accent/20",
         outline:
           "border border-line/60 bg-white/5 backdrop-blur-sm text-content hover:bg-accent/5 hover:border-accent/40",
         ghost: "text-content-secondary hover:bg-white/5 hover:text-accent",
         danger:
-          "bg-danger text-white shadow-lg shadow-danger/20 hover:opacity-90",
+          "bg-action-danger text-action-danger-content shadow-lg shadow-action-danger/20 hover:bg-action-danger-hover",
         dangerSoft:
           "bg-danger/10 text-danger hover:bg-danger/20 border border-danger/10",
         success:
-          "bg-success text-white shadow-lg shadow-success/20 hover:opacity-90",
+          "bg-action-success text-action-success-content shadow-lg shadow-action-success/20 hover:bg-action-success-hover",
         successSoft:
           "bg-success/10 text-success hover:bg-success/20 border border-success/10",
         warning:
-          "bg-warning text-white shadow-lg shadow-warning/20 hover:opacity-90",
+          "bg-action-warning text-action-warning-content shadow-lg shadow-action-warning/20 hover:bg-action-warning-hover",
         warningSoft:
           "bg-warning/10 text-warning hover:bg-warning/20 border border-warning/10",
         premium:
-          "bg-gradient-to-br from-accent via-accent-strong to-accent text-bg-main shadow-xl shadow-accent/20 border border-white/20",
-        gold: "bg-transparent text-accent border border-accent/40 hover:bg-accent hover:text-bg-main shadow-[0_0_15px_rgba(212,175,55,0.1)]",
+          "bg-gradient-to-br from-accent via-accent-strong to-accent text-primary-foreground shadow-xl shadow-accent/20 border border-white/20",
+        gold: "bg-transparent text-accent border border-accent/40 hover:bg-accent hover:text-primary-foreground shadow-[0_0_15px_rgba(212,175,55,0.1)]",
       },
       size: {
-        default: "min-h-12 px-6 py-2.5",
-        sm: "min-h-10 px-4 py-2 text-xs",
-        lg: "min-h-14 px-8 py-3 text-base",
-        xl: "min-h-16 px-10 py-3.5 text-lg",
-        icon: "h-11 w-11",
+        // Heights derive from --density-control-h (comfortable = today's
+        // scale exactly: default 3rem, sm 2.5rem, lg 3.5rem, xl 4rem).
+        default: "min-h-[var(--density-control-h)] px-6 py-2.5",
+        sm: "min-h-[calc(var(--density-control-h)_-_0.5rem)] px-4 py-2 text-xs",
+        lg: "min-h-[calc(var(--density-control-h)_+_0.5rem)] px-8 py-3 text-base",
+        xl: "min-h-[calc(var(--density-control-h)_+_1rem)] px-10 py-3.5 text-lg",
+        icon: "h-[calc(var(--density-control-h)_-_0.25rem)] w-[calc(var(--density-control-h)_-_0.25rem)]",
       },
     },
     defaultVariants: {

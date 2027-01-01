@@ -206,6 +206,7 @@
   },
   "toasts": {
     "loadFailed": "Could not load schedule",
+    "retry": "Retry",
     "undoSuccess": "Move undone successfully",
     "undoFailed": "Failed to undo move",
     "moved": "Moved appointment {{customer}}{{label}}",

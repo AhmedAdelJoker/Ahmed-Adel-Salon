@@ -6,10 +6,11 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.core.booking_status import holds_barber_time
+from app.core.clock import salon_now
 from app.models.appointment import Appointment
 from app.models.employee import Employee
-from app.models.employee_time_off import EmployeeTimeOff
 from app.models.employee_working_hour import EmployeeWorkingHour
+from app.models.leave_request import LeaveRequest
 from app.models.service import Service
 
 
@@ -33,10 +34,13 @@ def list_assignable_barbers(
         Employee.status == "active",
     )
 
+    # The HR form toggles `show_in_booking` / `show_in_pos`; the legacy
+    # `allow_*` columns were never written by any UI, so filtering on them
+    # let a barber hidden from online booking stay assignable here.
     if online_only:
-        query = query.filter(Employee.allow_online_booking == True)
+        query = query.filter(Employee.show_in_booking == True)
     if walk_in_only:
-        query = query.filter(Employee.allow_walk_in_assignment == True)
+        query = query.filter(Employee.show_in_pos == True)
 
     employees = query.order_by(Employee.display_order.asc(), Employee.id.asc()).all()
 
@@ -158,15 +162,20 @@ def _build_employee_day_schedule(
     booking_date: date,
     strict_schedule: bool,
 ) -> EmployeeDaySchedule | None:
-    off_day = (
-        db.query(EmployeeTimeOff)
+    # Approved leave blocks the day. (The legacy employee_time_off table was
+    # drained into leave_requests and dropped; checking only it left a barber
+    # on approved vacation bookable.)
+    on_leave = (
+        db.query(LeaveRequest.id)
         .filter(
-            EmployeeTimeOff.employee_id == employee.id,
-            EmployeeTimeOff.off_date == booking_date,
+            LeaveRequest.employee_id == employee.id,
+            LeaveRequest.status == "approved",
+            LeaveRequest.start_date <= booking_date,
+            LeaveRequest.end_date >= booking_date,
         )
         .first()
     )
-    if off_day:
+    if on_leave:
         return None
 
     working_hour = (
@@ -199,7 +208,8 @@ def _build_employee_day_schedule(
 
         hours_dict = normalize_working_hours(salon_hours) if salon_hours else dict(DEFAULT_FALLBACK_HOURS)
         day_name = day_key(booking_date)
-        day_config = hours_dict.get(day_name)
+        # Per-date holiday override wins over the weekday pattern.
+        day_config = (hours_dict.get("holidays") or {}).get(booking_date.isoformat()) or hours_dict.get(day_name)
 
         if not day_config or not day_config.get("is_open"):
             if strict_schedule:
@@ -347,13 +357,20 @@ def list_available_slots(
     # A slot is offered when it fits *some* barber's day, so the earliest start
     # across schedules bounds the walk and the latest close ends it. Returning
     # strings keeps this aligned with the public booking picker, which splits on
-    # ":". The admin form wants `{time, available}` and gets that shape from
-    # `scheduling_service.get_available_time_slots`.
+    # ":". The admin endpoint wraps them as `{time, available}` for the form.
     current = min(schedule.start_at for schedule in schedules)
     last_end = max(schedule.end_at for schedule in schedules)
     available_slots: list[str] = []
 
+    # Today's already-passed slots are not bookable: the save path rejects
+    # them (400), so offering them only produced a guaranteed failure.
+    now = salon_now()
+    is_today = booking_date == now.date()
+
     while current + timedelta(minutes=total_duration_minutes) <= last_end:
+        if is_today and current < now:
+            current += timedelta(minutes=slot_step_minutes)
+            continue
         if any(
             _slot_fits(
                 schedule,
@@ -375,6 +392,7 @@ def get_available_slots_for_barber(
     booking_date: date,
     strict_schedule: bool = True,
     slot_step_minutes: int = 30,
+    total_duration_minutes: int = 30,
 ) -> list[str]:
     """Get available slots for a single barber on a specific date.
     
@@ -393,11 +411,11 @@ def get_available_slots_for_barber(
     if salon_booking_window(db, booking_date) is None:
         return []
 
-    # Default to 30 minutes if no duration specified
+    # Duration comes from the caller's actual basket; 30 is only the fallback.
     return list_available_slots(
         db,
         booking_date=booking_date,
-        total_duration_minutes=30,
+        total_duration_minutes=max(int(total_duration_minutes or 30), 1),
         barbers=[barber],
         strict_schedule=strict_schedule,
         slot_step_minutes=slot_step_minutes,

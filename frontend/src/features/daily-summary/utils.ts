@@ -1,4 +1,3 @@
-import { formatCurrency } from "@/lib/core/utils";
 import { getToday, parseBackendStamp } from "@/lib/format/date";
 import type {
   DailySummaryData,
@@ -275,48 +274,62 @@ export interface DailySummaryCsvLabels {
   completed: string;
 }
 
+export interface CsvRawNumber {
+  raw: string;
+}
+
+export function csvRawNumber(value: unknown): CsvRawNumber {
+  return { raw: value === null || value === undefined ? "" : String(value) };
+}
+
+export function csvCell(value: unknown): string {
+  const isRawNumber = typeof value === "object" && value !== null && "raw" in value;
+  const raw = isRawNumber
+    ? String((value as CsvRawNumber).raw)
+    : String(value ?? "");
+  const safe = !isRawNumber && /^[\s\uFEFF]*[=+\-@]/.test(raw) ? `'${raw}` : raw;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
 /**
  * The CSV export.
  *
- * Every money cell carries the salon's currency — a bare number in a money
- * column is a figure the reader has to guess the unit of.
+ * Money cells keep the raw source precision, without display rounding, grouping
+ * or currency labels. The derived net profit still uses the shared calculation.
  */
 export function buildDailySummaryCsv(
   data: DailySummaryData,
   labels: DailySummaryCsvLabels,
 ): string {
+  const rawNumber = csvRawNumber;
   const L = labels;
   const headers = L.headers;
-  const lines: (string | number)[][] = [
+  const lines: unknown[][] = [
     [L.date, data.date, ""],
-    [L.revenue, "", formatCurrency(calcDaySales(data))],
+    [L.revenue, "", rawNumber(data.summary.total_sales)],
     [L.invoices, "", data.summary.invoice_count],
-    [L.expenses, "", formatCurrency(data.summary.total_expenses)],
+    [L.expenses, "", rawNumber(data.summary.total_expenses)],
     [L.shifts, "", data.summary.shift_count],
-    [L.netProfit, "", formatCurrency(calcNetProfit(data))],
+    [L.netProfit, "", rawNumber(calcNetProfit(data))],
     [],
     [L.shiftSingular, "", ""],
     ...data.shifts.map((s) => [
       getShiftDisplayName(s, L.shiftNameFallback(s.id)),
       s.status === "open" ? L.active : L.completed,
       L.shiftSalesLine(
-        formatCurrency(s.total_sales),
+        String(s.total_sales ?? ""),
         Number(s.invoice_count || 0),
       ),
     ]),
     [],
     [L.shiftPlural, "", ""],
-    ...(data.expenses.map((e: DailySummaryExpense) => [
+    ...data.expenses.map((e: DailySummaryExpense) => [
       e.description || L.expenseFallback,
       e.category || "",
-      formatCurrency(e.amount),
-    ]) as (string | number)[][]),
+      rawNumber(e.amount),
+    ]),
   ];
-  const escape = (cell: unknown) =>
-    `"${String(cell ?? "").replace(/"/g, '""')}"`;
-  return [headers.join(","), ...lines.map((r) => r.map(escape).join(","))].join(
-    "\n",
-  );
+  return [headers, ...lines].map((row) => row.map(csvCell).join(",")).join("\n");
 }
 
 export function downloadCsv(filename: string, csv: string) {

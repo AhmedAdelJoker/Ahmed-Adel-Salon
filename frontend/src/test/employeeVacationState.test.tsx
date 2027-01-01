@@ -8,6 +8,8 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import api from "@/services/api";
 import { EmployeeTable, useHrData } from "@/features/hr";
 
@@ -15,13 +17,27 @@ vi.mock("@/context/UIContext", () => ({
   useUI: () => ({ openEmployeeQuickView: vi.fn() }),
 }));
 
+// useHrData is React Query-backed since the RQ migration; rendering it
+// without a QueryClientProvider throws "No QueryClient set".
+const withQueryClient = ({ children }: { children: ReactNode }) => (
+  <QueryClientProvider
+    client={
+      new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    }
+  >
+    {children}
+  </QueryClientProvider>
+);
+
 /**
- * "On vacation" is not "suspended" and not "archived".
+ * "Suspended" is an administrative state — not archived.
  *
- * The employee stays in the team list with a في إجازة badge, the trash-style
- * action toggles the vacation instead of deleting, and a separate archive
- * action exists for someone who actually left. The list still drops leavers —
- * they live in the archive.
+ * The employee stays in the team list with the on-leave badge
+ * (hr.statusSuspended displays as "في إجازة"), the trash-style action
+ * returns them to work instead of deleting, and a separate archive action
+ * exists for someone who actually left. Official leave is still counted
+ * from approved leave requests (onLeaveToday), never from this status.
+ * The list still drops leavers — they live in the archive.
  */
 const suspendedEmployee = {
   id: 2,
@@ -48,10 +64,11 @@ const renderTable = (overrides: {
     </MemoryRouter>,
   );
 
-describe("the vacation state in the team list", () => {
-  it("shows a في إجازة badge instead of the old معلّق wording", () => {
+describe("the suspended state in the team list", () => {
+  it("shows the on-leave badge for suspended, never the old معلّق label", () => {
     renderTable({});
     expect(screen.queryByText("معلّق")).toBeNull();
+    expect(screen.queryByText("موقوف")).toBeNull();
     expect(screen.getAllByText("في إجازة").length).toBeGreaterThan(0);
   });
 
@@ -75,7 +92,7 @@ describe("useHrData keeps the team honest", () => {
     vi.clearAllMocks();
   });
 
-  it("keeps employees on vacation in the list and leaves leavers out", async () => {
+  it("keeps suspended employees in the list and leaves leavers out", async () => {
     api.get = vi.fn().mockImplementation((url: string) =>
       Promise.resolve(
         url === "/employees"
@@ -89,7 +106,7 @@ describe("useHrData keeps the team honest", () => {
                 },
                 {
                   id: 2,
-                  full_name: "في إجازة",
+                  full_name: "شخص موقوف",
                   status: "suspended",
                   phone_primary: "01000000002",
                 },
@@ -106,10 +123,12 @@ describe("useHrData keeps the team honest", () => {
       ),
     );
 
-    const { result } = renderHook(() => useHrData());
+    const { result } = renderHook(() => useHrData(), {
+      wrapper: withQueryClient,
+    });
     await waitFor(() => expect(result.current.loading).toBe(false));
 
     const names = result.current.filteredEmployees.map((e) => e.fullName);
-    expect(names).toEqual(["نشط", "في إجازة"]);
+    expect(names).toEqual(["نشط", "شخص موقوف"]);
   });
 });

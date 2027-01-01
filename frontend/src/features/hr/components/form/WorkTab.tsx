@@ -118,7 +118,7 @@ export default function WorkTab({
                   a silent data loss.
                 */}
                 {hiddenSteps.length > 0 && (
-                  <p className="mt-2 flex items-start gap-1.5 text-[10px] font-bold leading-relaxed text-content-secondary">
+                  <p className="mt-2 flex items-start gap-1.5 text-xs font-bold leading-relaxed text-content-secondary">
                     <Info size={12} className="mt-0.5 shrink-0" />
                     <span>
                       {t("hr.hiddenStepsNote")}{" "}

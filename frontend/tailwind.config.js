@@ -94,6 +94,9 @@ export default {
           900: 'var(--accent-900)',
           950: 'var(--accent-950)',
           DEFAULT: 'var(--accent-500)',
+          // `*-soft` utilities (`bg-accent-soft`, …) are used across the app;
+          // without this alias they generated nothing and painted transparent.
+          soft: 'var(--accent-soft)',
         },
         zinc: {
           50: 'var(--zinc-50)',
@@ -111,30 +114,35 @@ export default {
         success: {
           DEFAULT: 'var(--status-success)',
           bg: 'var(--status-success-bg)',
+          soft: 'var(--status-success-bg)',
           content: 'var(--status-success-content)',
           line: 'var(--status-success-line)',
         },
         warning: {
           DEFAULT: 'var(--status-warning)',
           bg: 'var(--status-warning-bg)',
+          soft: 'var(--status-warning-bg)',
           content: 'var(--status-warning-content)',
           line: 'var(--status-warning-line)',
         },
         danger: {
           DEFAULT: 'var(--status-danger)',
           bg: 'var(--status-danger-bg)',
+          soft: 'var(--status-danger-bg)',
           content: 'var(--status-danger-content)',
           line: 'var(--status-danger-line)',
         },
         info: {
           DEFAULT: 'var(--status-info)',
           bg: 'var(--status-info-bg)',
+          soft: 'var(--status-info-bg)',
           content: 'var(--status-info-content)',
           line: 'var(--status-info-line)',
         },
         neutral: {
           DEFAULT: 'var(--status-neutral)',
           bg: 'var(--status-neutral-bg)',
+          soft: 'var(--status-neutral-bg)',
           content: 'var(--status-neutral-content)',
           line: 'var(--status-neutral-line)',
         },
@@ -176,6 +184,12 @@ export default {
 
         // -- 3. v1 names, kept alive for the 365 unmigrated files -----
         background: 'var(--bg-main)',
+        // Doubled `bg-bg-*` stacks the `bg-` utility prefix on these aliases.
+        // The classes are in use (header, sidebar, login, inputs) and
+        // generated nothing while the names were undeclared here.
+        'bg-main': 'var(--bg-main)',
+        'bg-card': 'var(--bg-card)',
+        'bg-soft': 'var(--bg-soft)',
         foreground: 'var(--text-main)',
         card: 'var(--bg-card)',
         soft: 'var(--bg-soft)',
@@ -191,6 +205,29 @@ export default {
           strong: 'var(--primary-strong)',
           muted: 'var(--primary-muted)',
           foreground: 'var(--primary-foreground)',
+        },
+
+        // The FILLED button surfaces. These are separate from the status
+        // colours on purpose: a status colour is also used as text on the
+        // canvas, where the light step is the one that reads, while a filled
+        // button needs the step that carries its own label at AA. Exposing
+        // them is what lets the buttons be measured and fixed instead of
+        // being painted with a literal text-white over a colour that never
+        // carried white.
+        action: {
+          primary: 'var(--action-primary)',
+          'primary-hover': 'var(--action-primary-hover)',
+          'primary-active': 'var(--action-primary-active)',
+          'primary-content': 'var(--action-primary-content)',
+          danger: 'var(--action-danger)',
+          'danger-hover': 'var(--action-danger-hover)',
+          'danger-content': 'var(--action-danger-content)',
+          success: 'var(--action-success)',
+          'success-hover': 'var(--action-success-hover)',
+          'success-content': 'var(--action-success-content)',
+          warning: 'var(--action-warning)',
+          'warning-hover': 'var(--action-warning-hover)',
+          'warning-content': 'var(--action-warning-content)',
         },
         secondary: {
           DEFAULT: 'var(--secondary)',

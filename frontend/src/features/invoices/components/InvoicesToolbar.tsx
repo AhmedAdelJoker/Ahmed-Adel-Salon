@@ -42,6 +42,7 @@ import type { DateRange, TimePreset } from "@/features/invoices/hooks/useInvoice
 const PRESETS: { key: Exclude<TimePreset, "custom">; labelKey: string }[] = [
   { key: "today", labelKey: "presetToday" },
   { key: "week", labelKey: "presetWeek" },
+  { key: "last30", labelKey: "presetLast30" },
   { key: "month", labelKey: "presetMonth" },
   { key: "last_month", labelKey: "presetLastMonth" },
 ];
@@ -305,7 +306,10 @@ export function InvoicesToolbar({
               setCurrentPage(1);
             }}
           >
-            <SelectTrigger className="h-10 w-[150px] rounded-xl font-bold xl:h-11">
+            <SelectTrigger
+              className="h-10 w-[150px] rounded-xl font-bold xl:h-11"
+              aria-label={t("toolbar.paymentFilter")}
+            >
               <SelectValue placeholder={t("toolbar.allPayments")} />
             </SelectTrigger>
             <SelectContent>
@@ -325,7 +329,10 @@ export function InvoicesToolbar({
               setCurrentPage(1);
             }}
           >
-            <SelectTrigger className="h-10 w-[125px] rounded-xl font-bold xl:h-11">
+            <SelectTrigger
+              className="h-10 w-[125px] rounded-xl font-bold xl:h-11"
+              aria-label={t("toolbar.statusFilter")}
+            >
               <SelectValue placeholder={t("statuses.all")} />
             </SelectTrigger>
             <SelectContent>
@@ -427,7 +434,10 @@ export function InvoicesToolbar({
               setCurrentPage(1);
             }}
           >
-            <SelectTrigger className="h-10 w-full rounded-xl font-bold">
+            <SelectTrigger
+              className="h-10 w-full rounded-xl font-bold"
+              aria-label={t("toolbar.paymentFilter")}
+            >
               <SelectValue placeholder={t("toolbar.allPayments")} />
             </SelectTrigger>
             <SelectContent>
@@ -446,7 +456,10 @@ export function InvoicesToolbar({
               setCurrentPage(1);
             }}
           >
-            <SelectTrigger className="h-10 w-full rounded-xl font-bold">
+            <SelectTrigger
+              className="h-10 w-full rounded-xl font-bold"
+              aria-label={t("toolbar.statusFilter")}
+            >
               <SelectValue placeholder={t("statuses.all")} />
             </SelectTrigger>
             <SelectContent>

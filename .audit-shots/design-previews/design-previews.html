@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<title>Design Previews — cashier / accountant / activity-logs</title>
+<style>
+  :root{
+    --bg:#f5f6fa; --card:#ffffff; --ink:#0f172a; --muted:#6b7280; --line:#e5e7eb;
+    --brand:#0e7490; --brand-soft:#e0f2fe; --violet:#7c3aed; --violet-soft:#ede9fe;
+    --ok:#059669; --ok-soft:#d1fae5; --warn:#b45309; --warn-soft:#fef3c7; --bad:#dc2626; --bad-soft:#fee2e2;
+    --shadow:0 1px 2px rgba(15,23,42,.06),0 8px 24px -12px rgba(15,23,42,.18);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#dfe3ea;font-family:"Segoe UI",Tahoma,Arial,sans-serif;color:var(--ink)}
+  .sheet{width:1440px;margin:0 auto;padding:28px 32px 32px;background:var(--bg);position:relative}
+  .tag{display:inline-block;font-size:11px;letter-spacing:.4px;background:#0f172a;color:#fff;border-radius:999px;padding:3px 10px;margin-bottom:10px}
+  .note{font-size:10px;color:var(--muted);margin:0 0 12px}
+  h1{margin:0;font-size:22px;font-weight:700}
+  h2{margin:0;font-size:15px}
+  h3{margin:0;font-size:13px}
+  p{margin:2px 0 0;font-size:12px;color:var(--muted)}
+  .page-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px}
+  .actions{display:flex;gap:8px;align-items:center}
+  .btn{font:inherit;font-size:12px;border-radius:8px;padding:7px 12px;border:1px solid var(--brand);background:var(--brand);color:#fff;cursor:default}
+  .btn.ghost{background:#fff;color:var(--ink);border-color:var(--line)}
+  .chip{font-size:11px;border-radius:999px;padding:4px 10px;border:1px solid var(--line);background:#fff;color:var(--muted);white-space:nowrap}
+  .chip.ok{background:var(--ok-soft);color:#065f46;border-color:transparent}
+  .chip.bad{background:var(--bad-soft);color:#991b1b;border-color:transparent}
+  .chip.warn{background:var(--warn-soft);color:#92400e;border-color:transparent}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+  .kpi .l{font-size:11px;color:var(--muted)}
+  .kpi .v{font-size:20px;font-weight:700;margin-top:4px;font-variant-numeric:tabular-nums}
+  .kpi .v small{font-size:11px;font-weight:400;color:var(--muted)}
+  .kpi .d{font-size:10px;margin-top:2px}
+  .up{color:var(--ok)} .down{color:var(--bad)}
+  .split{display:grid;grid-template-columns:2.3fr 1fr;gap:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;box-shadow:var(--shadow)}
+  .card + .card{margin-top:12px}
+  .toolbar{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+  .input{flex:1;border:1px solid var(--line);border-radius:8px;padding:7px 10px;font:inherit;font-size:12px;color:var(--muted);background:#fff}
+  .select{border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:12px;color:var(--muted);background:#fff;white-space:nowrap}
+  table{width:100%;border-collapse:collapse;font-size:12px}
+  th{font-size:11px;color:var(--muted);font-weight:600;text-align:right;padding:8px 8px;border-bottom:1px solid var(--line);background:#fafbfc}
+  td{padding:9px 8px;border-bottom:1px solid #f1f3f6;vertical-align:middle;font-variant-numeric:tabular-nums}
+  tr.void td{background:#fff7f7;color:#9ca3af}
+  .num{font-variant-numeric:tabular-nums}
+  .row-actions{display:flex;gap:4px}
+  .mini{font-size:10px;border:1px solid var(--line);border-radius:6px;background:#fff;padding:3px 7px;color:var(--ink)}
+  .mini.dis{color:#cbd5e1;border-color:#eef1f5}
+  .pager{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:11px;color:var(--muted)}
+  .pages{display:flex;gap:4px}
+  .pg{border:1px solid var(--line);border-radius:6px;padding:3px 8px;background:#fff}
+  .pg.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+  .rail .row{display:flex;justify-content:space-between;font-size:12px;padding:6px 0;border-bottom:1px dashed #eef1f5}
+  .rail .row:last-child{border:0}
+  .big{font-size:26px;font-weight:800;margin:6px 0}
+  .stock{display:flex;justify-content:space-between;font-size:12px;padding:6px 0}
+  .stock b{color:var(--warn)}
+  .quick{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+  .quick span{border:1px solid var(--line);border-radius:8px;padding:8px;font-size:11px;text-align:center;background:#fafbfc}
+  .statusbar{display:flex;gap:14px;font-size:10px;color:var(--muted);margin-top:12px}
+  /* Design B */
+  .b .hero{border-radius:18px;background:linear-gradient(120deg,#0f172a 0%,#134e4a 55%,#0e7490 100%);color:#fff;padding:26px 28px;display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;box-shadow:var(--shadow)}
+  .b .hero h1{font-size:26px}
+  .b .hero p{color:#cbd5e1;font-size:12px}
+  .b .hero .btn{background:#fff;color:#0f172a;border-color:#fff;padding:10px 18px;font-size:13px;border-radius:10px}
+  .b .kpi{border-radius:14px;border:0;box-shadow:var(--shadow);padding:14px}
+  .b .spark{height:26px;margin-top:8px}
+  .b .split{grid-template-columns:1.9fr 1fr}
+  .b .card{border-radius:14px;border:0;box-shadow:var(--shadow)}
+  .b .task{display:flex;gap:10px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:12px;margin-top:8px;font-size:12px}
+  .b .dot{width:8px;height:8px;border-radius:50%;background:var(--brand);flex:none}
+  .b .dot.w{background:var(--warn)} .b .dot.r{background:var(--bad)}
+  .b .inv{border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:8px;display:flex;justify-content:space-between;align-items:center;font-size:12px}
+  .b .inv.void{opacity:.55;border-style:dashed}
+  .b .ring{width:120px;height:120px;border-radius:50%;background:conic-gradient(var(--brand) 0 72%,#fde68a 72% 100%);display:grid;place-items:center;margin:10px auto}
+  .b .ring > div{width:86px;height:86px;border-radius:50%;background:#fff;display:grid;place-items:center;font-weight:800;font-size:18px}
+  /* Accountant */
+  .period{display:flex;gap:8px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:12px;margin-bottom:10px;flex-wrap:wrap}
+  .recon{display:flex;gap:10px;align-items:center;background:var(--warn-soft);color:#92400e;border-radius:10px;padding:9px 14px;font-size:12px;margin-bottom:12px}
+  .recon b{font-variant-numeric:tabular-nums}
+  .grid3{display:grid;grid-template-columns:2fr 1fr;gap:14px}
+  .area{width:100%;height:220px}
+  .donut{width:150px;height:150px;border-radius:50%;background:conic-gradient(var(--brand) 0 72%,#fde68a 72% 100%);display:grid;place-items:center;margin:12px auto}
+  .donut > div{width:108px;height:108px;border-radius:50%;background:#fff;display:grid;place-items:center;text-align:center;font-size:11px;color:var(--muted)}
+  .donut b{display:block;font-size:20px;color:var(--ink)}
+  .legend{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:6px}
+  .sw{display:inline-block;width:8px;height:8px;border-radius:2px;margin-left:5px;vertical-align:1px}
+  .links{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+  .links span{border:1px solid var(--line);background:#fafbfc;border-radius:999px;padding:5px 11px;font-size:11px}
+  .b-fin .hero2{border-radius:18px;background:linear-gradient(120deg,#111827,#4c1d95 60%,#7c3aed);color:#fff;padding:24px 28px;margin-bottom:16px;box-shadow:var(--shadow)}
+  .b-fin .hero2 .big{font-size:40px;margin:4px 0 2px}
+  .b-fin .hero2 p{color:#ddd6fe}
+  .b-fin .insight{border:1px solid var(--violet-soft);background:#faf5ff;border-radius:14px;padding:12px;font-size:12px;margin-top:10px;color:#4c1d95}
+  .pillrow{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .pillrow span{border-radius:999px;padding:5px 10px;font-size:11px;background:#f3f4f6;color:#374151}
+  /* Logs */
+  .filters{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:10px}
+  .frow{display:flex;gap:8px;align-items:center}
+  .frow + .frow{margin-top:8px}
+  .chips{display:flex;gap:6px;margin:8px 0}
+  .chipx{background:var(--brand-soft);color:#0e7490;border-radius:999px;padding:3px 10px;font-size:11px}
+  .daysep td{background:#f8fafc;font-size:10px;color:var(--muted);font-weight:700;letter-spacing:.3px}
+  .ua{font-size:10px;color:#9ca3af;direction:ltr;text-align:right}
+  .b-logs .cmd{display:flex;gap:10px;align-items:center;background:#fff;border-radius:14px;padding:12px 16px;box-shadow:var(--shadow);margin-bottom:12px}
+  .b-logs .cmd .input{border:0;font-size:14px}
+  .b-logs .presets{display:flex;gap:6px}
+  .b-logs .presets span{border-radius:999px;padding:5px 11px;font-size:11px;background:#eef2f7;color:#374151}
+  .b-logs .presets span.on{background:#0f172a;color:#fff}
+  .tl{list-style:none;margin:0;padding:0}
+  .tl li{display:flex;gap:10px;padding:9px 4px;border-bottom:1px dashed #eef1f5;font-size:12px;align-items:flex-start}
+  .tl .ic{width:22px;height:22px;border-radius:50%;background:var(--brand-soft);color:#0e7490;display:grid;place-items:center;font-size:9px;flex:none}
+  .tl .ic.r{background:var(--bad-soft);color:#991b1b} .tl .ic.w{background:var(--warn-soft);color:#92400e}
+  .tl time{font-size:10px;color:var(--muted);display:block}
+  .detail dt{font-size:10px;color:var(--muted);margin-top:8px} .detail dd{margin:1px 0 0;font-size:12px}
+  .diff{background:#0f172a;color:#e2e8f0;border-radius:8px;padding:8px;font-size:10px;direction:ltr;text-align:left;margin-top:6px}
+  .diff .ok{color:#6ee7b7} .diff .no{color:#fca5a5}
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════ 1 · CASHIER · DESIGN A ══════════════════════════ -->
+<section class="sheet a" id="cashier-a">
+  <span class="tag">Design A · Enterprise Professional</span> <span class="chip">معاينة تصميم — بيانات توضيحية</span>
+  <p class="note">/cashier — Level 2 UX Redesign · جدول أولًا، كثافة مدروسة، إجراءات سياقية</p>
+  <div class="page-head">
+    <div><h1>لوحة الكاشير</h1><p>الثلاثاء، 16 ديسمبر 2026 · مرحبًا أحمد</p></div>
+    <div class="actions">
+      <span class="chip ok">● وردية #1234 مفتوحة · 09:00</span>
+      <span class="chip">آخر تحديث 10:50</span>
+      <span class="chip warn">طابور دون اتصال: 2</span>
+      <button class="btn ghost">تحديث</button>
+      <button class="btn">طباعة آخر إيصال</button>
+    </div>
+  </div>
+  <div class="kpis">
+    <div class="kpi"><div class="l">مبيعات اليوم</div><div class="v">1,250 <small>ج.م</small></div><div class="d up">▲ 3 فواتير</div></div>
+    <div class="kpi"><div class="l">مصاريف اليوم</div><div class="v">310 <small>ج.م</small></div><div class="d"><span class="chip warn" style="padding:1px 6px;font-size:9px">2 قيد</span></div></div>
+    <div class="kpi"><div class="l">الموظفون الحاضرون</div><div class="v">6</div><div class="d">من 8 مسجلين</div></div>
+    <div class="kpi"><div class="l">بانتظار الخدمة</div><div class="v">2</div><div class="d">في الصالة</div></div>
+    <div class="kpi"><div class="l">الحجوزات</div><div class="v">9</div><div class="d">1 لم يصل</div></div>
+    <div class="kpi"><div class="l">الفواتير</div><div class="v">12</div><div class="d">1 مسودة · 1 ملغاة</div></div>
+    <div class="kpi"><div class="l">إلغاءات اليوم</div><div class="v">1</div><div class="d down">▲ عن أمس</div></div>
+    <div class="kpi"><div class="l">معدل الإلغاء</div><div class="v">8%</div><div class="d">مقابل 5% أمس</div></div>
+  </div>
+
+  <div class="split">
+    <div class="card">
+      <div class="toolbar">
+        <input class="input" placeholder="بحث برقم الفاتورة أو العميل…" />
+        <span class="select">الحالة: الكل ▾</span>
+        <span class="select">الدفع: الكل ▾</span>
+        <span class="select">الفترة: اليوم ▾</span>
+        <button class="btn ghost">الأرشيف</button>
+      </div>
+      <table>
+        <thead><tr><th>الوقت</th><th>رقم الفاتورة</th><th>العميل</th><th>الحلاق</th><th>القيمة</th><th>الحالة</th><th>الدفع</th><th>إجراءات</th></tr></thead>
+        <tbody>
+          <tr><td>10:45</td><td class="num">INV-2041</td><td>منى س.</td><td>هدى</td><td class="num">120.00</td><td><span class="chip ok">مدفوعة</span></td><td>شبكة</td>
+            <td><div class="row-actions"><button class="mini">عرض</button><button class="mini">طباعة</button><button class="mini">تعديل</button></div></td></tr>
+          <tr class="void"><td>10:21</td><td class="num">INV-2040</td><td>أحمد م.</td><td>سامي</td><td class="num">350.00</td><td><span class="chip bad">ملغاة</span></td><td>نقد</td>
+            <td><div class="row-actions"><button class="mini">عرض</button><button class="mini dis">طباعة</button><button class="mini dis">تعديل</button></div></td></tr>
+          <tr><td>10:12</td><td class="num">INV-2039</td><td>سارة ع.</td><td>ليلى</td><td class="num">210.00</td><td><span class="chip warn">مسودة</span></td><td>—</td>
+            <td><div class="row-actions"><button class="mini">عرض</button><button class="mini">متابعة</button><button class="mini dis">تعديل</button></div></td></tr>
+          <tr><td>09:58</td><td class="num">INV-2038</td><td>خالد ف.</td><td>سامي</td><td class="num">95.00</td><td><span class="chip ok">مدفوعة</span></td><td>نقد</td>
+            <td><div class="row-actions"><button class="mini">عرض</button><button class="mini">طباعة</button><button class="mini">تعديل</button></div></td></tr>
+          <tr><td>09:41</td><td class="num">INV-2037</td><td>عميل نقدي</td><td>هدى</td><td class="num">60.00</td><td><span class="chip ok">مدفوعة</span></td><td>محفظة</td>
+            <td><div class="row-actions"><button class="mini">عرض</button><button class="mini">طباعة</button><button class="mini">تعديل</button></div></td></tr>
+        </tbody>
+      </table>
+      <div class="pager">
+        <span>عرض 1–5 من 12 فاتورة (من الخادم)</span>
+        <div class="pages"><span class="pg">‹</span><span class="pg on">1</span><span class="pg">2</span><span class="pg">3</span><span class="pg">›</span></div>
+      </div>
+    </div>
+
+    <div class="rail">
+      <div class="card">
+        <h3>تحصيل اليوم</h3>
+        <div class="big">1,250 ج.م</div>
+        <p>إجمالي النقدية والشبكة والمحفظة</p>
+        <div class="row"><span>الفواتير المدفوعة</span><b>10</b></div>
+        <div class="row"><span>العملاء</span><b>8</b></div>
+        <div class="row"><span>الوردية</span><b>#1234</b></div>
+        <div class="row"><span>الدرج: المتوقع / الفعلي</span><b>980.00 / 975.00</b></div>
+        <div style="margin-top:10px"><button class="btn ghost" style="width:100%">تسوية الدرج</button></div>
+      </div>
+      <div class="card">
+        <h3>تنبيه المخزون</h3>
+        <div class="stock"><span>شامبو أركان</span><b>2 متبقي</b></div>
+        <div class="stock"><span>بلسم للشعر</span><b>3 متبقي</b></div>
+        <div class="stock"><span>مناديل</span><b>5 متبقي</b></div>
+        <div style="margin-top:8px"><button class="btn ghost" style="width:100%">مراجعة المخزن</button></div>
+      </div>
+      <div class="card">
+        <h3>إجراءات سريعة</h3>
+        <div class="quick"><span>نقطة البيع</span><span>حجز جديد</span><span>العملاء</span><span>المخزن</span><span>المصروفات</span><span>المواعيد</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="statusbar"><span>آخر تحديث 10:50</span><span>البيانات حية من نقطة الحصول</span><span>وضع الاتصال: مستقر</span><span>v3.1</span></div>
+</section>
+
+<!-- ══════════════════════════ 2 · CASHIER · DESIGN B ══════════════════════════ -->
+<section class="sheet b" id="cashier-b">
+  <span class="tag" style="background:#7c3aed">Design B · Modern Premium 2026</span> <span class="chip">معاينة تصميم — بيانات توضيحية</span>
+  <p class="note">/cashier — بداية وردية (حالة أول تشغيل): تركيز على «ما التالي؟»</p>
+  <div class="hero">
+    <div>
+      <h1>مساء الخير، أحمد 👋</h1>
+      <p>الثلاثاء 16 ديسمبر · لديك 3 مهام قبل بدء الوردية</p>
+    </div>
+    <div class="actions">
+      <span class="chip" style="background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.25)">الوردية مغلقة</span>
+      <button class="btn">بدء وردية العمل ←</button>
+    </div>
+  </div>
+  <div class="kpis">
+    <div class="kpi"><div class="l">مبيعات اليوم</div><div class="v">1,250 <small>ج.م</small></div>
+      <svg class="spark" viewBox="0 0 100 26" preserveAspectRatio="none"><polyline points="0,20 14,17 28,18 42,12 56,14 70,8 84,9 100,5" fill="none" stroke="#0e7490" stroke-width="2"/></svg></div>
+    <div class="kpi"><div class="l">الحجوزات</div><div class="v">9</div><p>3 قادمة خلال الساعة</p></div>
+    <div class="kpi"><div class="l">بانتظار الدفع</div><div class="v">2</div><p>فاتورتان مفتوحتان</p></div>
+    <div class="kpi"><div class="l">معدل الإلغاء</div><div class="v">8%</div><p class="down">▲ 3 عن أمس</p></div>
+  </div>
+  <div class="split">
+    <div>
+      <div class="card">
+        <h2>مهام اليوم</h2>
+        <div class="task"><span class="dot w"></span><div><b>فاتورتان بانتظار الدفع</b><p>INV-2039 مسودة · INV-2038 نقد</p></div></div>
+        <div class="task"><span class="dot"></span><div><b>حجز 11:00 لم يؤكَّد بعد</b><p>منى س. · حلاقة وتصفيف</p></div></div>
+        <div class="task"><span class="dot r"></span><div><b>طلب تعديل معلّق على INV-2040</b><p>بانتظار اعتماد المدير · لا يمكن إرسال ثانٍ</p></div></div>
+      </div>
+      <div class="card">
+        <h2>فواتير اليوم</h2>
+        <div class="inv"><div><b>INV-2041</b><p>منى س. · 10:45 · شبكة</p></div><div style="display:flex;gap:8px;align-items:center"><b>120.00</b><span class="chip ok">مدفوعة</span><button class="mini">عرض</button></div></div>
+        <div class="inv void"><div><b>INV-2040</b><p>أحمد م. · 10:21 · نقد</p></div><div style="display:flex;gap:8px;align-items:center"><b>350.00</b><span class="chip bad">ملغاة</span><button class="mini dis">معاينة</button></div></div>
+        <div class="inv"><div><b>INV-2039</b><p>سارة ع. · 10:12 · مسودة</p></div><div style="display:flex;gap:8px;align-items:center"><b>210.00</b><span class="chip warn">مسودة</span><button class="mini">متابعة</button></div></div>
+      </div>
+    </div>
+    <div>
+      <div class="card">
+        <h2>تحصيل اليوم</h2>
+        <div class="ring"><div>1,250</div></div>
+        <div class="legend"><span>محصّل 1,250</span><span>معلق 300</span></div>
+        <div class="legend"><span>الهدف اليومي</span><span>1,500 ج.م</span></div>
+      </div>
+      <div class="card">
+        <h2>اختصارات</h2>
+        <div class="quick"><span>نقطة البيع</span><span>حجز جديد</span><span>العملاء</span><span>المخزن</span><span>المصروفات</span><span>المواعيد</span></div>
+      </div>
+      <div class="card">
+        <h2>تنبيهات</h2>
+        <div class="stock"><span>شامبو أركان</span><b>2 متبقي</b></div>
+        <div class="stock"><span>بلسم للشعر</span><b>3 متبقي</b></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════════ 3 · ACCOUNTANT · DESIGN A ══════════════════════════ -->
+<section class="sheet a" id="accountant-a">
+  <span class="tag">Design A · Enterprise Professional</span> <span class="chip">معاينة تصميم — بيانات توضيحية</span>
+  <p class="note">/accountant — Level 2 · رقم واحد موقّع المصدر، مطابقة مع التقارير المالية</p>
+  <div class="page-head">
+    <div><h1>المركز المالي</h1><p>مطابقة الفترة والتدفقات قبل أي قرار</p></div>
+    <div class="actions"><button class="btn ghost">تصدير CSV</button><button class="btn ghost">تحديث الأرقام</button></div>
+  </div>
+  <div class="period">
+    <b>الفترة:</b><span class="select">الشهر ▾</span>
+    <span class="num">2026-12-01 → 2026-12-16</span>
+    <span class="chip">مقارنة بالفترة السابقة ✓</span>
+    <span class="chip">قوائم محفوظة ▾</span>
+    <span style="margin-right:auto" class="chip">قاعدة اليوم المحلي: Africa/Cairo</span>
+  </div>
+  <div class="recon">⚠ <b>فرق 123.45 ج.م</b> بين صافي هذه الصفحة والتقارير المالية (الضريبة: شامل هنا، غير شامل هناك) <button class="mini" style="margin-right:auto">عرض التفاصيل</button></div>
+
+  <div class="kpis" style="grid-template-columns:repeat(3,1fr)">
+    <div class="kpi"><div class="l">الإيرادات (شامل الضريبة)</div><div class="v">18,400 <small>ج.م</small></div><div class="d up">▲ 12.4% عن الفترة السابقة</div></div>
+    <div class="kpi"><div class="l">المصروفات المعتمدة</div><div class="v">6,250 <small>ج.م</small></div><div class="d down">▲ 4.1%</div></div>
+    <div class="kpi"><div class="l">صافي الربح</div><div class="v">12,150 <small>ج.م</small></div><div class="d">هامش 66%</div></div>
+    <div class="kpi"><div class="l">متوسط الفاتورة</div><div class="v">448 <small>ج.م</small></div><div class="d">41 فاتورة</div></div>
+    <div class="kpi"><div class="l">الإيراد المعلق</div><div class="v">1,200 <small>ج.م</small></div><div class="d">دفعات زائدة: 0</div></div>
+    <div class="kpi"><div class="l">النمو الشهري</div><div class="v">+12.4%</div><div class="d">مقابل الشهر الماضي حتى نفس اليوم</div></div>
+  </div>
+
+  <div class="grid3">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center"><h2>منحنى الإيراد والمصروف</h2><span class="chip">الفترة المختارة</span></div>
+      <svg class="area" viewBox="0 0 600 200" preserveAspectRatio="none">
+        <defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0e7490" stop-opacity=".35"/><stop offset="1" stop-color="#0e7490" stop-opacity="0"/></linearGradient></defs>
+        <g stroke="#eef1f5"><line x1="0" y1="50" x2="600" y2="50"/><line x1="0" y1="100" x2="600" y2="100"/><line x1="0" y1="150" x2="600" y2="150"/></g>
+        <path d="M0,150 C60,140 90,120 150,128 C210,136 240,90 300,96 C360,102 390,60 450,66 C510,72 540,40 600,30 L600,200 L0,200 Z" fill="url(#g1)"/>
+        <path d="M0,150 C60,140 90,120 150,128 C210,136 240,90 300,96 C360,102 390,60 450,66 C510,72 540,40 600,30" fill="none" stroke="#0e7490" stroke-width="2.5"/>
+        <path d="M0,170 C60,168 90,160 150,164 C210,168 240,150 300,154 C360,158 390,146 450,148 C510,150 540,138 600,136" fill="none" stroke="#b45309" stroke-width="2" stroke-dasharray="4 4"/>
+      </svg>
+      <div class="legend"><span><i class="sw" style="background:#0e7490"></i>الإيراد</span><span><i class="sw" style="background:#b45309"></i>المصروف</span><span>نطاق: الشهر المختار</span></div>
+    </div>
+    <div>
+      <div class="card">
+        <h2>كفاءة التحصيل</h2>
+        <div class="donut"><div><b>72%</b>محصل من إيراد الفترة</div></div>
+        <div class="legend"><span>محصل 13,248</span><span>معلق 5,152</span></div>
+        <div class="legend"><span>دفعات زائدة</span><span>0.00</span></div>
+      </div>
+      <div class="card">
+        <h2>مصاريف تحت المراجعة</h2>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px"><b class="num">500.00 ج.م</b><span class="chip warn">3 قيود</span></div>
+        <p>غير محسوبة في صافي الربح أعلاه</p>
+        <button class="btn ghost" style="width:100%;margin-top:8px">مركز الموافقات</button>
+      </div>
+    </div>
+  </div>
+  <div class="links"><span>التقارير المالية</span><span>الرواتب</span><span>خزينة المحل</span><span>المصروفات</span><span>الحضور</span><span>تسوية الدرج</span></div>
+</section>
+
+<!-- ══════════════════════════ 4 · ACCOUNTANT · DESIGN B ══════════════════════════ -->
+<section class="sheet b b-fin" id="accountant-b">
+  <span class="tag" style="background:#7c3aed">Design B · Modern Premium 2026</span> <span class="chip">معاينة تصميم — بيانات توضيحية</span>
+  <p class="note">/accountant — نظرة تنفيذية: الصافي أولًا، ثم التفاصيل</p>
+  <div class="hero2">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start">
+      <div>
+        <p>المركز المالي · ديسمبر حتى 16</p>
+        <div class="big">12,150 ج.م</div>
+        <p>صافي الربح · هامش 66% · <span style="color:#a7f3d0">▲ 12.4% عن الفترة السابقة</span></p>
+      </div>
+      <div class="actions">
+        <span class="chip" style="background:rgba(255,255,255,.14);color:#fff;border-color:transparent">الشهر ▾</span>
+        <button class="btn" style="background:#fff;color:#111827">تصدير</button>
+      </div>
+    </div>
+    <div class="pillrow">
+      <span style="background:rgba(255,255,255,.12);color:#fff">الإيراد 18,400</span>
+      <span style="background:rgba(255,255,255,.12);color:#fff">المصروف 6,250</span>
+      <span style="background:rgba(255,255,255,.12);color:#fff">معلق 1,200</span>
+      <span style="background:rgba(255,255,255,.12);color:#fff">تحت المراجعة 500</span>
+    </div>
+  </div>
+  <div class="split" style="grid-template-columns:1.8fr 1fr">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center"><h2>الحركة المالية</h2><span class="chip">آخر 30 يومًا</span></div>
+      <svg class="area" viewBox="0 0 600 200" preserveAspectRatio="none">
+        <defs><linearGradient id="g2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7c3aed" stop-opacity=".35"/><stop offset="1" stop-color="#7c3aed" stop-opacity="0"/></linearGradient></defs>
+        <path d="M0,150 C60,140 90,120 150,128 C210,136 240,90 300,96 C360,102 390,60 450,66 C510,72 540,40 600,30 L600,200 L0,200 Z" fill="url(#g2)"/>
+        <path d="M0,150 C60,140 90,120 150,128 C210,136 240,90 300,96 C360,102 390,60 450,66 C510,72 540,40 600,30" fill="none" stroke="#7c3aed" stroke-width="2.5"/>
+      </svg>
+      <div class="insight">💡 المصروفات تمثل 34% من الإيرادات هذا الشهر — أعلى من متوسط 3 أشهر (28%). <b>راجع المصروفات ↔</b></div>
+    </div>
+    <div>
+      <div class="card">
+        <h2>كفاءة التحصيل</h2>
+        <div class="ring" style="background:conic-gradient(#7c3aed 0 72%,#fde68a 72% 100%)"><div>72%</div></div>
+        <div class="legend"><span>محصل 13,248</span><span>معلق 5,152</span></div>
+      </div>
+      <div class="card">
+        <h2>اختصارات ذكية</h2>
+        <div class="pillrow"><span>التقارير المالية</span><span>الرواتب</span><span>الخزينة</span><span>المصروفات</span><span>تسوية الدرج</span></div>
+        <div class="insight" style="margin-top:12px">3 مصاريف تحتاج اعتمادك بقيمة 500 ج.م <b>←</b></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════════ 5 · ACTIVITY-LOGS · DESIGN A ══════════════════════════ -->
+<section class="sheet a" id="logs-a">
+  <span class="tag">Design A · Enterprise Professional</span> <span class="chip">معاينة تصميم — بيانات توضيحية</span>
+  <p class="note">/activity-logs — Audit Console: فلاتر مصدرها الخادم، أعمدة قابلة للتوسيع، إخفاء PII افتراضيًا</p>
+  <div class="page-head">
+    <div><h1>سجلات الرقابة</h1><p>1,003 سجل · 2026-12-01 → 2026-12-16</p></div>
+    <div class="actions"><span class="chip">صلاحية العرض: مدير</span><button class="btn ghost">طباعة</button><button class="btn">تصدير CSV (حتى 2,000)</button></div>
+  </div>
+
+  <div class="filters">
+    <div class="frow">
+      <input class="input" placeholder="بحث في الإجراء أو الكيان أو الوصف…" />
+      <span class="select">المستخدم: الكل ▾</span>
+      <span class="select">الإجراء: الكل ▾</span>
+      <span class="select">الكيان: الكل ▾</span>
+      <button class="btn ghost">إعادة تعيين</button>
+    </div>
+    <div class="frow">
+      <span class="select">من: 2026-12-01</span><span class="select">إلى: 2026-12-16</span>
+      <span class="chip">اليوم</span><span class="chip">7 أيام</span><span class="chip">30 يومًا</span>
+      <span class="chip">دخول/خروج</span><span class="chip">حذف/إلغاء</span><span class="chip">مالي</span>
+    </div>
+    <div class="chips"><span class="chipx">× المستخدم: سارة</span><span class="chipx">× الإجراء: login_success</span><span class="chipx">× الكيان: auth</span></div>
+  </div>
+
+  <div class="card" style="padding:0">
+    <table>
+      <thead><tr><th>الوقت</th><th>المستخدم</th><th>الإجراء</th><th>الكيان</th><th>الوصف</th><th></th></tr></thead>
+      <tbody>
+        <tr class="daysep"><td colspan="6">اليوم · الثلاثاء 16 ديسمبر</td></tr>
+        <tr><td>10:48</td><td>سارة ع. <span class="chip ok" style="font-size:9px">مديرة</span></td><td><span class="chip ok">دخول ناجح</span></td><td>auth</td><td>تسجيل دخول من 192.168.x.x · <span class="ua">UA مخفي</span></td><td><button class="mini">عرض</button></td></tr>
+        <tr><td>10:31</td><td>أحمد م. <span class="chip" style="font-size:9px">كاشير</span></td><td><span class="chip bad">حذف عميل</span></td><td>customer #12</td><td>حذف ناعم للعميل […] رقم: <b>[محجوب]</b></td><td><button class="mini">عرض</button></td></tr>
+        <tr><td>10:12</td><td>هدى <span class="chip" style="font-size:9px">محاسبة</span></td><td><span class="chip warn">تحديث إعدادات</span></td><td>BusinessSettings</td><td>تحديث معدل الضريبة 14% → 15%</td><td><button class="mini">عرض</button></td></tr>
+        <tr class="daysep"><td colspan="6">أمس · الاثنين 15 ديسمبر</td></tr>
+        <tr><td>22:05</td><td>سامي <span class="chip" style="font-size:9px">حلاق</span></td><td><span class="chip ok">اعتماد خصم</span></td><td>invoice #88</td><td>اعتماد خصم 50 ج.م بعد مراجعة المدير</td><td><button class="mini">عرض</button></td></tr>
+        <tr><td>21:40</td><td>ليلى <span class="chip" style="font-size:9px">مشرفة</span></td><td><span class="chip">إغلاق وردية</span></td><td>shift #77</td><td>إغلاق وردية · الفعلي 980.00</td><td><button class="mini">عرض</button></td></tr>
+      </tbody>
+    </table>
+    <div class="pager" style="padding:10px 14px">
+      <span>عرض 1–15 من 1,003</span>
+      <div class="pages"><span class="pg">‹</span><span class="pg on">1</span><span class="pg">2</span><span class="pg">3</span><span class="pg">…</span><span class="pg">67</span><span class="pg">›</span></div>
+      <span class="select">15/صفحة ▾</span>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════════ 6 · ACTIVITY-LOGS · DESIGN B ══════════════════════════ -->
+<section class="sheet b b-logs" id="logs-b">
+  <span class="tag" style="background:#7c3aed">Design B · Modern Premium 2026</span> <span class="chip">معاينة تصميم — بيانات توضيحية</span>
+  <p class="note">/activity-logs — Timeline Inbox: قراءة سردية للتحقيق، تفاصيل جانبية</p>
+  <div class="page-head">
+    <div><h1>سجلات الرقابة</h1><p>1,003 سجل · آخر تحديث 10:50</p></div>
+    <div class="actions"><button class="btn ghost">تصدير</button><button class="btn">تحديث</button></div>
+  </div>
+  <div class="cmd">
+    <span style="color:#9ca3af">⌕</span>
+    <input class="input" placeholder="ابحث في السجل أو اكتب / لتحديد فلتر…" />
+    <span class="chip">⌘K</span>
+  </div>
+  <div class="presets" style="margin-bottom:12px">
+    <span class="on">اليوم</span><span>7 أيام</span><span>30 يومًا</span><span>دخول/خروج</span><span>حذف/إلغاء</span><span>مالي</span><span>فلاتر متقدمة ▾</span>
+  </div>
+  <div class="split" style="grid-template-columns:1.6fr 1fr">
+    <div class="card">
+      <h2>اليوم · الثلاثاء 16 ديسمبر</h2>
+      <ul class="tl">
+        <li><span class="ic">↦</span><div><b>دخول ناجح</b> — سارة ع. (مديرة)<time>10:48 · auth</time></div></li>
+        <li><span class="ic r">✕</span><div><b>حذف عميل</b> — أحمد م. (كاشير) · customer #12<time>10:31 · يحتوي بيانات شخصية</time></div></li>
+        <li><span class="ic w">⚙</span><div><b>تحديث إعدادات</b> — هدى (محاسبة) · BusinessSettings<time>10:12 · الضريبة 14% → 15%</time></div></li>
+        <li><span class="ic">↦</span><div><b>تصدير CSV</b> — سارة ع. (مديرة) · 1,003 سجل<time>09:55 · activity_logs</time></div></li>
+      </ul>
+      <div class="pager"><span>1–15 من 1,003</span><div class="pages"><span class="pg on">1</span><span class="pg">2</span><span class="pg">…</span><span class="pg">67</span></div></div>
+    </div>
+    <div class="card detail">
+      <h2>تفاصيل الحدث</h2>
+      <dl>
+        <dt>الإجراء</dt><dd>soft_delete_customer</dd>
+        <dt>المستخدم</dt><dd>أحمد م. (كاشير)</dd>
+        <dt>الكيان</dt><dd>customer #12</dd>
+        <dt>الوقت</dt><dd>2026-12-16 10:31:07</dd>
+        <dt>الطلب</dt><dd><span class="chip">IP/UA مخفي حسب الصلاحية</span> <button class="mini">إظهار مسجل</button></dd>
+      </dl>
+      <div class="diff">- name: "أحمد علي"<br>- phone: "010•••••"<br><span class="ok">+ deleted_at: "2026-12-16T10:31"</span><br><span class="no">- is_active: true</span></div>
+    </div>
+  </div>
+</section>
+
+</body>
+</html>

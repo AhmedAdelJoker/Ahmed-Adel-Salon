@@ -1,6 +1,30 @@
 import { clsx, type ClassValue } from "clsx";
-import { twMerge } from "tailwind-merge";
+import { extendTailwindMerge } from "tailwind-merge";
 import { currencyLabel, getCurrency } from "@/lib/core/currency";
+
+const twMerge = extendTailwindMerge({
+  extend: {
+    classGroups: {
+      "font-size": [
+        "text-display-2xl",
+        "text-display-xl",
+        "text-display-lg",
+        "text-display-md",
+        "text-display-sm",
+        "text-title-lg",
+        "text-title-md",
+        "text-title-sm",
+        "text-body-lg",
+        "text-body-md",
+        "text-body-sm",
+        "text-body-xs",
+        "text-label-lg",
+        "text-label-md",
+        "text-label-sm",
+      ],
+    },
+  },
+});
 
 export function cn(...inputs: ClassValue[]): string {
   return twMerge(clsx(inputs));
@@ -28,8 +52,8 @@ export function toArray<T>(value: unknown): T[] {
  * We deliberately do NOT use `style: "currency"` because browsers
  * emit weird bidi markers (?) and reorder the symbol in a way that
  * breaks visual alignment in RTL layouts. Instead we format the
- * number with `ar-EG-u-nu-latn` (Latin digits) and append a fixed
- * Arabic currency label. This guarantees:
+ * number with `en-US` (Latin digits) and append the configured
+ * currency label. This guarantees:
  *   - no stray bidi characters inside the value cell
  *   - symbol is always in the SAME position relative to the number
  *   - safe to use inside flex / grid / dir="rtl" containers
@@ -43,7 +67,27 @@ export function toArray<T>(value: unknown): T[] {
  */
 export function formatCurrency(
   value: unknown,
-  _locale = "ar-EG-u-nu-latn",
+  currencyCode?: string,
+): string {
+  const num = safeNumber(value, 0);
+  // Display-only rounding; stored amounts and calculations keep full precision.
+  const formatted = new Intl.NumberFormat("en-US", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }).format(Math.abs(num));
+  const sign = num < 0 ? "-" : "";
+  const label = currencyLabel(currencyCode ?? getCurrency());
+  return `${sign}${formatted} ${label}`;
+}
+
+/**
+ * Cent-exact money for financial reconciliation surfaces (drawer settlement,
+ * audit trails, printed statements): always two fraction digits so displayed
+ * amounts add up exactly as stored. General UI keeps formatCurrency's
+ * rounded whole units.
+ */
+export function formatMoneyExact(
+  value: unknown,
   currencyCode?: string,
 ): string {
   const num = safeNumber(value, 0);
@@ -56,11 +100,7 @@ export function formatCurrency(
   return `${sign}${formatted} ${label}`;
 }
 
-export function formatNumber(
-  value: unknown,
-  _locale = "ar-EG-u-nu-latn",
-): string {
-  void _locale;
+export function formatNumber(value: unknown): string {
   return new Intl.NumberFormat("en-US").format(safeNumber(value, 0));
 }
 
@@ -196,7 +236,13 @@ export function formatTime12h(timeStr: string | null | undefined): string {
 
   if (Number.isNaN(hours)) return timeStr;
 
-  const ampm = hours >= 12 ? "م" : "ص";
+  // The document language is the single source of truth for direction and
+  // script; fall back to Arabic when there is no DOM (unit tests, SSR).
+  const lang =
+    typeof document !== "undefined" ? document.documentElement.lang : "ar";
+  const isEnglish = String(lang || "ar").toLowerCase().startsWith("en");
+
+  const ampm = hours >= 12 ? (isEnglish ? "PM" : "م") : (isEnglish ? "AM" : "ص");
   const h12 = hours % 12 || 12; // the hour '0' should be '12'
 
   return `${h12}:${minutes.padStart(2, "0")} ${ampm}`;
@@ -208,15 +254,17 @@ export function formatTime12h(timeStr: string | null | undefined): string {
 export function parseTime12h(time12h: string | null | undefined): string {
   if (!time12h) return "";
 
-  const match = time12h.match(/(\d+):(\d+)\s*(ص|م)/);
+  const match = time12h.match(/(\d+):(\d+)\s*(ص|م|AM|PM)/i);
   if (!match) return time12h;
 
   const [, h, m, ampm] = match;
   let hours = parseInt(h, 10);
   const minutes = m.padStart(2, "0");
+  const isPm = ampm === "م" || ampm.toUpperCase() === "PM";
+  const isAm = ampm === "ص" || ampm.toUpperCase() === "AM";
 
-  if (ampm === "م" && hours < 12) hours += 12;
-  if (ampm === "ص" && hours === 12) hours = 0;
+  if (isPm && hours < 12) hours += 12;
+  if (isAm && hours === 12) hours = 0;
 
   return `${String(hours).padStart(2, "0")}:${minutes}`;
 }

@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, Numeric, ForeignKey
+from sqlalchemy import Column, Integer, Numeric, ForeignKey, Index
 from sqlalchemy.orm import relationship
 
 from app.db.base_class import Base
@@ -6,6 +6,10 @@ from app.db.base_class import Base
 
 class SessionProduct(Base):
     __tablename__ = "session_products"
+    __table_args__ = (
+        Index("ix_session_products_session", "session_id"),
+        Index("ix_session_products_product", "product_id"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
     session_id = Column(Integer, ForeignKey("service_sessions.id"), nullable=False)

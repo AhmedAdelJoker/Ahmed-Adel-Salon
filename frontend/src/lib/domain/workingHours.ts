@@ -12,7 +12,17 @@ export const WORKING_HOURS_DAYS = [
 
 export type DayKey = (typeof WORKING_HOURS_DAYS)[number];
 
-export type WorkingHoursMap = Record<DayKey, DayConfig>;
+export type HolidayConfig = DayConfig & { label?: string };
+
+/**
+ * Weekly pattern plus optional per-date overrides keyed by ISO date
+ * (YYYY-MM-DD). A holiday entry wins over the weekday pattern for that
+ * exact date (closed, or custom hours) — the backend resolves it the
+ * same way in `resolve_window`.
+ */
+export type WorkingHoursMap = Record<DayKey, DayConfig> & {
+  holidays?: Record<string, HolidayConfig>;
+};
 
 export const DAYS_AR: Record<DayKey, string> = {
   saturday: "السبت",
@@ -146,22 +156,44 @@ const normalizeDay = (raw: unknown): DayConfig => {
   return { is_open: true, open_time: open, close_time: close };
 };
 
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+export const normalizeHolidays = (raw: unknown): Record<string, HolidayConfig> => {
+  if (!raw || typeof raw !== "object") return {};
+  const out: Record<string, HolidayConfig> = {};
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!ISO_DATE_RE.test(key)) continue;
+    const cfg = normalizeDay(value);
+    const label =
+      value && typeof value === "object"
+        ? String((value as Record<string, unknown>).label ?? "").trim()
+        : "";
+    out[key] = label ? { ...cfg, label: label.slice(0, 60) } : cfg;
+  }
+  return out;
+};
+
 export const normalizeWorkingHours = (raw?: unknown): WorkingHoursMap => {
   const source = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  return WORKING_HOURS_DAYS.reduce((acc, day) => {
+  const map = WORKING_HOURS_DAYS.reduce((acc, day) => {
     acc[day] = normalizeDay(source[day]);
     return acc;
   }, {} as WorkingHoursMap);
+  map.holidays = normalizeHolidays(source.holidays);
+  return map;
 };
 
-export const cloneWorkingHours = (hours: WorkingHoursMap): WorkingHoursMap =>
-  WORKING_HOURS_DAYS.reduce((acc, day) => {
+export const cloneWorkingHours = (hours: WorkingHoursMap): WorkingHoursMap => {
+  const map = WORKING_HOURS_DAYS.reduce((acc, day) => {
     acc[day] = { ...hours[day] };
     return acc;
   }, {} as WorkingHoursMap);
+  map.holidays = normalizeHolidays(hours.holidays);
+  return map;
+};
 
-export const sameWorkingHours = (a: WorkingHoursMap, b: WorkingHoursMap): boolean =>
-  WORKING_HOURS_DAYS.every((day) => {
+export const sameWorkingHours = (a: WorkingHoursMap, b: WorkingHoursMap): boolean => {
+  const daysSame = WORKING_HOURS_DAYS.every((day) => {
     const left = a[day];
     const right = b[day];
     if (!left || !right) return false;
@@ -171,14 +203,23 @@ export const sameWorkingHours = (a: WorkingHoursMap, b: WorkingHoursMap): boolea
       (left.close_time ?? "") === (right.close_time ?? "")
     );
   });
+  return (
+    daysSame &&
+    JSON.stringify(normalizeHolidays(a.holidays)) ===
+      JSON.stringify(normalizeHolidays(b.holidays))
+  );
+};
 
 export const buildWorkingHours = (
   pick: (day: DayKey) => DayConfig,
-): WorkingHoursMap =>
-  WORKING_HOURS_DAYS.reduce((acc, day) => {
+): WorkingHoursMap => {
+  const map = WORKING_HOURS_DAYS.reduce((acc, day) => {
     acc[day] = { ...pick(day) };
     return acc;
   }, {} as WorkingHoursMap);
+  map.holidays = {};
+  return map;
+};
 
 export const makeDay = (
   isOpen: boolean,
@@ -420,5 +461,11 @@ export const PRESETS: Array<{
         if (day === "saturday") return makeDay(true, "14:00", "02:00");
         return makeDay(true, "10:00", "22:00");
       }),
+  },
+  {
+    id: "ramadan",
+    label: "أوقات رمضان",
+    description: "يومياً 12:00 – 00:00 (ينتهي عند منتصف الليل)",
+    build: () => buildWorkingHours(() => makeDay(true, "12:00", "00:00")),
   },
 ];

@@ -105,7 +105,7 @@ export function ImagePicker({
             </div>
           )}
           {uploading && (
-            <div className="absolute inset-0 grid place-items-center bg-black/50 text-[10px] font-black text-white">
+            <div className="absolute inset-0 grid place-items-center bg-black/50 text-[11px] font-black text-white">
               جاري الرفع…
             </div>
           )}
@@ -139,7 +139,7 @@ export function ImagePicker({
               </Button>
             ) : null}
           </div>
-          <p className="text-[10px] font-bold leading-relaxed text-content-secondary">
+          <p className="text-[11px] font-bold leading-relaxed text-content-secondary">
             PNG أو JPG أو WEBP، بحد أقصى 5 ميجابايت.
           </p>
         </div>

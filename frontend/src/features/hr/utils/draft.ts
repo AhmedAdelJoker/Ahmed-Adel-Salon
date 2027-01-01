@@ -1,3 +1,4 @@
+import type { TranslateFn } from "@/i18n";
 /**
  * A resumable draft of the employee form.
  *
@@ -95,7 +96,7 @@ export function clearEmployeeDraft(): void {
  */
 export function describeDraftAge(
   savedAt: string,
-  t?: (key: string, options?: Record<string, unknown>) => string,
+  t?: TranslateFn,
 ): string {
   const then = new Date(savedAt).getTime();
   if (Number.isNaN(then)) return "";
@@ -127,7 +128,7 @@ export function describeDraftAge(
 
 /** One phrase, in the reader's language when there is one. */
 function label(
-  t: ((key: string, options?: Record<string, unknown>) => string) | undefined,
+  t: (TranslateFn) | undefined,
   key: string,
   fallback: string,
   values?: Record<string, unknown>,

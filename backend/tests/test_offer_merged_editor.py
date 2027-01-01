@@ -90,9 +90,9 @@ def test_an_end_date_before_the_start_is_refused(client, db_session):
         },
         headers=headers,
     )
-    # The backend stores what it is given; the window is validated by the UI and
-    # by the public catalog's date filter. Assert the row is at least usable.
-    assert resp.status_code == 201, resp.text
+    # The window is a server-side invariant now, not just a UI hint: an
+    # inverted window can never be stored and then misread by the catalog.
+    assert resp.status_code == 422, resp.text
 
 
 def test_the_public_catalog_uses_the_date_window(client, db_session):

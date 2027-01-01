@@ -50,6 +50,7 @@ Copy-Item -Path "$projectDir\dist" -Destination "$resourcesDir\app" -Recurse -Fo
 # Copy Electron main and preload
 Copy-Item -Path "$projectDir\electron-main.cjs" -Destination "$resourcesDir\app\electron-main.cjs" -Force
 Copy-Item -Path "$projectDir\electron-preload.cjs" -Destination "$resourcesDir\app\electron-preload.cjs" -Force
+Copy-Item -Path "$projectDir\electron-csp.cjs" -Destination "$resourcesDir\app\electron-csp.cjs" -Force
 
 # Copy package.json (without devDependencies)
 $packageJson = Get-Content "$projectDir\package.json" | ConvertFrom-Json

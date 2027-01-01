@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Numeric, ForeignKey, Index
+from sqlalchemy import CheckConstraint, Column, Integer, String, Numeric, ForeignKey, Index
 from sqlalchemy.orm import relationship
 
 from app.db.base_class import Base
@@ -10,6 +10,18 @@ class InvoiceItem(Base):
         # Bounded to `Base.metadata.create_all` so a fresh database gets the
         # lookup too, and not only the runtime/legacy backfill below it.
         Index("ix_invoice_items_invoice_id", "invoice_id"),
+        # Created by migration c4d7e9f1a3b5 on migrated databases; declared
+        # here for `create_all` parity (top-services report, product sales).
+        Index("ix_invoice_items_service_id", "service_id"),
+        Index("ix_invoice_items_product_id", "product_id"),
+        # A sold line always has a positive quantity and non-negative money;
+        # commission is the only nullable amount (pre-attribution rows).
+        CheckConstraint("quantity > 0", name="ck_invoice_items_quantity_positive"),
+        CheckConstraint(
+            "unit_price >= 0 AND total_price >= 0 "
+            "AND coalesce(commission_amount, 0) >= 0",
+            name="ck_invoice_items_amounts_nonnegative",
+        ),
     )
 
     id = Column(Integer, primary_key=True, index=True)

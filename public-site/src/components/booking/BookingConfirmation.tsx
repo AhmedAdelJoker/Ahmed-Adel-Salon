@@ -12,7 +12,8 @@ import {
 import api from "../../services/api";
 import { buildCalendarFile, downloadCalendarFile } from "../../lib/ical";
 import { formatDate } from "../../lib/i18n";
-import type { Translate } from "../landing/OwnerSections";
+/** The `t` function from useI18n, narrowed to what this component calls. */
+export type Translate = (key: string, vars?: Record<string, unknown>) => string;
 
 export interface ConfirmationDetails {
   salonName: string;

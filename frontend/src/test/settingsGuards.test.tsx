@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter, useLocation } from "react-router-dom";
+import { createMemoryRouter, RouterProvider, useLocation } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import Settings from "@/pages/owner/Settings";
 import "@/i18n";
@@ -28,6 +29,7 @@ vi.mock("@/services/api", () => {
   const api = {
     get: vi.fn(),
     put: vi.fn(),
+    patch: vi.fn(),
     post: vi.fn(),
   };
   return { default: api, api, staticURL: "http://localhost:8000" };
@@ -42,6 +44,9 @@ vi.mock("@/services/businessSettingsService", () => ({
     get: vi.fn(),
     update: vi.fn(),
   },
+  setCachedBusinessSettings: vi.fn(),
+  getCachedBusinessSettings: vi.fn(() => null),
+  invalidateBusinessSettingsCache: vi.fn(),
 }));
 
 vi.mock("react-hot-toast", () => ({
@@ -52,7 +57,19 @@ vi.mock("react-hot-toast", () => ({
 vi.mock("@/pages/owner/ServicesManagement", () => ({ default: () => <div>services</div> }));
 vi.mock("@/pages/owner/SecurityAccess", () => ({ default: () => <div>security</div> }));
 vi.mock("@/pages/owner/UsersPanel", () => ({ default: () => <div>users</div> }));
-vi.mock("@/pages/owner/BusinessSettingsPage", () => ({ default: () => <div>website</div> }));
+vi.mock("@/pages/owner/BusinessSettingsPage", () => ({
+  default: () => (
+    <div>
+      <span>website</span>
+      <div id="website-main-panel-share" tabIndex={-1}>
+        share-panel
+      </div>
+      <div id="website-main-panel-preview" tabIndex={-1}>
+        preview-panel
+      </div>
+    </div>
+  ),
+}));
 vi.mock("@/pages/owner/LoyaltySettingsPanel", () => ({ default: () => <div>loyalty</div> }));
 vi.mock("@/pages/owner/WorkingHoursPanel", () => ({
   default: ({ onDirtyChange }: { onDirtyChange?: (d: boolean) => void }) => (
@@ -68,6 +85,7 @@ vi.mock("@/pages/owner/WorkingHoursPanel", () => ({
 const api = (await import("@/services/api")).default as unknown as {
   get: ReturnType<typeof vi.fn>;
   put: ReturnType<typeof vi.fn>;
+  patch: ReturnType<typeof vi.fn>;
   post: ReturnType<typeof vi.fn>;
 };
 const service = (
@@ -93,18 +111,37 @@ const LocationProbe = () => {
   return <span data-testid="search">{location.search}</span>;
 };
 
-const renderSettings = (entry = "/owner/settings?tab=shop") =>
-  render(
-    <MemoryRouter initialEntries={[entry]}>
-      <LocationProbe />
-      <Settings />
-    </MemoryRouter>,
+const renderSettings = (entry = "/owner/settings?tab=shop") => {
+  // A data router mirrors the app shell (createBrowserRouter) and is required
+  // by useBlocker, which guards navigation away from the settings page.
+  const router = createMemoryRouter(
+    [
+      {
+        path: "/owner/settings",
+        element: (
+          <>
+            <LocationProbe />
+            <Settings />
+          </>
+        ),
+      },
+    ],
+    { initialEntries: [entry] },
   );
+  return render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+};
 
 beforeEach(() => {
   vi.clearAllMocks();
   api.get.mockResolvedValue(shopPayload);
   api.put.mockResolvedValue(shopPayload);
+  api.patch.mockResolvedValue(shopPayload);
   api.post.mockResolvedValue(shopPayload);
   service.get.mockResolvedValue({ working_hours: {} });
   service.update.mockResolvedValue({ working_hours: {} });
@@ -269,13 +306,14 @@ describe("Settings concurrency and publish state", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /حفظ بيانات المنشأة/ }));
 
-    await waitFor(() => expect(api.put).toHaveBeenCalled());
-    const payload = api.put.mock.calls[0][1] as Record<string, unknown>;
+    await waitFor(() => expect(api.patch).toHaveBeenCalled());
+    expect(api.patch.mock.calls[0][0]).toBe("/business-settings/shop");
+    const payload = api.patch.mock.calls[0][1] as Record<string, unknown>;
     expect(payload.expectedVersion).toBe(4);
   });
 
   it("shows a conflict banner and a refetch action on 409", async () => {
-    api.put.mockRejectedValue({
+    api.patch.mockRejectedValue({
       response: { status: 409, data: { detail: "تم تعديل الإعدادات من مستخدم آخر" } },
     });
     renderSettings();
@@ -288,7 +326,7 @@ describe("Settings concurrency and publish state", () => {
   });
 
   it("lists every server validation error", async () => {
-    api.put.mockRejectedValue({
+    api.patch.mockRejectedValue({
       response: {
         status: 422,
         data: {
@@ -348,5 +386,34 @@ describe("Settings lazy loading", () => {
     await waitFor(() =>
       expect(api.get.mock.calls.filter((call) => call[0] === "/business-settings")).toHaveLength(1),
     );
+  });
+});
+
+describe("Settings dirty indicators and deep links", () => {
+  it("marks the dirty tab in the sidebar and the page header", async () => {
+    renderSettings("/owner/settings?tab=hours");
+    await screen.findByText("hours-panel");
+
+    fireEvent.click(screen.getByRole("button", { name: "make-dirty" }));
+
+    const hoursTab = screen.getByRole("tab", { name: /ساعات العمل/ });
+    expect(hoursTab).toHaveAccessibleName(/غير محفوظ/);
+    expect(screen.getByText(/غير محفوظ · 1/)).toBeInTheDocument();
+  });
+
+  it("scrolls to and focuses the deep-linked website section", async () => {
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+      value: scrollIntoView,
+      configurable: true,
+    });
+
+    renderSettings("/owner/settings?tab=website&section=share");
+    await screen.findByText("website");
+
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
+    const panel = document.getElementById("website-main-panel-share");
+    expect(panel).toBeInTheDocument();
+    expect(panel).toHaveFocus();
   });
 });

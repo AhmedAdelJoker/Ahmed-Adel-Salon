@@ -224,6 +224,8 @@ const ar = {
     "خدمة مصممة بعناية لتجربة واضحة وسريعة داخل الصالون.",
   "landing.barberFallbackName": "خبير صالون",
   "landing.heroImageAlt": "صورة رئيسية من {salon}",
+  "landing.videoUnmute": "تشغيل صوت الفيديو",
+  "landing.videoMute": "كتم صوت الفيديو",
   "landing.featuresTitle": "لماذا يختارنا العملاء",
   "landing.featuresEyebrow": "أسباب الاختيار",
   "landing.portfolioTitle": "من أعمالنا",
@@ -438,6 +440,13 @@ const ar = {
   "loader.announcing": "جاري تحميل الصفحة",
   "loader.subtitle": "جاري تحضير التجربة الملكية...",
   "loader.eyebrow": "Royal Experience",
+
+  /* ── 2026 design layer ─────────────────────────────────────────────── */
+  "sk.bookInSeconds": "احجز في ثوانٍ",
+  "sk.availableToday": "متاح اليوم · {count} خدمات",
+  "sk.noCardNeeded": "لا يلزم كارت · الدفع في الصالون",
+  "sk.verifiedVisit": "زيارة مؤكدة",
+  "sk.rights": "جميع الحقوق محفوظة",
 } as const;
 
 /**
@@ -611,6 +620,8 @@ const en: Record<keyof typeof ar, string> = {
     "A service designed for a clear, fast experience inside the salon.",
   "landing.barberFallbackName": "Salon specialist",
   "landing.heroImageAlt": "Cover image from {salon}",
+  "landing.videoUnmute": "Play video sound",
+  "landing.videoMute": "Mute video sound",
   "landing.featuresTitle": "Why clients choose us",
   "landing.featuresEyebrow": "Reasons to choose us",
   "landing.portfolioTitle": "Our work",
@@ -825,6 +836,13 @@ const en: Record<keyof typeof ar, string> = {
   "loader.announcing": "Loading page",
   "loader.subtitle": "Preparing the signature experience...",
   "loader.eyebrow": "Royal Experience",
+
+  /* ── 2026 design layer ─────────────────────────────────────────────── */
+  "sk.bookInSeconds": "Book in seconds",
+  "sk.availableToday": "Available today · {count} services",
+  "sk.noCardNeeded": "No card needed · Pay at the salon",
+  "sk.verifiedVisit": "Verified visit",
+  "sk.rights": "All rights reserved",
 };
 
 /**

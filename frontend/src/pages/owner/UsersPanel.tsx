@@ -1,7 +1,10 @@
+import { useEffect, useRef } from "react";
 import { ShieldCheck, Plus, Users2, CheckCircle2, Activity } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { PageHeader, StatCard } from "@/components/shared/PremiumUI";
+import { Pagination, createPaginationState } from "@/components/shared/Pagination";
+import { TABLE_PAGE_SIZE, usePagedRows } from "@/lib/ui/tablePagination";
 import {
   useUsersData,
   UsersToolbar,
@@ -11,8 +14,8 @@ import {
 } from "@/features/users";
 import { useTranslation } from "react-i18next";
 
-export default function UsersPanel({ embedded = false }: { embedded?: boolean }) {
-  const { t } = useTranslation("owner");
+export default function UsersPanel({ embedded = false, onDirtyChange }: { embedded?: boolean; onDirtyChange?: (dirty: boolean) => void }) {
+  const { t, i18n } = useTranslation("owner");
   const {
     users,
     loading,
@@ -41,6 +44,20 @@ export default function UsersPanel({ embedded = false }: { embedded?: boolean })
     getRolePermission,
     PERMISSION_PAGES,
   } = useUsersData();
+
+  const formBaselineRef = useRef(JSON.stringify(formData));
+  useEffect(() => {
+    if (!isModalOpen) formBaselineRef.current = JSON.stringify(formData);
+  }, [formData, isModalOpen]);
+  const formsDirty = JSON.stringify(formData) !== formBaselineRef.current;
+  useEffect(() => {
+    onDirtyChange?.(formsDirty || Boolean(isModalOpen || isPermsOpen || confirmDelete));
+  }, [formsDirty, isModalOpen, isPermsOpen, confirmDelete, onDirtyChange]);
+
+  const { pageRows, page, setPage, total } = usePagedRows(
+    filteredUsers,
+    TABLE_PAGE_SIZE,
+  );
 
   return (
     <div className={embedded ? "space-y-6" : "erp-page space-y-6 pb-10"}>
@@ -75,19 +92,29 @@ export default function UsersPanel({ embedded = false }: { embedded?: boolean })
         />
       )}
       {embedded && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-line">
-          <div>
-            <h3 className="text-sm font-black text-content flex items-center gap-2">
-              <ShieldCheck size={16} className="text-accent" /> {t("usersPanel.embeddedTitle")}
-            </h3>
-            <p className="text-[11px] font-bold text-content-secondary mt-1">{t("usersPanel.embeddedDesc")}</p>
+        <div className="flex flex-col gap-3 rounded-2xl border border-line bg-raised p-4 shadow-elev1 sm:p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 items-center gap-3">
+            <span
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-accent/15 bg-accent/10 text-accent"
+              aria-hidden="true"
+            >
+              <ShieldCheck size={18} />
+            </span>
+            <div className="min-w-0">
+              <h3 className="font-display text-[15px] font-bold leading-snug text-content">
+                {t("usersPanel.embeddedTitle")}
+              </h3>
+              <p className="mt-0.5 text-[13px] leading-relaxed text-content-secondary">
+                {t("usersPanel.embeddedDesc")}
+              </p>
+            </div>
           </div>
           <Button
             onClick={() => {
               resetForm();
               setIsModalOpen(true);
             }}
-            className="h-10 rounded-xl px-5 font-black shrink-0"
+            className="h-10 shrink-0 rounded-xl px-5 font-black shadow-glow"
           >
             <Plus size={16} className="ms-1.5" /> {t("usersPanel.issue")}
           </Button>
@@ -143,11 +170,26 @@ export default function UsersPanel({ embedded = false }: { embedded?: boolean })
       <UsersViewContent
         loading={loading}
         viewMode={viewMode}
-        filteredUsers={filteredUsers}
+        filteredUsers={pageRows}
         onEdit={handleEdit}
         onOpenPerms={handleOpenPerms}
         onDeleteRequest={(id) => setConfirmDelete(id)}
       />
+
+      {!loading && total > TABLE_PAGE_SIZE && (
+        <div className="rounded-2xl border border-line bg-raised px-2 py-1">
+          <Pagination
+            paginator={createPaginationState({
+              page,
+              size: TABLE_PAGE_SIZE,
+              total,
+            })}
+            onPageChange={setPage}
+            showSizeChanger={false}
+            locale={i18n.language.startsWith("ar") ? "ar" : "en"}
+          />
+        </div>
+      )}
 
       <UserFormModal
         open={isModalOpen}
@@ -168,6 +210,9 @@ export default function UsersPanel({ embedded = false }: { embedded?: boolean })
         onTogglePermission={togglePermission}
         onSubmit={handleSubmit}
         isActionLoading={isActionLoading}
+        onResetPermissions={() =>
+          setFormData((prev) => ({ ...prev, permissions: {} }))
+        }
       />
     </div>
   );

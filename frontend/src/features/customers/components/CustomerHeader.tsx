@@ -9,12 +9,18 @@ import { importService } from "@/features/customers";
 
 export default function CustomerHeader({
   isManagerOrOwner,
+  canImport,
+  canExport,
   onExport,
   onArchive,
   onCreate,
   onImported,
 }: {
   isManagerOrOwner: boolean;
+  /** Matches POST /imports/customers (owner/manager incl. accountant). */
+  canImport: boolean;
+  /** Matches the export policy gate (owner/manager incl. accountant by default). */
+  canExport: boolean;
   onExport: (type: string) => void;
   onArchive: () => void;
   onCreate: () => void;
@@ -50,20 +56,35 @@ export default function CustomerHeader({
               className="hidden"
               accept=".csv, .xlsx, .xls"
             />
-            <Button
-              variant="outline"
-              onClick={() => fileInputRef.current?.click()}
-              className="h-10 rounded-xl px-3 text-xs"
-            >
-              <FileUp size={14} className="ms-1.5" /> {t("header.import")}
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => onExport("excel")}
-              className="h-10 rounded-xl px-3 text-xs"
-            >
-              <FileDown size={14} className="ms-1.5" /> {t("header.export")}
-            </Button>
+            {canImport && (
+              <Button
+                variant="outline"
+                onClick={() => fileInputRef.current?.click()}
+                className="h-10 rounded-xl px-3 text-xs"
+              >
+                <FileUp size={14} className="ms-1.5" /> {t("header.import")}
+              </Button>
+            )}
+            {canExport && (
+              <>
+                <Button
+                  variant="outline"
+                  onClick={() => onExport("excel")}
+                  className="h-10 rounded-xl px-3 text-xs"
+                >
+                  <FileDown size={14} className="ms-1.5" /> {t("header.export")}
+                </Button>
+                {/* useCustomersList already routes "csv" to the CSV endpoint;
+                    the button was the only missing piece (CUST-31). */}
+                <Button
+                  variant="outline"
+                  onClick={() => onExport("csv")}
+                  className="h-10 rounded-xl px-3 text-xs"
+                >
+                  <FileDown size={14} className="ms-1.5" /> {t("header.exportCsv")}
+                </Button>
+              </>
+            )}
             {isManagerOrOwner && (
               <Button
                 variant="outline"

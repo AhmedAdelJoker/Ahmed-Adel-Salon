@@ -1,4 +1,5 @@
 import i18n from "i18next";
+import type { TFunction } from "i18next";
 import LanguageDetector from "i18next-browser-languagedetector";
 import { initReactI18next } from "react-i18next";
 import arCommon from "@/i18n/locales/ar/common.json";
@@ -21,6 +22,10 @@ import arRoutes from "@/i18n/locales/ar/routes.json";
 import enRoutes from "@/i18n/locales/en/routes.json";
 import arInvoices from "@/i18n/locales/ar/invoices.json";
 import enInvoices from "@/i18n/locales/en/invoices.json";
+import arDaily from "@/i18n/locales/ar/daily.json";
+import enDaily from "@/i18n/locales/en/daily.json";
+import arDashboards from "@/i18n/locales/ar/dashboards.json";
+import enDashboards from "@/i18n/locales/en/dashboards.json";
 
 /**
  * Translation namespaces.
@@ -31,7 +36,20 @@ import enInvoices from "@/i18n/locales/en/invoices.json";
  * each domain owns its own file, and the parity test in
  * `src/test/i18n.test.ts` fails the build if a locale drifts out of sync.
  */
-export const NAMESPACES = ["common", "appearance", "pos", "reception", "bookings", "schedule", "owner", "customers", "routes", "invoices"] as const;
+export const NAMESPACES = [
+  "common",
+  "appearance",
+  "pos",
+  "reception",
+  "bookings",
+  "schedule",
+  "owner",
+  "customers",
+  "routes",
+  "invoices",
+  "daily",
+  "dashboards",
+] as const;
 export type Namespace = (typeof NAMESPACES)[number];
 
 /**
@@ -46,8 +64,20 @@ export type SupportedLanguage = (typeof SUPPORTED_LANGUAGES)[number];
 
 export const DEFAULT_LANGUAGE: SupportedLanguage = "ar";
 
+/**
+ * The loose translator shape feature modules pass around: i18next's own
+ * TFunction, aliased once here. The per-feature copies of
+ * `(key: string, options?: Record<string, unknown>) => string` each forked
+ * the signature, and the forks stopped being assignable from
+ * `useTranslation().t` when i18next v27 tightened the overloads -- redefine
+ * nothing locally; import this.
+ */
+export type TranslateFn = TFunction;
+
 /** Maps an arbitrary BCP-47 tag onto a language this app ships. */
-export function resolveLanguageTag(tag: string | undefined | null): SupportedLanguage {
+export function resolveLanguageTag(
+  tag: string | undefined | null,
+): SupportedLanguage {
   const base = (tag ?? "").split("-")[0].toLowerCase();
   return (SUPPORTED_LANGUAGES as readonly string[]).includes(base)
     ? (base as SupportedLanguage)
@@ -64,7 +94,9 @@ export function resolveLanguageTag(tag: string | undefined | null): SupportedLan
 function storedLanguage(): string | null {
   try {
     const raw = window.localStorage.getItem("language");
-    return raw && (SUPPORTED_LANGUAGES as readonly string[]).includes(raw) ? raw : null;
+    return raw && (SUPPORTED_LANGUAGES as readonly string[]).includes(raw)
+      ? raw
+      : null;
   } catch {
     return null;
   }
@@ -75,8 +107,34 @@ i18n
   .use(initReactI18next)
   .init({
     resources: {
-      ar: { common: arCommon, appearance: arAppearance, pos: arPOS, reception: arReception, bookings: arBookings, schedule: arSchedule, owner: arOwner, customers: arCustomers, routes: arRoutes, invoices: arInvoices },
-      en: { common: enCommon, appearance: enAppearance, pos: enPOS, reception: enReception, bookings: enBookings, schedule: enSchedule, owner: enOwner, customers: enCustomers, routes: enRoutes, invoices: enInvoices },
+      ar: {
+        common: arCommon,
+        appearance: arAppearance,
+        pos: arPOS,
+        reception: arReception,
+        bookings: arBookings,
+        schedule: arSchedule,
+        owner: arOwner,
+        customers: arCustomers,
+        routes: arRoutes,
+        invoices: arInvoices,
+        daily: arDaily,
+        dashboards: arDashboards,
+      },
+      en: {
+        common: enCommon,
+        appearance: enAppearance,
+        pos: enPOS,
+        reception: enReception,
+        bookings: enBookings,
+        schedule: enSchedule,
+        owner: enOwner,
+        customers: enCustomers,
+        routes: enRoutes,
+        invoices: enInvoices,
+        daily: enDaily,
+        dashboards: enDashboards,
+      },
     },
     ns: [...NAMESPACES],
     defaultNS: "common",
@@ -115,7 +173,9 @@ i18n
  * from the same localStorage key.
  */
 export function applyDocumentDirection(lng?: string): "rtl" | "ltr" {
-  const lang = resolveLanguageTag(lng ?? i18n.language ?? storedLanguage() ?? DEFAULT_LANGUAGE);
+  const lang = resolveLanguageTag(
+    lng ?? i18n.language ?? storedLanguage() ?? DEFAULT_LANGUAGE,
+  );
   const dir = lang === "ar" ? "rtl" : "ltr";
 
   if (typeof document !== "undefined") {

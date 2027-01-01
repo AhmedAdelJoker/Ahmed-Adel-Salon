@@ -7,6 +7,7 @@
  * stats, appointment history and invoice history.
  */
 import { formatCurrency } from "@/lib/core/utils";
+import { escapeHtml } from "@/lib/print/a4";
 
 export interface ExportCustomerPDFParams {
   customer: any;
@@ -45,7 +46,7 @@ export function exportCustomerPDF(params: ExportCustomerPDFParams): void {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>بيانات العميل - ${customer.first_name} ${customer.last_name || ""}</title>
+  <title>بيانات العميل - ${escapeHtml(customer.first_name)} ${escapeHtml(customer.last_name || "")}</title>
   <style>
     @page {
       size: A4;
@@ -191,52 +192,52 @@ export function exportCustomerPDF(params: ExportCustomerPDFParams): void {
 </head>
 <body>
   <div class="header">
-    <h1>${salonName}</h1>
+    <h1>${escapeHtml(salonName)}</h1>
     <div class="header-subtitle">بيانات العميل وتفاصيل التعاملات</div>
   </div>
 
   <div class="customer-card">
     <div class="customer-name">
-      ${customer.first_name} ${customer.last_name || ""}
-      <span class="badge ${tierInfo.color.replace('text-', 'bg-') + '/' + '10'}">${tierInfo.label}</span>
+      ${escapeHtml(customer.first_name)} ${escapeHtml(customer.last_name || "")}
+      <span class="badge ${escapeHtml(tierInfo.color.replace('text-', 'bg-') + '/' + '10')}">${escapeHtml(tierInfo.label)}</span>
     </div>
     <div class="customer-meta">
-      ${customer.phone ? `<div class="meta-item">📱 ${customer.phone}</div>` : ""}
-      ${customer.second_phone ? `<div class="meta-item">📞 ${customer.second_phone}</div>` : ""}
-      ${customer.email ? `<div class="meta-item">✉️ ${customer.email}</div>` : ""}
-      ${customer.created_at ? `<div class="meta-item">📅 عميل منذ: ${new Date(customer.created_at).toLocaleDateString("ar-EG", { year: "numeric", month: "short" })}</div>` : ""}
+      ${customer.phone ? `<div class="meta-item">📱 ${escapeHtml(customer.phone)}</div>` : ""}
+      ${customer.second_phone ? `<div class="meta-item">📞 ${escapeHtml(customer.second_phone)}</div>` : ""}
+      ${customer.email ? `<div class="meta-item">✉️ ${escapeHtml(customer.email)}</div>` : ""}
+      ${customer.created_at ? `<div class="meta-item">📅 عميل منذ: ${escapeHtml(new Date(customer.created_at).toLocaleDateString("ar-EG", { year: "numeric", month: "short" }))}</div>` : ""}
     </div>
   </div>
 
   <div class="stats-grid">
     <div class="stat-card">
       <div class="stat-label">إجمالي الإنفاق</div>
-      <div class="stat-value">${formatCurrency(stats.totalSpend || 0)}</div>
+      <div class="stat-value">${escapeHtml(formatCurrency(stats.totalSpend || 0))}</div>
     </div>
     <div class="stat-card">
       <div class="stat-label">عدد الزيارات</div>
-      <div class="stat-value text-info">${stats.visits || 0}</div>
+      <div class="stat-value text-info">${escapeHtml(stats.visits || 0)}</div>
     </div>
     <div class="stat-card">
       <div class="stat-label">نقاط الولاء</div>
-      <div class="stat-value text-warning">${stats.points || 0}</div>
+      <div class="stat-value text-warning">${escapeHtml(stats.points || 0)}</div>
     </div>
     <div class="stat-card">
       <div class="stat-label">المبلغ المدفوع</div>
-      <div class="stat-value text-success">${formatCurrency(stats.totalPaid || 0)}</div>
+      <div class="stat-value text-success">${escapeHtml(formatCurrency(stats.totalPaid || 0))}</div>
     </div>
     <div class="stat-card">
       <div class="stat-label">متوسط الإنفاق/زيارة</div>
-      <div class="stat-value text-info">${formatCurrency(stats.avgSpend || 0)}</div>
+      <div class="stat-value text-info">${escapeHtml(formatCurrency(stats.avgSpend || 0))}</div>
     </div>
     <div class="stat-card">
       <div class="stat-label">معدل عدم الحضور</div>
-      <div class="stat-value text-warning">${stats.noShowRate || 0}%</div>
+      <div class="stat-value text-warning">${escapeHtml(stats.noShowRate || 0)}%</div>
     </div>
   </div>
 
   <div class="section">
-    <h2 class="section-title">سجل المواعيد (${completedAppointments.length + upcomingAppointments.length})</h2>
+    <h2 class="section-title">سجل المواعيد (${escapeHtml(completedAppointments.length + upcomingAppointments.length)})</h2>
     ${appointments.length === 0 ? `<p style="text-align:center;color:#6b7280;">لا توجد مواعيد مسجلة لهذا العميل</p>` : `
     <table>
       <thead>
@@ -252,22 +253,22 @@ export function exportCustomerPDF(params: ExportCustomerPDFParams): void {
       <tbody>
         ${appointments.slice(0, 20).map((appt) => `
           <tr>
-            <td>${new Date(appt.appointment_date).toLocaleDateString("ar-EG", { weekday: "short", day: "numeric", month: "short" })}</td>
-            <td>${appt.appointment_time || appt.appointmentTime || "—"}</td>
-            <td>${appt.service_name_snapshot || appt.service_name || "—"}</td>
-            <td>${appt.barber_name || appt.employee_name || "—"}</td>
-            <td><span class="badge badge-${appt.status === "COMPLETED" || appt.status === "DONE" ? "success" : appt.status === "CANCELLED" ? "rose" : "info"}">${appt.status}</span></td>
-            <td>${formatCurrency(appt.total_estimated_price || appt.total_price || 0)}</td>
+            <td>${escapeHtml(new Date(appt.appointment_date).toLocaleDateString("ar-EG", { weekday: "short", day: "numeric", month: "short" }))}</td>
+            <td>${escapeHtml(appt.appointment_time || appt.appointmentTime || "—")}</td>
+            <td>${escapeHtml(appt.service_name_snapshot || appt.service_name || "—")}</td>
+            <td>${escapeHtml(appt.barber_name || appt.employee_name || "—")}</td>
+            <td><span class="badge badge-${appt.status === "COMPLETED" || appt.status === "DONE" ? "success" : appt.status === "CANCELLED" ? "rose" : "info"}">${escapeHtml(appt.status)}</span></td>
+            <td>${escapeHtml(formatCurrency(appt.total_estimated_price || appt.total_price || 0))}</td>
           </tr>
         `).join("")}
       </tbody>
     </table>
-    ${appointments.length > 20 ? `<p style="text-align:center;color:#6b7280;font-size:11px;">عرض أول 20 موعد من أصل ${appointments.length}</p>` : ""}
+    ${appointments.length > 20 ? `<p style="text-align:center;color:#6b7280;font-size:11px;">عرض أول 20 موعد من أصل ${escapeHtml(appointments.length)}</p>` : ""}
     `}
   </div>
 
   <div class="section">
-    <h2 class="section-title">الفواتير (${invoices.length})</h2>
+    <h2 class="section-title">الفواتير (${escapeHtml(invoices.length)})</h2>
     ${invoices.length === 0 ? `<p style="text-align:center;color:#6b7280;">لا توجد فواتير مسجلة لهذا العميل</p>` : `
     <table>
       <thead>
@@ -281,10 +282,10 @@ export function exportCustomerPDF(params: ExportCustomerPDFParams): void {
       <tbody>
         ${invoices.map((inv) => `
           <tr>
-            <td>${inv.invoice_no || `#${inv.id}`}</td>
-            <td>${new Date(inv.created_at).toLocaleDateString("ar-EG")}</td>
-            <td>${formatCurrency(inv.total_amount || inv.amount || 0)}</td>
-            <td><span class="badge ${inv.is_closed ? "badge-rose" : "badge-success"}">${inv.is_closed ? "ملغاة" : "صادرة"}</span></td>
+            <td>${escapeHtml(inv.invoice_no || `#${inv.id}`)}</td>
+            <td>${escapeHtml(new Date(inv.created_at).toLocaleDateString("ar-EG"))}</td>
+            <td>${escapeHtml(formatCurrency(inv.total_amount || inv.amount || 0))}</td>
+            <td><span class="badge ${inv.is_voided ? "badge-rose" : "badge-success"}">${inv.is_voided ? "ملغاة" : "صادرة"}</span></td>
           </tr>
         `).join("")}
       </tbody>
@@ -293,8 +294,8 @@ export function exportCustomerPDF(params: ExportCustomerPDFParams): void {
   </div>
 
   <div class="footer">
-    ${salonName} - نظام صالون برو - ${new Date().getFullYear()} © جميع الحقوق محفوظة<br>
-    تم استخراج هذا التقرير آلياً لعميل: ${customer.first_name} ${customer.last_name || ""}
+    ${escapeHtml(salonName)} - نظام صالون برو - ${escapeHtml(new Date().getFullYear())} © جميع الحقوق محفوظة<br>
+    تم استخراج هذا التقرير آلياً لعميل: ${escapeHtml(customer.first_name)} ${escapeHtml(customer.last_name || "")}
   </div>
 </body>
 </html>

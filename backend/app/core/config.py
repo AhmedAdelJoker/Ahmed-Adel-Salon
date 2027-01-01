@@ -4,6 +4,38 @@ from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+# Placeholder values that ship in backend/.env.example and
+# backend/.env.production.example.
+#
+# B7: the example file used to hand out values that PASSED production
+# validation -- `SECRET_KEY=replace-with-output-of-python-secrets-token-hex-32`
+# is 50 characters, so it cleared the 32-character minimum, and
+# `FIRST_SUPERUSER_PASSWORD=ReplaceWithStrongPassword123!` is 28 characters
+# and was not in the weak-password set. Copying the shipped example therefore
+# produced a deployment that started, served traffic and signed real tokens
+# with a key that is published in this repository. An example file that
+# validates is an example file that gets deployed by copy-paste.
+#
+# These literals are documentation, not credentials: none of them unlocks
+# anything, and none of them is a secret. They are listed here so the
+# application refuses them by name instead of by accident of their length.
+#
+# The first two are the values the example file shipped BEFORE this change.
+# They stay listed after the file is changed, because copies of the old
+# example are already in the wild -- a deployment that copied it last week
+# is still running with them.
+EXAMPLE_PLACEHOLDER_VALUES = frozenset(
+    {
+        # Shipped in backend/.env.example before this change.
+        "replace-with-output-of-python-secrets-token-hex-32",
+        "ReplaceWithStrongPassword123!",
+        # Shipped now, in .env.example and .env.production.example.
+        "CHANGE_ME_generate_with_secrets_token_hex_32",
+        "CHANGE_ME_generate_a_unique_password",
+    }
+)
+
+
 class Settings(BaseSettings):
     PROJECT_NAME: str = "SalonPro"
     APP_NAME: str = "SalonPro"
@@ -23,7 +55,29 @@ class Settings(BaseSettings):
 
     DATABASE_URL: str
 
+    # SQLite durability (only matters when DATABASE_URL is sqlite).
+    #
+    # WAL + NORMAL survives a process crash, but a host power loss can drop the
+    # last committed transaction(s). FULL fsyncs on every commit: the right
+    # choice where the mains supply is unreliable, at a write-speed cost.
+    # POS-17 left this as an environment decision -- this setting is that
+    # decision exposed, with the historical NORMAL kept as the default.
+    # One of OFF / NORMAL / FULL / EXTRA.
+    SQLITE_SYNCHRONOUS: str = "NORMAL"
+
     SECRET_KEY: str
+
+    # Payslip digital signing (PKI): when a private key PEM is configured,
+    # payslips are RSA-signed (PKCS1v15/SHA-256) and anyone holding the
+    # matching public key can verify them offline; without it the engine
+    # falls back to HMAC-SHA256 with SECRET_KEY (internal verification only).
+    PAYROLL_SIGNING_PRIVATE_KEY: str = ""
+    PAYROLL_SIGNING_PUBLIC_KEY: str = ""
+    # File-based PEMs (preferred on disk deployments; gitignored). Relative
+    # paths resolve against the backend root.
+    PAYROLL_SIGNING_PRIVATE_KEY_FILE: str = ""
+    PAYROLL_SIGNING_PUBLIC_KEY_FILE: str = ""
+
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60  # Short-lived access tokens (1 hour)
     REFRESH_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 7  # 7 days for refresh
 
@@ -74,6 +128,9 @@ class Settings(BaseSettings):
     FIRST_SUPERUSER_PASSWORD: str
 
     LOGIN_RATE_LIMIT_MAX_ATTEMPTS: int = 5
+    # Password change and 2FA disable are password-guessing surfaces too: a
+    # stolen session must not get unlimited attempts.
+    SENSITIVE_AUTH_RATE_LIMIT_MAX_ATTEMPTS: int = 5
     PUBLIC_RATE_LIMIT_MAX_REQUESTS: int = 30
     RATE_LIMIT_WINDOW_SECONDS: int = 60
     # Settings are small, precious documents; a stuck client or a loop should
@@ -177,6 +234,12 @@ class Settings(BaseSettings):
         env_file=".env",
         case_sensitive=True,
         extra="ignore",
+        # A validation error renders the WHOLE settings dict by default, so a
+        # missing DATABASE_URL printed SECRET_KEY and FIRST_SUPERUSER_PASSWORD
+        # in clear text -- and the Electron shell logs the backend's stderr
+        # verbatim. The invariant "a secret never reaches an error message"
+        # was enforced by nothing; this enforces it.
+        hide_input_in_errors=True,
     )
 
     @field_validator("BACKEND_CORS_ORIGINS", mode="before")
@@ -213,6 +276,14 @@ class Settings(BaseSettings):
             return v
         if v in weak_defaults:
             raise ValueError("SECRET_KEY must be changed from default weak value")
+        # The placeholder the shipped example file hands out. Long enough to
+        # pass the length rule below, so it has to be rejected by name.
+        if v in EXAMPLE_PLACEHOLDER_VALUES:
+            raise ValueError(
+                "SECRET_KEY is still the placeholder from the example .env file; "
+                "generate a real one with "
+                'python -c "import secrets; print(secrets.token_hex(32))"'
+            )
         if len(v) < 32:
             raise ValueError("SECRET_KEY must be at least 32 characters")
         return v
@@ -222,6 +293,13 @@ class Settings(BaseSettings):
     def validate_superuser_password(cls, v: str) -> str:
         if v in {"admin123", "Admin@123", "252525", "password"}:
             raise ValueError("FIRST_SUPERUSER_PASSWORD is too weak")
+        # The placeholder the shipped example file hands out. Long enough to
+        # pass the length rule below, so it has to be rejected by name.
+        if v in EXAMPLE_PLACEHOLDER_VALUES:
+            raise ValueError(
+                "FIRST_SUPERUSER_PASSWORD is still the placeholder from the "
+                "example .env file; choose a unique password for this deployment"
+            )
         if len(v) < 8:
             raise ValueError("FIRST_SUPERUSER_PASSWORD must be at least 8 characters")
         return v

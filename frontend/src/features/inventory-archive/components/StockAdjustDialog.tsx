@@ -31,6 +31,7 @@ interface ProductRow {
   quantity: number | string;
   unit?: string;
   weight?: number | string | null;
+  version?: number | null;
 }
 
 /**
@@ -38,8 +39,8 @@ interface ProductRow {
  *
  * The backend keeps `adjust-stock` as an absolute set (the counted quantity
  * becomes the new balance, the delta is logged as an `adjust` movement).
- * Zero is rejected by the API contract (`amount > 0`), so the form validates
- * against it instead of silently coercing an empty shelf to `1`.
+ * Zero is a legitimate count -- an empty shelf is archived by the same rule
+ * that supply and issue follow -- so it is accepted, not coerced to 1.
  */
 export function StockAdjustDialog({
   open,
@@ -62,7 +63,7 @@ export function StockAdjustDialog({
     setLoadingProducts(true);
     api
       .get("/products", {
-        params: { is_archived: false, page_size: 100, sort: "name" },
+        params: { is_archived: false, page_size: 1000, sort: "name" },
       })
       .then((res) => {
         const { items } = normalizeListResponse(res);
@@ -82,7 +83,7 @@ export function StockAdjustDialog({
         setProducts([]);
       })
       .finally(() => setLoadingProducts(false));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [open]);
 
   const selected = useMemo(
@@ -97,7 +98,7 @@ export function StockAdjustDialog({
     hasSelection &&
     quantity.trim() !== "" &&
     Number.isFinite(newQty) &&
-    newQty > 0;
+    newQty >= 0;
   const isNoop = isValid && newQty === currentQty;
 
   const handleSave = useCallback(async () => {
@@ -111,6 +112,7 @@ export function StockAdjustDialog({
       await api.post(`/products/${selected.id}/adjust-stock`, {
         amount: newQty,
         note: note.trim() || undefined,
+        version: selected.version ?? undefined,
       });
       toast.success(t("inventoryArchive.adjustSuccess"));
       onOpenChange(false);
@@ -140,7 +142,7 @@ export function StockAdjustDialog({
               <DialogTitle className="text-base font-black text-white sm:text-lg">
                 {t("inventoryArchive.adjustTitle")}
               </DialogTitle>
-              <DialogDescription className="text-[10px] font-bold text-white/75">
+              <DialogDescription className="text-label-sm font-bold text-white/75">
                 {t("inventoryArchive.adjustDesc")}
               </DialogDescription>
             </div>
@@ -181,7 +183,7 @@ export function StockAdjustDialog({
           {selected && (
             <div className="flex items-center justify-between rounded-xl border border-line bg-sunken/50 px-4 py-3">
               <div>
-                <p className="text-[9px] font-black uppercase tracking-[0.16em] text-content-secondary">
+                <p className="text-label-sm font-black uppercase tracking-[0.16em] text-content-secondary">
                   {t("inventoryArchive.adjustCurrentQty")}
                 </p>
                 <p className="mt-0.5 text-lg font-black tabular-nums text-content">
@@ -219,7 +221,7 @@ export function StockAdjustDialog({
               autoFocus
             />
             {isNoop && (
-              <p className="text-[10px] font-bold text-warning">
+              <p className="text-label-sm font-bold text-warning">
                 {t("inventoryArchive.adjustNoop")}
               </p>
             )}
@@ -248,6 +250,7 @@ export function StockAdjustDialog({
           </Button>
           <Button
             onClick={() => void handleSave()}
+            data-testid="adjust-submit"
             disabled={!isValid || isNoop || saving}
             className="h-11 rounded-xl px-5 font-black"
           >

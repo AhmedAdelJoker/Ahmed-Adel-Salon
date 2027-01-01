@@ -1,6 +1,5 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { motion, AnimatePresence } from "framer-motion";
 import { Calendar, Clock, RefreshCw, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,9 +18,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Badge } from "@/components/ui/badge";
 import { cn, formatTime12h } from "@/lib/core/utils";
-import { timeOnly } from "@/features/bookings";
+import { TODAY, timeOnly } from "@/features/bookings";
+import api from "@/services/api";
 
 export default function RescheduleBookingDialog({
   open,
@@ -49,6 +48,8 @@ export default function RescheduleBookingDialog({
   const [newBarberId, setNewBarberId] = React.useState("");
   const [availableSlots, setAvailableSlots] = React.useState<string[]>([]);
   const [slotsError, setSlotsError] = React.useState<string | null>(null);
+  const [slotsLoading, setSlotsLoading] = React.useState(false);
+  const [slotsLoaded, setSlotsLoaded] = React.useState(false);
 
   // The dialog stays mounted even while closed (booking is then null), and
   // the same instance may be re-opened for a different booking — so state
@@ -60,37 +61,43 @@ export default function RescheduleBookingDialog({
     setNewBarberId(String(booking.barber_id));
     setAvailableSlots([]);
     setSlotsError(null);
+    setSlotsLoading(false);
+    setSlotsLoaded(false);
   }, [open, booking]);
 
   if (!open || !booking) return null;
 
-  const handleDateChange = async (date: string) => {
-    setNewDate(date);
+  // Same axios client (base URL + auth) and same array contract as the
+  // create form. The previous raw fetch hard-coded /api/v1, dropped the auth
+  // header, and expected { slots } while the backend returns an array.
+  const loadSlots = async (barberId: string, date: string) => {
+    if (!barberId || !date) return;
+    setSlotsLoading(true);
     setSlotsError(null);
-    if (newBarberId) {
-      try {
-        const res = await fetch(
-          `/api/v1/appointments/available-slots?barber_id=${newBarberId}&date=${date}`
-        );
-        const data = await res.json();
-        setAvailableSlots(data.slots || []);
-      } catch {
-        setSlotsError(t("reschedule.slotsError"));
-      }
+    setSlotsLoaded(false);
+    try {
+      const res = await api.get("/appointments/available-slots", {
+        params: { barber_id: barberId, date },
+      });
+      const data = res.data;
+      setAvailableSlots(Array.isArray(data) ? data : data?.slots || []);
+    } catch {
+      setAvailableSlots([]);
+      setSlotsError(t("reschedule.slotsError"));
+    } finally {
+      setSlotsLoading(false);
+      setSlotsLoaded(true);
     }
+  };
+
+  const handleDateChange = (date: string) => {
+    setNewDate(date);
+    if (newBarberId) void loadSlots(newBarberId, date);
   };
 
   const handleBarberChange = (id: string) => {
     setNewBarberId(id);
-    setSlotsError(null);
-    if (newDate) {
-      fetch(
-        `/api/v1/appointments/available-slots?barber_id=${id}&date=${newDate}`
-      )
-        .then((r) => r.json())
-        .then((data) => setAvailableSlots(data.slots || []))
-        .catch(() => setSlotsError(t("reschedule.slotsError")));
-    }
+    if (newDate) void loadSlots(id, newDate);
   };
 
   const handleSave = () => {
@@ -107,10 +114,10 @@ export default function RescheduleBookingDialog({
           className="p-6 sm:p-8 pb-5 bg-gradient-to-br from-accent to-accent-strong relative overflow-hidden shrink-0"
         >
           <div
-            className="absolute top-0 right-0 w-48 h-48 bg-white/10 rounded-full -mr-24 -mt-24 blur-3xl"
+            className="absolute top-0 end-0 w-48 h-48 bg-white/10 rounded-full -me-24 -mt-24 blur-3xl"
           />
           <DialogTitle
-            className="text-xl sm:text-2xl font-black text-white relative z-10 flex items-center gap-3 leading-none"
+            className="text-xl sm:text-2xl font-bold text-white relative z-10 flex items-center gap-3 leading-none"
           >
             <div
               className="h-10 w-10 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center text-white shrink-0"
@@ -131,14 +138,14 @@ export default function RescheduleBookingDialog({
           <div className="space-y-6">
             <div className="space-y-3">
               <label
-                className="text-xs font-black text-content-secondary block"
+                className="text-xs font-bold text-content-secondary block"
               >
                 {t("reschedule.newDate")}
               </label>
               <Input
                 type="date"
-                min={new Date().toISOString().slice(0, 10)}
-                className="h-12 rounded-xl bg-sunken border-line font-black text-xs px-3"
+                min={TODAY}
+                className="h-12 rounded-xl bg-sunken border-line font-bold text-xs px-3"
                 value={newDate}
                 onChange={(e) => handleDateChange(e.target.value)}
               />
@@ -146,7 +153,7 @@ export default function RescheduleBookingDialog({
 
             <div className="space-y-3">
               <label
-                className="text-xs font-black text-content-secondary block"
+                className="text-xs font-bold text-content-secondary block"
               >
                 {t("reschedule.barber")}
               </label>
@@ -174,7 +181,7 @@ export default function RescheduleBookingDialog({
 
             {slotsError && (
               <div
-                className="flex items-center gap-2 px-3 py-2 rounded-xl bg-danger-bg border border-danger-line text-[11px] font-black text-danger"
+                className="flex items-center gap-2 px-3 py-2 rounded-xl bg-danger-bg border border-danger-line text-label-sm font-bold text-danger"
               >
                 {slotsError}
               </div>
@@ -183,7 +190,7 @@ export default function RescheduleBookingDialog({
             {availableSlots.length > 0 && (
               <div className="space-y-2">
                 <label
-                  className="text-xs font-black text-content-secondary block"
+                  className="text-xs font-bold text-content-secondary block"
                 >
                   {t("reschedule.availableSlots")}
                 </label>
@@ -194,10 +201,11 @@ export default function RescheduleBookingDialog({
                     <button
                       key={slot}
                       onClick={() => setNewTime(slot)}
+                      aria-pressed={newTime === slot}
                       className={cn(
                         "p-2 rounded-lg text-xs font-bold border transition-all text-center dir-ltr",
                         newTime === slot
-                          ? "bg-accent border-accent text-white shadow-sm"
+                          ? "bg-accent border-accent text-content-on-accent shadow-sm"
                           : "bg-raised border-line text-content hover:border-accent/50",
                       )}
                     >
@@ -208,24 +216,26 @@ export default function RescheduleBookingDialog({
               </div>
             )}
 
-            {!availableSlots.length &&
-              !slotsError &&
-              newDate &&
-              newBarberId && (
-                <div
-                  className="flex items-center gap-2 px-3 py-2 rounded-xl bg-warning-bg border border-warning-line text-[11px] font-black text-warning"
-                >
-                  <RefreshCw size={14} className="animate-spin shrink-0" />
-                  {t("reschedule.noSlots")}
-                </div>
-              )}
+            {slotsLoading && (
+              <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-sunken border border-line text-label-sm font-bold text-content-secondary">
+                <RefreshCw size={14} className="animate-spin shrink-0" />
+                {t("reschedule.loadingSlots")}
+              </div>
+            )}
+
+            {!slotsLoading && slotsLoaded && !availableSlots.length && !slotsError && (
+              <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-warning-bg border border-warning-line text-label-sm font-bold text-warning">
+                <Clock size={14} className="shrink-0" />
+                {t("reschedule.noSlots")}
+              </div>
+            )}
           </div>
 
           {/* Right: Time preview & Summary */}
           <div className="space-y-6">
             <div className="space-y-3">
               <label
-                className="text-xs font-black text-content-secondary block"
+                className="text-xs font-bold text-content-secondary block"
               >
                 {t("reschedule.chosenTime")}
               </label>
@@ -235,11 +245,11 @@ export default function RescheduleBookingDialog({
                 <Clock size={24} className="text-accent shrink-0" />
                 <div>
                   <p
-                    className="text-[11px] font-black text-content-secondary uppercase"
+                    className="text-label-sm font-bold text-content-secondary uppercase"
                   >
                     {t("reschedule.appointmentTime")}
                   </p>
-                  <p className="text-2xl font-black text-content tabular-nums dir-ltr shrink-0">
+                  <p className="text-2xl font-bold text-content tabular-nums dir-ltr shrink-0">
                     {newTime || "—"}
                   </p>
                 </div>
@@ -248,7 +258,7 @@ export default function RescheduleBookingDialog({
 
             <div className="bg-accent/5 border border-accent/10 rounded-2xl p-4">
               <div className="flex items-center justify-between mb-3">
-                <span className="text-[11px] font-black text-content-secondary">
+                <span className="text-label-sm font-bold text-content-secondary">
                   {t("reschedule.currentAppointment")}
                 </span>
                 <span className="text-xs font-bold text-content-secondary dir-ltr">
@@ -256,7 +266,7 @@ export default function RescheduleBookingDialog({
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-black text-content-secondary">
+                <span className="text-label-sm font-bold text-content-secondary">
                   {t("reschedule.newAppointment")}
                 </span>
                 <span className="text-xs font-bold text-accent dir-ltr">
@@ -276,7 +286,7 @@ export default function RescheduleBookingDialog({
           <Button
             variant="ghost"
             onClick={() => onOpenChange(false)}
-            className="flex-1 rounded-xl font-black text-xs h-11"
+            className="flex-1 rounded-xl font-bold text-xs h-11"
           >
             {t("reschedule.cancel")}
           </Button>
@@ -284,9 +294,9 @@ export default function RescheduleBookingDialog({
             onClick={handleSave}
             loading={saving}
             disabled={
-              !newDate || !newTime || availableSlots.length === 0
+              !newDate || !newTime
             }
-            className="flex-1 rounded-xl font-black text-xs h-11 shadow-accent text-xs flex items-center gap-2"
+            className="flex-1 rounded-xl font-bold text-xs h-11 shadow-accent text-xs flex items-center gap-2"
           >
             <Zap size={16} />
             <span>{t("reschedule.confirm")}</span>

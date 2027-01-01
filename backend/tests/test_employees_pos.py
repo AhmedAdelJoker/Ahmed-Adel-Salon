@@ -9,7 +9,7 @@ leaking no payroll fields.
 from app.models.employee import Employee
 from tests.helpers import auth_headers, make_user
 
-PAYROLL_FIELDS = {"base_salary", "commission_rate", "phone_primary", "wallet_number"}
+PAYROLL_FIELDS = {"baseSalary", "commissionRate", "phonePrimary", "walletNumber"}
 
 
 def _cashier_headers(client, db_session):
@@ -62,7 +62,7 @@ def test_pos_employees_filters_inactive_and_hidden(client, db_session):
 
     resp = client.get("/api/v1/employees/pos", headers=headers)
     assert resp.status_code == 200, resp.text
-    names = {e["full_name"] for e in resp.json()}
+    names = {e["fullName"] for e in resp.json()}
     assert names == {"Active One"}
 
 
@@ -76,7 +76,7 @@ def test_pos_employees_payload_has_no_payroll_fields(client, db_session):
     row = body[0]
     for field in PAYROLL_FIELDS:
         assert field not in row
-    for field in ("id", "full_name", "job_title", "service_ids"):
+    for field in ("id", "fullName", "jobTitle", "serviceIds"):
         assert field in row
 
 
@@ -111,7 +111,7 @@ def test_active_employees_allowed_for_cashier_and_lists_hidden_from_pos(
 
     resp = client.get("/api/v1/employees/active", headers=headers)
     assert resp.status_code == 200, resp.text
-    names = {e["full_name"] for e in resp.json()}
+    names = {e["fullName"] for e in resp.json()}
     assert names == {"Active One", "Hidden From POS"}
 
 

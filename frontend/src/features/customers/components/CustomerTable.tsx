@@ -1,5 +1,4 @@
 /** Customers CustomerTable (moved from Customers page, no logic changes). */
-import { useMemo, useState } from "react";
 import {
   ChevronDown,
   ChevronUp,
@@ -18,19 +17,14 @@ import {
   getTierInfo,
 } from "@/features/customers/utils/customer";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { TableCard } from "@/components/shared/TableCard";
+import type { Customer } from "@/features/customers/types";
 import { useTranslation } from "react-i18next";
-
-const SORT_ACCESSORS: Record<string, (c: any) => number | string> = {
-  name: (c) => customerName(c),
-  id: (c) => Number(customerId(c) || 0),
-  visits: (c) => Number(c.visits_count || c.visits || 0),
-  spend: (c) => Number(c.lifetime_spend || c.total_spend || c.totalSpend || 0),
-};
 
 export default function CustomerTable({
   rows,
   loading,
-  isOwner,
+  canArchive,
   onOpenDetails,
   onNavigate,
   onDelete,
@@ -42,13 +36,16 @@ export default function CustomerTable({
   onSelect,
   onSelectAll,
   isAllSelected = false,
+  sortKey = null,
+  sortDir = "asc",
+  onSort,
 }: {
-  rows: any[];
+  rows: Customer[];
   loading: boolean;
-  isOwner: boolean;
-  onOpenDetails: (customer: any) => void;
+  canArchive: boolean;
+  onOpenDetails: (customer: Customer) => void;
   onNavigate: (id: number | string) => void;
-  onDelete: (customer: any) => void;
+  onDelete: (customer: Customer) => void;
   emptyTitle?: string;
   emptyHint?: string;
   showClearFilter?: boolean;
@@ -57,33 +54,12 @@ export default function CustomerTable({
   onSelect?: (id: number | string) => void;
   onSelectAll?: () => void;
   isAllSelected?: boolean;
+  /** Server-side sort state (sorting only the current page was misleading). */
+  sortKey?: string | null;
+  sortDir?: "asc" | "desc";
+  onSort?: (key: string) => void;
 }) {
-  const [sortKey, setSortKey] = useState<string | null>(null);
-  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
   const { t } = useTranslation("customers");
-
-  const sortedRows = useMemo(() => {
-    if (!sortKey || !SORT_ACCESSORS[sortKey]) return rows;
-    const accessor = SORT_ACCESSORS[sortKey];
-    return [...rows].sort((a, b) => {
-      const va = accessor(a);
-      const vb = accessor(b);
-      const cmp =
-        typeof va === "string" || typeof vb === "string"
-          ? String(va).localeCompare(String(vb), "ar")
-          : va - vb;
-      return sortDir === "asc" ? cmp : -cmp;
-    });
-  }, [rows, sortKey, sortDir]);
-
-  const toggleSort = (key: string) => {
-    if (sortKey === key) {
-      setSortDir((d) => (d === "asc" ? "desc" : "asc"));
-    } else {
-      setSortKey(key);
-      setSortDir("asc");
-    }
-  };
 
   const SortHeader = ({ label, sort }: { label: string; sort?: string }) => (
     <th className="px-4 py-3" aria-sort={
@@ -96,8 +72,8 @@ export default function CustomerTable({
       {sort ? (
         <button
           type="button"
-          onClick={() => toggleSort(sort)}
-          className="inline-flex items-center gap-1 text-[10px] font-black text-content-secondary transition-colors hover:text-content"
+          onClick={() => sort && onSort?.(sort)}
+          className="inline-flex items-center gap-1 text-[11px] font-black text-content-secondary transition-colors hover:text-content"
         >
           {label}
           {sortKey === sort ? (
@@ -111,7 +87,7 @@ export default function CustomerTable({
           )}
         </button>
       ) : (
-        <span className="text-[10px] font-black text-content-secondary">
+        <span className="text-[11px] font-black text-content-secondary">
           {label}
         </span>
       )}
@@ -119,7 +95,8 @@ export default function CustomerTable({
   );
 
   return (
-          <div className="scroll-x">
+    <TableCard title={t("table.title", { defaultValue: t("page.title") })} count={rows.length}>
+      <div className="scroll-x">
             <table className="min-w-[52rem] w-full text-end">
               <thead>
                 <tr className="border-b border-line bg-sunken">
@@ -143,14 +120,19 @@ export default function CustomerTable({
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/40">
-                {sortedRows.map((customer, index) => {
+                {rows.map((customer, index) => {
                   const tier = getTierInfo(customer.current_tier);
+                    const rowId = customerId(customer);
                     const visits = Number(customer.visits_count || customer.visits || 0);
+                    // Visit class is its own axis (the `vip` filter's legacy
+                    // name means "frequent"), never the loyalty tier.
+                    const visitSegment =
+                      visits > 10 ? "frequent" : visits >= 2 ? "regular" : "new";
                     const visitsVariant: "warning" | "info" | "outline" =
                       visits > 10 ? "warning" : visits >= 2 ? "info" : "outline";
                   return (
                   <tr
-                    key={customerId(customer) || index}
+                    key={rowId || index}
                     className={cn(
                       "cursor-pointer transition hover:bg-sunken/60",
                       loading && "pointer-events-none opacity-50",
@@ -168,12 +150,14 @@ export default function CustomerTable({
                     <td className="px-4 py-3 text-center">
                       <input
                         type="checkbox"
-                        checked={selectedIds.has(customerId(customer))}
+                        checked={rowId != null && selectedIds.has(rowId)}
                         onChange={(e) => {
                           e.stopPropagation();
-                          onSelect?.(customerId(customer));
+                          if (rowId != null) onSelect?.(rowId);
                         }}
-                        aria-label={t("table.viewProfile")}
+                        aria-label={t("table.selectRow", {
+                          name: customerName(customer),
+                        })}
                       />
                     </td>
                     <td className="px-4 py-3">
@@ -187,16 +171,17 @@ export default function CustomerTable({
                               {customerName(customer)}
                             </span>
                             <span
+                              title={t("badges.loyalty", { tier: t(tier.label) })}
                               className={cn(
-                                "inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[8px] font-black",
+                                "inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[10px] font-black",
                                 tier.bg,
                                 tier.color,
                               )}
                             >
-                              <tier.icon size={9} /> {t(tier.label)}
+                              <tier.icon size={9} aria-hidden="true" /> {t(tier.label)}
                             </span>
                           </div>
-                          <div className="text-[10px] font-bold text-content-secondary">
+                          <div className="text-[11px] font-bold text-content-secondary">
                             #{customerId(customer) || "---"}
                           </div>
                         </div>
@@ -205,14 +190,17 @@ export default function CustomerTable({
                     <td className="px-4 py-3 text-xs font-black" dir="ltr">
                       <div className="text-content">{customer.phone || "---"}</div>
                       {secondPhone(customer) ? (
-                        <div className="mt-0.5 text-[10px] font-bold text-content-secondary">
+                        <div className="mt-0.5 text-[11px] font-bold text-content-secondary">
                           {secondPhone(customer)}
                         </div>
                       ) : null}
                     </td>
                     <td className="px-4 py-3">
                       <Badge variant={visitsVariant}>
-                        {t("table.visitBadge", { count: visits })}
+                        {t("table.visitBadge", {
+                          segment: t(`visitSegment.${visitSegment}`),
+                          count: visits,
+                        })}
                       </Badge>
                     </td>
                     <td className="px-4 py-3 text-center text-xs font-black text-success">
@@ -232,10 +220,10 @@ export default function CustomerTable({
                           aria-label={t("table.viewProfile")}
                           onClick={(event) => {
                             event.stopPropagation();
-                            onNavigate(customerId(customer));
+                            if (rowId != null) onNavigate(rowId);
                           }}
                         >
-                          <Eye size={16} />
+                          <Eye size={16} aria-hidden="true" />
                         </Button>
                         <Button
                           variant="secondary"
@@ -247,9 +235,9 @@ export default function CustomerTable({
                             onOpenDetails(customer);
                           }}
                         >
-                          <History size={16} />
+                          <History size={16} aria-hidden="true" />
                         </Button>
-                        {isOwner && (
+                        {canArchive && (
                           <Button
                             variant="ghost"
                             size="icon"
@@ -261,7 +249,7 @@ export default function CustomerTable({
                               onDelete(customer);
                             }}
                           >
-                            <Trash2 size={16} />
+                            <Trash2 size={16} aria-hidden="true" />
                           </Button>
                         )}
                       </div>
@@ -269,7 +257,7 @@ export default function CustomerTable({
                   </tr>
                   );
                 })}
-                {sortedRows.length === 0 ? (
+                {rows.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="px-4 py-6">
                       <EmptyState
@@ -296,5 +284,6 @@ onClick={onClearFilter}
               </tbody>
             </table>
           </div>
+    </TableCard>
   );
 }

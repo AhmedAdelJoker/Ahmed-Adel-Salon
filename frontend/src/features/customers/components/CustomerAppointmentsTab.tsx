@@ -1,5 +1,4 @@
 /** Customers CustomerAppointmentsTab (moved from CustomerDetail page, no logic changes). */
-import { useState } from "react";
 import { CalendarClock, Trash2 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn, formatTime12h } from "@/lib/core/utils";
@@ -8,6 +7,8 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { TabsContent } from "@/components/ui/tabs";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import { Pagination, createPaginationState } from "@/components/shared/Pagination";
+import { TABLE_PAGE_SIZE, usePagedRows } from "@/lib/ui/tablePagination";
 import api from "@/services/api";
 import { toast } from "react-hot-toast";
 
@@ -20,9 +21,10 @@ export default function CustomerAppointmentsTab({
 }) {
   const { t, i18n } = useTranslation("customers");
   const dateLocale = i18n.language.startsWith("ar") ? "ar-EG" : "en-GB";
-  const [showAll, setShowAll] = useState(false);
-
-  const displayAppointments = showAll ? appointments : appointments.slice(0, 5);
+  const { pageRows, page, setPage, total } = usePagedRows(
+    appointments,
+    TABLE_PAGE_SIZE,
+  );
 
   const payNow = async (appt: any) => {
     try {
@@ -78,7 +80,7 @@ export default function CustomerAppointmentsTab({
         />
       ) : (
         <div className="space-y-2">
-          {displayAppointments.map((appt) => {
+          {pageRows.map((appt) => {
             const conf = getStatusConfig(appt.status);
             return (
               <div
@@ -157,17 +159,19 @@ export default function CustomerAppointmentsTab({
               </div>
             );
           })}
-          {appointments.length > 5 && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setShowAll(!showAll)}
-              className="w-full text-[10px]"
-            >
-              {showAll
-                ? t("appointments.showLess")
-                : t("appointments.showRemaining", { count: appointments.length - 5 })}
-            </Button>
+          {total > TABLE_PAGE_SIZE && (
+            <div className="rounded-xl border border-line bg-raised px-2 py-1">
+              <Pagination
+                paginator={createPaginationState({
+                  page,
+                  size: TABLE_PAGE_SIZE,
+                  total,
+                })}
+                onPageChange={setPage}
+                showSizeChanger={false}
+                locale={i18n.language.startsWith("ar") ? "ar" : "en"}
+              />
+            </div>
           )}
           {appointments.some((a) =>
             ["pending", "confirmed", "waiting"].includes(

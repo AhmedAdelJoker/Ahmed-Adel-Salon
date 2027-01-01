@@ -1,0 +1,41 @@
+{
+  "empArch": {
+    "exportButton": "تصدير",
+    "exportTitle": "تصدير أرشيف الموظفين",
+    "exportDesc": "اختر الصيغة والأعمدة المراد تضمينها في الملف.",
+    "exportFormat": "الصيغة",
+    "exportColumns": "الأعمدة",
+    "exportSelectAll": "الكل",
+    "exportClearAll": "لا شيء",
+    "exportScopeHint": "يشمل التصدير نتائج البحث الحالية.",
+    "exportCancel": "إلغاء",
+    "exportDownload": "تنزيل الملف",
+    "exportFailed": "تعذر تصدير الموظفين المحددين",
+    "exportCol": {
+      "id": "المعرّف",
+      "fullName": "الاسم الكامل",
+      "username": "اسم المستخدم",
+      "role": "الدور",
+      "phonePrimary": "الهاتف الأساسي",
+      "phoneSecondary": "الهاتف الثانوي",
+      "city": "المدينة",
+      "governorate": "المحافظة",
+      "hireDate": "تاريخ التعيين",
+      "baseSalary": "الراتب الأساسي",
+      "commissionRate": "نسبة العمولة",
+      "archivedAt": "تاريخ الأرشفة",
+      "archiveReason": "سبب الأرشفة",
+      "archivedBy": "أرشفة بواسطة"
+    },
+    "selectAllVisible": "تحديد الكل الظاهر",
+    "selectedCount": "تم تحديد {{count}}",
+    "selectRow": "تحديد {{name}}",
+    "deselect": "مسح التحديد",
+    "bulkRestoreButton": "استعادة المحدد",
+    "bulkExportButton": "تصدير المحدد",
+    "bulkRestoreTitle": "استعادة الموظفين المحددين؟",
+    "bulkRestoreConfirm": "سيتم استعادة {{count}} موظف من الأرشيف وإعادتهم للعمل.",
+    "bulkRestoreSuccess": "تم استعادة {{count}} موظف",
+    "bulkRestorePartial": "فشلت استعادة {{failed}} موظف"
+  }
+}

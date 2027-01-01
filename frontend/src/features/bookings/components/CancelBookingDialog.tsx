@@ -1,4 +1,5 @@
 import { AlertTriangle } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import {
@@ -8,22 +9,37 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { cn, formatTime12h } from "@/lib/core/utils";
+import { cn, formatDate, formatTime12h } from "@/lib/core/utils";
 import {
   getBookingCustomerName,
   timeOnly,
 } from "@/features/bookings";
+import { useBookings } from "@/features/bookings/state/BookingsContext";
 
-export default function CancelBookingDialog({
-  open,
-  onOpenChange,
-  bookingToCancel,
-  cancellationReason,
-  setCancellationReason,
-  onConfirm,
-  saving,
-}: any) {
+export default function CancelBookingDialog() {
+  const {
+    isCancelDialogOpen: open,
+    setIsCancelDialogOpen: onOpenChange,
+    bookingToCancel,
+    cancellationReason,
+    setCancellationReason,
+    confirmCancellation: onConfirm,
+    saving,
+  } = useBookings();
   const { t } = useTranslation("bookings");
+  // `cancellationReason` holds the chosen chip (a preset label or «أخرى»),
+  // never the typed text: the input's own value used to overwrite the choice
+  // on focus, which unmounted the field on the first keystroke.
+  const [customReason, setCustomReason] = useState("");
+
+  useEffect(() => {
+    if (!open) return;
+    setCustomReason("");
+    setCancellationReason("");
+  }, [open, setCancellationReason]);
+
+  const isOther = cancellationReason === t("cancel.reasonOther");
+  const finalReason = isOther ? customReason.trim() : cancellationReason;
   // Reasons are stored by their (translated) label — same shape the API
   // received before i18n, while the bilingual UI stays fully translatable.
   const otherReasonLabel = t("cancel.reasonOther");
@@ -40,11 +56,11 @@ export default function CancelBookingDialog({
         className="max-w-md rounded-[2rem] p-0 border-0 bg-raised shadow-premium overflow-hidden"
       >
         <div className="p-6 bg-danger relative overflow-hidden text-center text-white">
-          <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -mr-16 -mt-16 blur-2xl" />
+          <div className="absolute top-0 end-0 w-32 h-32 bg-white/10 rounded-full -me-16 -mt-16 blur-2xl" />
           <div className="mx-auto w-14 h-14 bg-white/20 rounded-2xl flex items-center justify-center mb-3 relative z-10">
             <AlertTriangle size={28} className="text-white" />
           </div>
-          <DialogTitle className="text-lg font-black relative z-10 mb-1">
+          <DialogTitle className="text-lg font-bold relative z-10 mb-1">
             {t("cancel.title")}
           </DialogTitle>
           <p className="text-white/80 text-xs font-medium relative z-10">
@@ -54,7 +70,7 @@ export default function CancelBookingDialog({
 
         <div className="p-6 space-y-4">
           <div className="p-3.5 rounded-xl bg-sunken border border-line/50">
-            <p className="text-[11px] font-black text-content-secondary uppercase mb-0.5">
+            <p className="text-label-sm font-bold text-content-secondary uppercase mb-0.5">
               {t("cancel.customer")}
             </p>
             <p className="font-bold text-xs text-content break-words">
@@ -64,15 +80,15 @@ export default function CancelBookingDialog({
 
           <div className="grid grid-cols-2 gap-3">
             <div className="p-3 rounded-xl bg-sunken border border-line/50">
-              <p className="text-[11px] font-black text-content-secondary uppercase mb-0.5">
+              <p className="text-label-sm font-bold text-content-secondary uppercase mb-0.5">
                 {t("cancel.date")}
               </p>
               <p className="font-bold text-xs text-content">
-                {bookingToCancel?.appointment_date}
+                {formatDate(bookingToCancel?.appointment_date)}
               </p>
             </div>
             <div className="p-3 rounded-xl bg-sunken border border-line/50">
-              <p className="text-[11px] font-black text-content-secondary uppercase mb-0.5">
+              <p className="text-label-sm font-bold text-content-secondary uppercase mb-0.5">
                 {t("cancel.time")}
               </p>
               <p className="font-bold text-xs text-content dir-ltr text-right">
@@ -82,7 +98,7 @@ export default function CancelBookingDialog({
           </div>
 
           <div className="space-y-2">
-            <label className="text-xs font-black text-content-secondary uppercase block">
+            <label className="text-xs font-bold text-content-secondary uppercase block">
               {t("cancel.reasonLabel")}
             </label>
             <div className="grid grid-cols-2 gap-2">
@@ -91,6 +107,7 @@ export default function CancelBookingDialog({
                   <button
                     key={reason}
                     onClick={() => setCancellationReason(reason)}
+                    aria-pressed={cancellationReason === reason}
                     className={cn(
                       "p-2.5 rounded-xl text-xs font-bold border transition-all text-center",
                       cancellationReason === reason
@@ -103,17 +120,13 @@ export default function CancelBookingDialog({
                 ),
               )}
             </div>
-            {cancellationReason === otherReasonLabel && (
+            {isOther && (
               <Input
                 placeholder={t("cancel.otherPlaceholder")}
                 className="h-10 rounded-xl bg-sunken border-line text-xs mt-2"
-                value={
-                  cancellationReason === otherReasonLabel
-                    ? ""
-                    : cancellationReason
-                }
-                onChange={(e) => setCancellationReason(e.target.value)}
-                onFocus={() => setCancellationReason("")}
+                value={customReason}
+                onChange={(e) => setCustomReason(e.target.value)}
+                aria-label={t("cancel.otherPlaceholder")}
               />
             )}
           </div>
@@ -123,17 +136,17 @@ export default function CancelBookingDialog({
           <Button
             variant="ghost"
             onClick={() => onOpenChange(false)}
-            className="flex-1 rounded-xl font-black text-xs h-11"
+            className="flex-1 rounded-xl font-bold text-xs h-11"
           >
             {t("cancel.back")}
           </Button>
           <Button
-            onClick={onConfirm}
+            onClick={() => onConfirm(finalReason)}
             loading={saving}
-            disabled={!cancellationReason}
+            disabled={!finalReason}
             className={cn(
-              "flex-1 rounded-xl font-black text-xs h-11 shadow-md",
-              cancellationReason
+              "flex-1 rounded-xl font-bold text-xs h-11 shadow-md",
+              finalReason
                 ? "bg-danger hover:bg-danger text-white"
                 : "bg-muted text-content-secondary-foreground",
             )}

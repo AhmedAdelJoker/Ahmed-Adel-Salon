@@ -46,18 +46,20 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from typing import Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.api.deps import require_owner
+from app.api.deps import ensure_page_access, require_owner
 from app.db.session import get_db
+from app.models.alert_acknowledgement import AlertAcknowledgement
 from app.models.employee_document import EmployeeDocument
 from app.models.notification import Notification
 from app.models.pos_shift import PosShift
 from app.models.product import Product
 from app.models.user import User
 
-from app.core.clock import coerce_naive, salon_now, to_salon
+from app.core.clock import coerce_naive, salon_now, to_salon, to_salon_wallclock
 
 router = APIRouter(prefix="/owner", tags=["Owner Reports"])
 
@@ -68,6 +70,30 @@ DOCUMENT_WARNING_DAYS = 30
 # finding is about how long it has been open rather than drifting as the clock
 # moves.
 SHIFT_GRACE_HOURS = 12
+
+
+class OwnerAlertRead(BaseModel):
+    key: str
+    source: str
+    title: str
+    message: str = ""
+    priority: str
+    occurred_at: str | None = None
+    destination: str
+
+
+class OwnerAlertCountsRead(BaseModel):
+    total: int = 0
+    high: int = 0
+    medium: int = 0
+    low: int = 0
+
+
+class OwnerAlertsRead(BaseModel):
+    alerts: list[OwnerAlertRead] = []
+    counts: OwnerAlertCountsRead = OwnerAlertCountsRead()
+    generated_at: str = ""
+    sources: list[str] = []
 
 
 def _iso(value: datetime | None) -> str | None:
@@ -110,7 +136,9 @@ def _document_alerts(db: Session, now: datetime) -> list[dict[str, Any]]:
                 # A document that already expired is worse than one about to.
                 "priority": "high" if days < 0 else "medium",
                 "occurred_at": _iso(doc.created_at), "_sort_at": doc.created_at,
-                "destination": "/owner/hr",
+                # The HR surface lives at /manager/hr; "/owner/hr" was never
+                # a declared route and landed the owner back home.
+                "destination": "/manager/hr",
             }
         )
     return alerts
@@ -147,16 +175,20 @@ def _low_stock_alerts(db: Session) -> list[dict[str, Any]]:
 def _open_shift_alerts(db: Session, now: datetime) -> list[dict[str, Any]]:
     """Shifts still open well past the end of the working day.
 
-    Compares in salon wall-clock via `coerce_naive`, so a SQLite row stored
-    naive and a PostgreSQL row stored aware are judged against the same
-    cutoff instead of one of them always looking stale.
+    Compares in salon wall-clock via `to_salon_wallclock` (stored stamps
+    are UTC), so a SQLite row stored naive-UTC and a PostgreSQL row stored
+    aware are judged against the same cutoff instead of one of them always
+    looking stale by the UTC offset.
     """
     cutoff = to_salon(now) - timedelta(hours=SHIFT_GRACE_HOURS)
     rows = db.query(PosShift).filter(PosShift.status == "open").all()
 
     alerts = []
     for shift in rows:
-        opened = coerce_naive(shift.opened_at)
+        # Stored UTC; the cutoff is salon wall-clock. Reading the naive
+        # stored value as salon time (the old `coerce_naive`) flagged shifts
+        # overdue a full UTC offset early.
+        opened = to_salon_wallclock(shift.opened_at)
         if opened is not None and opened > cutoff:
             continue
         alerts.append(
@@ -176,9 +208,144 @@ def _open_shift_alerts(db: Session, now: datetime) -> list[dict[str, Any]]:
     return alerts
 
 
-@router.get("/alerts")
+def _budget_overrun_alerts(db: Session, now: datetime) -> list[dict[str, Any]]:
+    """Categories whose approved spend this month already passed the budget.
+
+    Same computation as the budgets panel (one helper), so the alert, the
+    panel and the needs-attention board can never disagree about whether a
+    category is over. Warn-level (>= 80%) stays on the panel; only a real
+    overrun interrupts the owner here.
+    """
+    from app.services.financial_summary import expense_budget_status
+
+    month_start = now.date().replace(day=1)
+    alerts = []
+    for row in expense_budget_status(db, month_start):
+        if row["status"] != "over":
+            continue
+        over = float(row["actual"] or 0) - float(row["budget"] or 0)
+        alerts.append(
+            {
+                "key": f"budget-overrun-{row['category']}",
+                "source": "expense_budgets",
+                "title": "تجاوزت مصروفات تصنيف الميزانية الشهرية",
+                "message": (
+                    f"«{row['label_ar']}»: صُرف {row['actual']:,.2f} من "
+                    f"ميزانية {float(row['budget'] or 0):,.2f} "
+                    f"(تجاوز {over:,.2f})"
+                ),
+                "priority": "high",
+                "occurred_at": None,
+                "_sort_at": None,
+                "destination": "/expenses?tab=analytics",
+            }
+        )
+    return alerts
+
+
+def _settlement_alerts(db: Session, now: datetime) -> list[dict[str, Any]]:
+    """Drawer settlements waiting on a person.
+
+    Two aggregated findings: closed shifts from earlier days whose drawer
+    was never counted, and counted settlements with a real variance still
+    awaiting approval a day later. Same-day rows are the desk's live
+    queue, not an owner interruption, so neither fires same-day.
+    """
+    from decimal import Decimal
+
+    from app.models.cash_settlement_audit import CashSettlementAudit
+    from app.services.cash_settlement_service import current_cycle_audits
+
+    alerts: list[dict[str, Any]] = []
+    today = now.date()
+
+    uncounted = (
+        db.query(PosShift)
+        .filter(
+            PosShift.status == "closed",
+            PosShift.actual_closing_cash.is_(None),
+            PosShift.closed_at.isnot(None),
+        )
+        .all()
+    )
+    stale = [
+        shift
+        for shift in uncounted
+        if (to_salon_wallclock(shift.closed_at) or now).date() < today
+    ]
+    if stale:
+        oldest = min(stale, key=lambda s: _sort_key(s.closed_at))
+        oldest_day = to_salon_wallclock(oldest.closed_at)
+        alerts.append(
+            {
+                "key": "settlement-uncounted",
+                "source": "pos_shift_settlements",
+                "title": "ورديات لم تُحصَد نقدية درجها بعد",
+                "message": (
+                    f"{len(stale)} وردية مغلقة من أيام سابقة لم تُحصَد نقديتها"
+                    + (f" — أقدمها {oldest_day:%Y-%m-%d}" if oldest_day else "")
+                ),
+                "priority": "high",
+                "occurred_at": _iso(oldest.closed_at), "_sort_at": oldest.closed_at,
+                "destination": "/owner/cashbox-settlement",
+            }
+        )
+
+    counted = (
+        db.query(PosShift)
+        .filter(
+            PosShift.status == "closed",
+            PosShift.actual_closing_cash.isnot(None),
+        )
+        .all()
+    )
+    if counted:
+        counted_ids = [shift.id for shift in counted]
+        audits_by_shift: dict[int, list[CashSettlementAudit]] = {}
+        for audit in (
+            db.query(CashSettlementAudit)
+            .filter(CashSettlementAudit.shift_id.in_(counted_ids))
+            .order_by(CashSettlementAudit.created_at, CashSettlementAudit.id)
+            .all()
+        ):
+            audits_by_shift.setdefault(audit.shift_id, []).append(audit)
+
+        cutoff = coerce_naive(now - timedelta(days=1))
+        aging = []
+        for audits in audits_by_shift.values():
+            settled, approved, _reopened = current_cycle_audits(audits)
+            if settled is None or approved is not None:
+                continue
+            if abs(settled.variance or Decimal("0")) <= Decimal("0.01"):
+                continue
+            settled_at = coerce_naive(settled.created_at)
+            if settled_at is not None and cutoff is not None and settled_at < cutoff:
+                aging.append(settled)
+
+        if aging:
+            total_variance = sum((a.variance for a in aging), Decimal("0"))
+            oldest_audit = min(aging, key=lambda a: _sort_key(a.created_at))
+            alerts.append(
+                {
+                    "key": "settlement-pending-approval",
+                    "source": "pos_shift_settlements",
+                    "title": "تسويات درج بانتظار الاعتماد منذ أكثر من يوم",
+                    "message": (
+                        f"{len(aging)} تسوية بها فارق بانتظار الاعتماد — "
+                        f"إجمالي الفارق {total_variance:,.2f}"
+                    ),
+                    "priority": "medium",
+                    "occurred_at": _iso(oldest_audit.created_at),
+                    "_sort_at": oldest_audit.created_at,
+                    "destination": "/owner/cashbox-settlement",
+                }
+            )
+    return alerts
+
+
+@router.get("/alerts", response_model=OwnerAlertsRead)
 def list_owner_alerts(
-    limit: int = 50,
+    limit: int = Query(50, ge=1, le=200),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_owner),
 ):
@@ -189,6 +356,7 @@ def list_owner_alerts(
     manager can see their own. The count an owner acts on should not be visible
     to someone who cannot act on it.
     """
+    ensure_page_access(current_user, "/owner/alerts")
     from app.models.invoice_adjustment_request import InvoiceAdjustmentRequest
     from app.models.discount_approval_request import DiscountApprovalRequest
     from app.models.invoice import Invoice
@@ -265,7 +433,10 @@ def list_owner_alerts(
             "message": n.message or "",
             "priority": "low",
             "occurred_at": _iso(n.created_at), "_sort_at": n.created_at,
-            "destination": "/notifications",
+            # There is no standalone notifications route; the alerts centre
+            # is where the owner triages them. "/notifications" was a dead
+            # destination that silently bounced to the role home page.
+            "destination": "/owner/alerts",
         }
         for n in unread
     ]
@@ -273,6 +444,8 @@ def list_owner_alerts(
     alerts += _document_alerts(db, now)
     alerts += _low_stock_alerts(db)
     alerts += _open_shift_alerts(db, now)
+    alerts += _budget_overrun_alerts(db, now)
+    alerts += _settlement_alerts(db, now)
 
     # Highest severity first, newest first inside each severity.
     #
@@ -297,6 +470,31 @@ def list_owner_alerts(
     for alert in alerts:
         alert.pop("_sort_at", None)
 
+    # Per-owner ack/snooze: acknowledged alerts (permanent or still within
+    # their snooze window) drop out of the list *and* the counts, matching
+    # what the owner sees. Stored naive values are salon wall-clock, like
+    # `now` after tzinfo is dropped for the comparison.
+    acks = {
+        row.alert_key: row.snoozed_until
+        for row in db.query(AlertAcknowledgement)
+        .filter(AlertAcknowledgement.user_id == current_user.id)
+        .all()
+    }
+    if acks:
+        now_naive = now.replace(tzinfo=None) if hasattr(now, "tzinfo") else now
+
+        def _hidden(alert: dict) -> bool:
+            if alert.get("key") not in acks:
+                return False
+            snoozed_until = acks[alert["key"]]
+            if snoozed_until is None:
+                return True
+            if getattr(snoozed_until, "tzinfo", None) is not None:
+                snoozed_until = snoozed_until.replace(tzinfo=None)
+            return snoozed_until > now_naive
+
+        alerts = [a for a in alerts if not _hidden(a)]
+
     return {
         "alerts": alerts[:limit],
         "counts": {
@@ -313,5 +511,74 @@ def list_owner_alerts(
             "employee_documents",
             "products",
             "pos_shifts",
+            "expense_budgets",
+            "pos_shift_settlements",
         ],
     }
+
+
+class AlertAckPayload(BaseModel):
+    key: str = Field(min_length=1, max_length=200)
+    snooze_minutes: int | None = Field(default=None, ge=1, le=60 * 24 * 30, alias="snoozeMinutes")
+
+
+@router.post("/alerts/ack")
+def acknowledge_alert(
+    payload: AlertAckPayload,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_owner),
+):
+    """Acknowledge or snooze one alert for the current owner.
+
+    Without `snoozeMinutes` the alert stays hidden until its underlying
+    condition clears; with it, it re-surfaces after the window.
+    """
+    ensure_page_access(current_user, "/owner/alerts")
+    row = (
+        db.query(AlertAcknowledgement)
+        .filter(
+            AlertAcknowledgement.user_id == current_user.id,
+            AlertAcknowledgement.alert_key == payload.key,
+        )
+        .first()
+    )
+    snoozed_until = None
+    if payload.snooze_minutes:
+        snoozed_until = salon_now() + timedelta(minutes=payload.snooze_minutes)
+    if row is None:
+        row = AlertAcknowledgement(
+            user_id=current_user.id,
+            alert_key=payload.key,
+            snoozed_until=snoozed_until,
+        )
+        db.add(row)
+    else:
+        row.snoozed_until = snoozed_until
+    db.commit()
+    return {
+        "key": payload.key,
+        "snoozed_until": snoozed_until.isoformat() if snoozed_until else None,
+    }
+
+
+@router.delete("/alerts/ack/{alert_key}")
+def unacknowledge_alert(
+    alert_key: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_owner),
+):
+    """Undo an ack/snooze so the alert surfaces again immediately."""
+    ensure_page_access(current_user, "/owner/alerts")
+    row = (
+        db.query(AlertAcknowledgement)
+        .filter(
+            AlertAcknowledgement.user_id == current_user.id,
+            AlertAcknowledgement.alert_key == alert_key,
+        )
+        .first()
+    )
+    if row is None:
+        return {"key": alert_key, "removed": False}
+    db.delete(row)
+    db.commit()
+    return {"key": alert_key, "removed": True}

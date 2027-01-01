@@ -1,13 +1,12 @@
 import React from "react";
 import { Lightbulb } from "lucide-react";
-import { cn } from "@/lib/core/utils";
+import { cn, formatCurrency } from "@/lib/core/utils";
 import { useTranslation } from "react-i18next";
 import { Sparkles, Target, TrendingUp, Zap } from "lucide-react";
-import { currencyLabel } from "@/lib/core/currency";
 
 export default function AIInsights({ data, isSidebar = false }) {
-  if (!data) return null;
   const { t } = useTranslation("owner");
+  if (!data) return null;
 
   return (
     <div
@@ -79,12 +78,13 @@ export default function AIInsights({ data, isSidebar = false }) {
         </div>
       ))}
 
+      {typeof data.predicted === "number" ? (
       <div
         className={cn(
           "p-6 rounded-[32px] flex items-center justify-between overflow-hidden relative",
           isSidebar
             ? "bg-white/20 border border-white/20"
-            : "bg-gradient-to-br from-indigo-600 to-purple-700 text-white shadow-xl shadow-indigo-500/20 col-span-full md:col-span-1",
+            : "bg-accent text-on-accent shadow-premium col-span-full md:col-span-1",
         )}
       >
         <div className="relative z-10">
@@ -93,9 +93,8 @@ export default function AIInsights({ data, isSidebar = false }) {
           </p>
           <div className="flex items-baseline gap-2">
             <span className="text-3xl font-black tracking-tighter">
-              {Number(data.predicted).toLocaleString()}
+              {formatCurrency(data.predicted)}
             </span>
-            <span className="text-[10px] font-black opacity-80 uppercase">{currencyLabel()}</span>
           </div>
         </div>
         <div
@@ -111,6 +110,7 @@ export default function AIInsights({ data, isSidebar = false }) {
         <div className="absolute -right-4 -bottom-4 w-24 h-24 bg-white/10 rounded-full blur-2xl" />
         <div className="absolute -left-4 -top-4 w-16 h-16 bg-white/5 rounded-full blur-xl" />
       </div>
+      ) : null}
     </div>
   );
 }

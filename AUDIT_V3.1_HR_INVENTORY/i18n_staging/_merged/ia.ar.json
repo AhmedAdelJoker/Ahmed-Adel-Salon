@@ -1,0 +1,17 @@
+{
+  "invoiceArchive": {
+    "filtersAria": "فلاتر فواتير الشهر",
+    "filtersStatus": "حالة الفواتير",
+    "invoiceStatusAll": "الكل",
+    "invoiceStatusFinal": "نهائية",
+    "invoiceStatusVoided": "ملغاة",
+    "filterFromDate": "من تاريخ",
+    "filterToDate": "إلى تاريخ",
+    "filterSearchPlaceholder": "ابحث برقم الفاتورة أو اسم العميل أو الهاتف...",
+    "clearFilters": "مسح الفلاتر",
+    "noFilterResults": "لا توجد فواتير مطابقة للفلاتر في هذا الشهر",
+    "filteredResultsCount": "{{count}} فاتورة مطابقة",
+    "exportExcel": "تصدير Excel",
+    "exportExcelMonth": "تصدير فواتير {{month}} إلى Excel"
+  }
+}

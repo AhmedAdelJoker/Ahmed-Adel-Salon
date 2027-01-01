@@ -92,8 +92,14 @@ EXPLICIT: dict[str, dict[str, str]] = {
     },
     "appointments": {
         "appointment_date": "(now() - ((g % 730) || ' days')::interval)::date",
-        "appointment_time": "now()::time - ((g % 480) || ' minutes')::interval",
-        "status": "(ARRAY['scheduled','completed','cancelled','no_show'])[1 + (g % 4)]",
+        # Unique per (barber_id, appointment_date): colliding rows share
+        # g mod 50 and g mod 730, so their g/50 values differ by a multiple of
+        # 73, and 73 is coprime with 480. `now() - (g % 480) minutes` repeated
+        # every lcm(50,730,480) = 175,200 rows and tripped uq_appointments_barber_slot.
+        "appointment_time": "(time '09:00' + (((g / 50) % 480) * interval '1 minute'))",
+        # Canonical vocabulary (ck_appointments_status): `scheduled` was removed
+        # from the status enum, which made the seed fail before the probe ran.
+        "status": "(ARRAY['confirmed','completed','cancelled','no_show'])[1 + (g % 4)]",
         "total_estimated_price": "100 + (g % 800)",
         "total_estimated_duration_minutes": "30 + (g % 120)",
         "confirmation_sent": "false",

@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./mockup.css";
+@import "./salon-2026.css";
 
 /*
   Theme ownership: the salon decides, not the operating system.
@@ -81,6 +82,17 @@
   --color-main: var(--bg-main);
   --color-soft: var(--bg-soft);
   --color-card: var(--bg-card);
+  /* Utilities in use across the site (bg-panel, text-ink*, border-accent-line,
+     bg-accent-wash) whose tokens were never declared here, so Tailwind never
+     generated them and those surfaces painted transparent / inherited.
+     `ink-faint` resolves through muted for the same reason `--sk-faint` does
+     in salon-2026.css: it carries caption-size text. */
+  --color-panel: var(--c-card);
+  --color-ink: var(--c-text);
+  --color-ink-soft: var(--c-muted);
+  --color-ink-faint: var(--c-muted);
+  --color-accent-line: var(--c-accent-line);
+  --color-accent-wash: var(--c-accent-wash);
   --color-elevated: var(--bg-elevated);
   --color-overlay: var(--bg-overlay);
   --color-text: var(--text-main);
@@ -1662,6 +1674,47 @@
 /* ──────────────────────────────────────────────────────────────
    Reduced-motion accessibility
 ────────────────────────────────────────────────────────────── */
+
+/* ── Entrance motion on the critical path ────────────────────────────────
+   The route loader, header switchers, PWA prompt and member dialog used to
+   import framer-motion (~98KiB) into every route for enter-only animations.
+   These are the same entrances as plain CSS; the reduced-motion reset below
+   still flattens them, and closing is instant instead of animating out. */
+@keyframes loader-fill {
+  from { width: 0; }
+  to { width: 100%; }
+}
+.loader-bar-fill { animation: loader-fill 1.4s ease-in-out infinite; }
+
+@keyframes switcher-pop {
+  from { opacity: 0; transform: scale(0.7); }
+  to { opacity: 1; transform: scale(1); }
+}
+.switcher-icon-pop { display: inline-flex; animation: switcher-pop 0.15s ease-out; }
+
+@keyframes switcher-menu-in {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.switcher-menu-in { animation: switcher-menu-in 0.14s ease-out; }
+
+@keyframes dialog-overlay-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.dialog-overlay-in { animation: dialog-overlay-in 0.2s ease-out; }
+
+@keyframes dialog-panel-in {
+  from { opacity: 0; transform: translateY(16px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.dialog-panel-in { animation: dialog-panel-in 0.25s cubic-bezier(0.16, 1, 0.3, 1); }
+
+@keyframes pwa-prompt-in {
+  from { opacity: 0; transform: translateY(100px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.pwa-prompt-in { animation: pwa-prompt-in 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
 
 @media (prefers-reduced-motion: reduce) {
   *,

@@ -1,4 +1,4 @@
-from sqlalchemy import Column, DateTime, ForeignKey, Integer, Numeric, UniqueConstraint
+from sqlalchemy import Column, CheckConstraint, DateTime, ForeignKey, Integer, Numeric, UniqueConstraint
 from sqlalchemy.orm import relationship
 
 from app.db.base_class import Base
@@ -7,16 +7,18 @@ from app.db.base_class import Base
 class MonthClosure(Base):
     """قفل شهر منتهٍ في الأرشيف.
 
-    كان `invoices.is_closed` يحمل معنيين في وقت واحد: إقفال الفاتورة
+    كان `invoices.is_voided` يحمل معنيين في وقت واحد: إقفال الفاتورة
     المفردة (إلغاء/إقفال) وإقفال الشهر كاملًا. فتح الشهر كان يمسح الاثنين
     معًا، فيفقد فاتورة ملغاة وضعها، ويمنع تمييز الفاتورة المقفلة فرديًا عن
     الشهر المقفل. هذا الصف هو مصدر الحقيقة الوحيد لقفل الشهر: لا يُلمس
-    `invoices.is_closed` عند القفل ولا عند الفتح.
+    `invoices.is_voided` عند القفل ولا عند الفتح.
     """
 
     __tablename__ = "month_closures"
     __table_args__ = (
         UniqueConstraint("year", "month", name="uq_month_closures_year_month"),
+        CheckConstraint("month BETWEEN 1 AND 12", name="ck_month_closures_month"),
+        CheckConstraint("year BETWEEN 2000 AND 2100", name="ck_month_closures_year"),
     )
 
     id = Column(Integer, primary_key=True, index=True)

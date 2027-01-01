@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
+import { useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 
 import api from "@/services/api";
 import { adaptObject } from "@/services/apiAdapter";
 import { loadErrorMessage } from "@/lib/core/asyncError";
+import { dashboardQueryKeys, OWNER_STALE_MS } from "@/lib/dashboardQueryKeys";
 
 export interface DailyPoint {
   date: string;
@@ -12,6 +14,7 @@ export interface DailyPoint {
 }
 
 export interface RankedBarber {
+  id?: number;
   name: string;
   invoices: number;
   revenue: number;
@@ -91,43 +94,54 @@ const NOTHING: OperatingSummary = {
  * cannot change what "the salon is open right now" means.
  */
 export function useOperatingSummary(days = 14): UseOperatingSummaryReturn {
-  const [summary, setSummary] = useState<OperatingSummary | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+  const queryKey = useMemo(() => dashboardQueryKeys.operatingSummary(days), [days]);
 
-  const load = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError(null);
+  const query = useQuery<OperatingSummary>({
+    queryKey,
+    placeholderData: keepPreviousData,
+    staleTime: OWNER_STALE_MS,
+    queryFn: async () => {
       const res = await api.get("/owner/operating-summary", {
         params: { days },
       });
       const data = adaptObject(res.data) as OperatingSummary;
-      setSummary({ ...NOTHING, ...data });
-    } catch (err) {
-      // The whole request failing means every section is unavailable. Each panel
-      // says so individually rather than the cockpit showing one global banner
-      // and empty boxes that look like zeroes.
-      setSummary(null);
-      setError(loadErrorMessage(err, "تعذّر تحميل ملخّص التشغيل"));
-    } finally {
-      setLoading(false);
-    }
-  }, [days]);
+      return { ...NOTHING, ...data };
+    },
+  });
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  const reload = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey });
+  }, [queryClient, queryKey]);
 
-  const failures = useMemo(
-    () => ({
-      daily: !summary || summary.daily === null,
-      barbers: !summary || summary.top_barbers === null,
-      services: !summary || summary.top_services === null,
-      status: !summary || summary.day_status === null,
-    }),
-    [summary],
-  );
+  // A failed request means every section is unavailable. Each panel says so
+  // individually rather than the cockpit showing one global banner and empty
+  // boxes that look like zeroes. On a background-refetch failure React Query
+  // keeps the previous data, so `summary` stays populated and only `error`
+  // reports the stale state.
+  //
+  // While the FIRST load is in flight, nothing has failed yet: marking the
+  // sections unavailable there made every panel render "unavailable" during
+  // the normal load instead of its loading state.
+  const summary = query.data ?? null;
 
-  return { summary, loading, failures, error, reload: load };
+  const failures = useMemo(() => {
+    const unavailable = !summary && !query.isLoading;
+    return {
+      daily: unavailable || (summary !== null && summary.daily === null),
+      barbers: unavailable || (summary !== null && summary.top_barbers === null),
+      services: unavailable || (summary !== null && summary.top_services === null),
+      status: unavailable || (summary !== null && summary.day_status === null),
+    };
+  }, [summary, query.isLoading]);
+
+  return {
+    summary,
+    loading: query.isLoading,
+    failures,
+    error: query.error
+      ? loadErrorMessage(query.error, "تعذّر تحميل ملخّص التشغيل")
+      : null,
+    reload,
+  };
 }

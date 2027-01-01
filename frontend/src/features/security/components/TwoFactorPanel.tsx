@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import QRCode from "qrcode";
 import { toast } from "react-hot-toast";
 import { ShieldCheck, Smartphone } from "lucide-react";
-import api from "@/services/api";
+import api, { isFileOrigin } from "@/services/api";
+import { getRefreshToken, saveTokens } from "@/lib/auth/electronTokenStore";
+import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -14,6 +17,8 @@ type PanelStatus = "loading" | "disabled" | "setup" | "enabled";
 const onlyDigits = (value: string) => value.replace(/\D/g, "").slice(0, 6);
 
 export default function TwoFactorPanel() {
+  const { t } = useTranslation("common");
+  const { refreshUser } = useAuth();
   const [status, setStatus] = useState<PanelStatus>("loading");
   const [busy, setBusy] = useState(false);
   const [qr, setQr] = useState("");
@@ -44,7 +49,9 @@ export default function TwoFactorPanel() {
       setStatus("setup");
     } catch (err) {
       const detail = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
-      toast.error(typeof detail === "string" ? detail : "تعذر بدء الإعداد");
+      toast.error(
+        typeof detail === "string" ? detail : t("personalSettings.twoFactor.startFailed"),
+      );
     } finally {
       setBusy(false);
     }
@@ -52,24 +59,40 @@ export default function TwoFactorPanel() {
 
   const confirmEnable = async () => {
     if (code.trim().length !== 6) {
-      toast.error("أدخل الرمز المكوّن من 6 أرقام");
+      toast.error(t("personalSettings.twoFactor.enterSixDigits"));
       return;
     }
     setBusy(true);
     try {
-      await api.post("/auth/2fa/enable", { code: code.trim() });
-      toast.success("تم تفعيل المصادقة الثنائية بنجاح");
+      const { data } = await api.post("/auth/2fa/enable", { code: code.trim() });
+      toast.success(t("personalSettings.twoFactor.enabledToast"));
       setQr("");
       setSecret("");
       setCode("");
-      // Clear the restriction flag, or the router keeps bouncing the user back
-      // to this tab forever. The current session token is still the restricted
-      // one, so a reload is what actually promotes it -- see below.
       clearTwoFactorEnrollment();
-      await refreshStatus();
+      // The enrolment token is restricted to the 2FA endpoints. The server
+      // just issued a full session (same proof as a 2FA login): adopt it
+      // instead of bouncing the user to the login screen.
+      if (isFileOrigin) {
+        if (data?.access_token) {
+          saveTokens({
+            accessToken: data.access_token,
+            refreshToken: data.refresh_token ?? getRefreshToken(),
+          });
+          await refreshUser();
+        }
+      } else {
+        // Web mode: the server attached the new session as httpOnly cookies
+        // on this response. setAuthToken is a no-op here, and the tokens in
+        // the body must not reach localStorage.
+        await refreshUser();
+      }
+      setStatus("enabled");
     } catch (err) {
       const detail = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
-      toast.error(typeof detail === "string" ? detail : "رمز التحقق غير صحيح");
+      toast.error(
+        typeof detail === "string" ? detail : t("personalSettings.twoFactor.invalidCode"),
+      );
     } finally {
       setBusy(false);
     }
@@ -77,51 +100,55 @@ export default function TwoFactorPanel() {
 
   const disable = async () => {
     if (!password) {
-      toast.error("أدخل كلمة المرور للتأكيد");
+      toast.error(t("personalSettings.twoFactor.enterPassword"));
       return;
     }
     setBusy(true);
     try {
       await api.post("/auth/2fa/disable", { password });
-      toast.success("تم إيقاف المصادقة الثنائية");
+      toast.success(t("personalSettings.twoFactor.disabledToast"));
       setPassword("");
       await refreshStatus();
     } catch (err) {
       const detail = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
-      toast.error(typeof detail === "string" ? detail : "تعذر الإيقاف");
+      toast.error(
+        typeof detail === "string" ? detail : t("personalSettings.twoFactor.disableFailed"),
+      );
     } finally {
       setBusy(false);
     }
   };
 
+  const panelTitle = t("personalSettings.twoFactor.title");
+  const panelSubtitle = t("personalSettings.twoFactor.subtitle");
+
   return (
-    <ContentPanel
-      title="المصادقة الثنائية (TOTP)"
-      subtitle="طبقة حماية إضافية عند تسجيل الدخول عبر تطبيقات المصادقة."
-    >
+    <ContentPanel title={panelTitle} subtitle={panelSubtitle}>
       <div className="space-y-5 max-w-xl">
         <div className="flex items-center gap-3">
           <span className="h-10 w-10 rounded-xl bg-accent/10 border border-accent/10 flex items-center justify-center text-accent">
-            <Smartphone size={18} />
+            <Smartphone size={18} aria-hidden="true" />
           </span>
-          {status === "loading" && <Badge variant="secondary">جارٍ التحقق…</Badge>}
+          {status === "loading" && (
+            <Badge variant="secondary">{t("personalSettings.twoFactor.checking")}</Badge>
+          )}
           {status === "enabled" && (
             <Badge variant="success">
-              <ShieldCheck size={12} /> مفعّلة
+              <ShieldCheck size={12} aria-hidden="true" /> {t("personalSettings.twoFactor.enabled")}
             </Badge>
           )}
           {status !== "enabled" && status !== "loading" && (
-            <Badge variant="secondary">غير مفعّلة</Badge>
+            <Badge variant="secondary">{t("personalSettings.twoFactor.disabled")}</Badge>
           )}
         </div>
 
         {status === "disabled" && (
           <div className="space-y-3">
             <p className="text-xs font-bold text-content-secondary leading-relaxed">
-              فعّلها لطلب رمز من تطبيق المصادقة (Google Authenticator ونحوه) مع كل دخول.
+              {t("personalSettings.twoFactor.intro")}
             </p>
             <Button onClick={startSetup} loading={busy} className="h-11 rounded-xl px-8 text-xs font-black">
-              بدء الإعداد
+              {t("personalSettings.twoFactor.startSetup")}
             </Button>
           </div>
         )}
@@ -131,7 +158,7 @@ export default function TwoFactorPanel() {
             {qr && (
               <img
                 src={qr}
-                alt="رمز QR للمصادقة الثنائية"
+                alt={t("personalSettings.twoFactor.qrAlt")}
                 loading="lazy"
                 decoding="async"
                 className="h-44 w-44 rounded-2xl border border-line bg-white p-2"
@@ -139,12 +166,13 @@ export default function TwoFactorPanel() {
             )}
             {secret && (
               <p className="text-[11px] font-bold text-content-secondary leading-relaxed">
-                أو أدخل المفتاح يدويًا: <span dir="ltr" className="text-content tabular-nums">{secret}</span>
+                {t("personalSettings.twoFactor.manualKey")}{" "}
+                <span dir="ltr" className="text-content tabular-nums">{secret}</span>
               </p>
             )}
             <div className="space-y-1.5">
               <label htmlFor="totp-setup-code" className="text-[10px] font-black tracking-widest text-content-secondary uppercase me-1">
-                رمز التحقق (6 أرقام)
+                {t("personalSettings.twoFactor.codeLabel")}
               </label>
               <Input
                 id="totp-setup-code"
@@ -159,10 +187,10 @@ export default function TwoFactorPanel() {
             </div>
             <div className="flex gap-3">
               <Button onClick={confirmEnable} loading={busy} className="h-11 rounded-xl px-8 text-xs font-black">
-                تفعيل
+                {t("personalSettings.twoFactor.enable")}
               </Button>
               <Button variant="outline" onClick={() => { setStatus("disabled"); setQr(""); setSecret(""); setCode(""); }} className="h-11 rounded-xl px-8 text-xs font-black">
-                إلغاء
+                {t("personalSettings.twoFactor.cancel")}
               </Button>
             </div>
           </div>
@@ -171,11 +199,11 @@ export default function TwoFactorPanel() {
         {status === "enabled" && (
           <div className="space-y-3">
             <p className="text-xs font-bold text-content-secondary leading-relaxed">
-              لإيقافها أدخل كلمة المرور الحالية للتأكيد.
+              {t("personalSettings.twoFactor.disableIntro")}
             </p>
             <div className="space-y-1.5">
               <label htmlFor="totp-disable-password" className="text-[10px] font-black tracking-widest text-content-secondary uppercase me-1">
-                كلمة المرور الحالية
+                {t("personalSettings.twoFactor.currentPassword")}
               </label>
               <Input
                 id="totp-disable-password"
@@ -188,7 +216,7 @@ export default function TwoFactorPanel() {
               />
             </div>
             <Button variant="danger" onClick={disable} loading={busy} className="h-11 rounded-xl px-8 text-xs font-black">
-              إيقاف المصادقة الثنائية
+              {t("personalSettings.twoFactor.disable")}
             </Button>
           </div>
         )}

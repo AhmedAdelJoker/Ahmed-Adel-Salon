@@ -3,8 +3,8 @@ import { cn } from "@/lib/core/utils";
 import { Moon, Sun } from "lucide-react";
 
 export default function ThemeSwitcher({ className = "" }) {
-  const { theme, toggleTheme, saving } = usePreferences();
-  const isDark = theme === "dark";
+  const { darkMode, toggleTheme, saving } = usePreferences();
+  const isDark = darkMode;
 
   return (
     <button

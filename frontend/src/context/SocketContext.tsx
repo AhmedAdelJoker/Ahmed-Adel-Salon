@@ -13,9 +13,10 @@ import { useQueryClient } from "@tanstack/react-query";
 
 import { useAuth } from "@/context/AuthContext";
 import type { AuthUser } from "@/context/AuthContext";
-import api from "@/services/api";
+import api, { isFileOrigin } from "@/services/api";
 import { keysForSocketEvent } from "@/lib/queryKeys";
 import { needsTwoFactorEnrollment } from "@/lib/auth/twoFactorEnrollment";
+import { getAccessToken } from "@/lib/auth/electronTokenStore";
 import type { ID } from "@/types/common";
 
 export interface NotificationItem {
@@ -152,8 +153,13 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
       }
 
       const wsUrl = buildSocketUrl(userId);
-      const accessToken = localStorage.getItem("token");
-      if (!accessToken) {
+      // Web mode: the httpOnly session cookie rides the handshake, so no
+      // subprotocol is sent and no token is read from storage. file:// keeps
+      // the access-token subprotocol -- cookies do not survive the opaque file
+      // origin -- and reads it from the secure token store, the same source the
+      // axios interceptor uses (localStorage is only a pre-migration fallback).
+      const accessToken = isFileOrigin ? getAccessToken() : null;
+      if (isFileOrigin && !accessToken) {
         wsEnabledRef.current = false;
         pollIntervalRef.current = setInterval(pollNotifications, 30000);
         pollNotifications();
@@ -161,7 +167,9 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
       }
       let socket: WebSocket;
       try {
-        socket = new WebSocket(wsUrl, ["access-token", accessToken]);
+        socket = accessToken
+          ? new WebSocket(wsUrl, ["access-token", accessToken])
+          : new WebSocket(wsUrl);
       } catch {
         // عنوان WS معطوب (مثلاً file://) — نتحول للـ polling بدل كسر الريندر
         wsEnabledRef.current = false;
@@ -206,7 +214,10 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
           socketRef.current = null;
         }
         setConnected(false);
-        if (!disposed && reconnectAttempts < 3) {
+        if (!disposed) {
+          // Indefinite reconnect with exponential backoff capped at 10s:
+          // the board must recover on its own when the salon network/server
+          // comes back, instead of silently dropping to polling after 3 tries.
           const delay = Math.min(10000, 1000 * 2 ** reconnectAttempts);
           reconnectAttempts += 1;
           reconnectTimer = setTimeout(connect, delay);

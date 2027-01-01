@@ -1,0 +1,26 @@
+{
+  "custArch": {
+    "deletedByOn": "حُذف في {{date}}",
+    "deletedByBy": "بواسطة {{name}}",
+    "deletedByRole": "({{role}})",
+    "deletedByUnknown": "غير مسجل",
+    "exportColumns": "أعمدة التصدير",
+    "exportColumnsSelectAll": "تحديد الكل",
+    "exportColumnsClear": "إزالة الكل",
+    "exportColumnsConfirm": "تصدير المحدد",
+    "exportCol": {
+      "id": "المعرّف",
+      "name": "الاسم الكامل",
+      "phone": "الهاتف",
+      "secondPhone": "الهاتف الثاني",
+      "email": "البريد الإلكتروني",
+      "loyaltyTier": "مستوى الولاء",
+      "loyaltyPoints": "نقاط الولاء",
+      "visitsCount": "عدد الزيارات",
+      "totalSpent": "إجمالي الإنفاق",
+      "archivedAt": "تاريخ الأرشفة",
+      "archiveReason": "سبب الأرشفة",
+      "deletedBy": "حذف بواسطة"
+    }
+  }
+}

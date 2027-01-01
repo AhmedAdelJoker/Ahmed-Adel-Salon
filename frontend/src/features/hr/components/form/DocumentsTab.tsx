@@ -113,7 +113,7 @@ export default function DocumentsTab({
                         <div className="flex items-center gap-3 mt-1">
                           <Badge
                             variant="outline"
-                            className="rounded-lg px-2 py-0.5 text-[10px] font-bold border-line text-content-secondary"
+                            className="rounded-lg px-2 py-0.5 text-xs font-bold border-line text-content-secondary"
                           >
                             {(doc as DocumentRecord).file_type || "OTHER"}
                           </Badge>

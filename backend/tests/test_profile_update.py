@@ -56,6 +56,20 @@ def test_omitting_email_leaves_it_alone(client, db_session):
     assert resp.json()["email"] == "frank@example.com"
 
 
+def test_duplicate_email_is_rejected_with_409(client, db_session):
+    """Two accounts must not share one email address.
+
+    The users.email column has no unique constraint, so this is enforced in
+    the handler; otherwise the form's 409 branch was unreachable.
+    """
+    _user(client, db_session, "h1", "shared@example.com")
+    headers = _user(client, db_session, "h2", "h2@example.com")
+
+    resp = _profile(client, headers, {"email": "shared@example.com"})
+
+    assert resp.status_code == 409, resp.text
+
+
 def test_clearing_a_blank_employee_field_clears_it(client, db_session):
     """The same rule has to cover the linked-employee fields.
 

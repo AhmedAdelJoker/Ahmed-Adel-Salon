@@ -1,7 +1,10 @@
 from sqlalchemy import (
+    CheckConstraint,
     Column,
+    Date,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     Numeric,
     String,
@@ -49,6 +52,20 @@ class InventoryLog(Base):
             "product_id",
             name="uq_inventory_logs_source_product",
         ),
+        # Declared here for create_all parity with c4d7e9f1a3b5.
+        Index("ix_inventory_logs_product_created", "product_id", "created_at"),
+        Index("ix_inventory_logs_created_at", "created_at"),
+        Index("ix_inventory_logs_type", "type"),
+        Index("ix_inventory_logs_product_id", "product_id"),
+        Index("ix_inventory_logs_business_date", "business_date", "id"),
+        Index("ix_inventory_logs_type_created", "type", "created_at"),
+        # The movement vocabulary every writer uses (session_service writes
+        # "auto_from_session"); anything else is a caller bug, caught here
+        # instead of silently skewing the add/remove counters.
+        CheckConstraint(
+            "type IN ('add', 'remove', 'adjust', 'auto_from_session')",
+            name="ck_inventory_logs_type",
+        ),
     )
 
     id = Column(Integer, primary_key=True, index=True)
@@ -58,6 +75,9 @@ class InventoryLog(Base):
     note = Column(Text, nullable=True)
     created_by_user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    # Salon calendar day the movement belongs to (mirrors expenses.business_date).
+    # Writers set it explicitly; legacy/backfilled rows may be null.
+    business_date = Column(Date, nullable=True)
 
     # "invoice" | "session" | "appointment" — NULL for manual stock edits.
     source_type = Column(String(30), nullable=True, index=True)

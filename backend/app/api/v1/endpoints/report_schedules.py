@@ -3,13 +3,14 @@ from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from app.api.deps import require_owner_or_manager
+from app.api.deps import require_manage_employees, require_owner_manager_or_accountant
 from app.db.session import get_db
 from app.models.report_schedule import ReportSchedule
 from app.models.user import User
 from app.schemas.report_schedule import (
     VALID_CHANNELS,
     VALID_FREQUENCIES,
+    VALID_REPORT_TYPES,
     ReportScheduleCreate,
     ReportScheduleRead,
     ReportScheduleUpdate,
@@ -20,17 +21,27 @@ from app.core.clock import utc_now_naive
 router = APIRouter(prefix="/report-schedules", tags=["Report Schedules"])
 
 
-def _validate(payload_frequency=None, payload_channel=None) -> None:
+def _validate(payload_frequency=None, payload_channel=None, payload_report_type=None) -> None:
     if payload_frequency is not None and payload_frequency not in VALID_FREQUENCIES:
         raise HTTPException(status_code=422, detail=f"frequency must be one of {VALID_FREQUENCIES}")
     if payload_channel is not None and payload_channel not in VALID_CHANNELS:
         raise HTTPException(status_code=422, detail=f"channel must be one of {VALID_CHANNELS}")
+    if payload_report_type is not None and payload_report_type not in VALID_REPORT_TYPES:
+        raise HTTPException(status_code=422, detail=f"report_type must be one of {VALID_REPORT_TYPES}")
+
+
+def _dump_export_params(value) -> str | None:
+    if value is None:
+        return None
+    import json
+
+    return json.dumps(value)
 
 
 @router.get("", response_model=list[ReportScheduleRead])
 def list_schedules(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_manager_or_accountant),
 ):
     return db.query(ReportSchedule).order_by(ReportSchedule.id.desc()).all()
 
@@ -39,9 +50,9 @@ def list_schedules(
 def create_schedule(
     payload: ReportScheduleCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_manage_employees),
 ):
-    _validate(payload.frequency, payload.channel)
+    _validate(payload.frequency, payload.channel, payload.report_type)
     now = utc_now_naive()
     row = ReportSchedule(
         name=payload.name or "التقرير المالي الدوري",
@@ -49,6 +60,8 @@ def create_schedule(
         channel=payload.channel,
         target_phone=payload.target_phone,
         is_active=payload.is_active,
+        report_type=payload.report_type,
+        export_params=_dump_export_params(payload.export_params),
         next_run_at=compute_next_run(payload.frequency, now),
     )
     db.add(row)
@@ -62,13 +75,15 @@ def update_schedule(
     schedule_id: int,
     payload: ReportScheduleUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_manage_employees),
 ):
     row = db.query(ReportSchedule).filter(ReportSchedule.id == schedule_id).first()
     if not row:
         raise HTTPException(status_code=404, detail="Report schedule not found")
-    _validate(payload.frequency, payload.channel)
+    _validate(payload.frequency, payload.channel, payload.report_type)
     data = payload.model_dump(exclude_none=True)
+    if "export_params" in data:
+        data["export_params"] = _dump_export_params(data["export_params"])
     frequency_changed = "frequency" in data and data["frequency"] != row.frequency
     for field_name, value in data.items():
         if hasattr(row, field_name):
@@ -85,7 +100,7 @@ def update_schedule(
 def delete_schedule(
     schedule_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_manage_employees),
 ):
     row = db.query(ReportSchedule).filter(ReportSchedule.id == schedule_id).first()
     if not row:
@@ -99,7 +114,7 @@ def delete_schedule(
 def run_schedule_now(
     schedule_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_manage_employees),
 ):
     row = db.query(ReportSchedule).filter(ReportSchedule.id == schedule_id).first()
     if not row:
@@ -110,7 +125,7 @@ def run_schedule_now(
 @router.post("/run-due")
 def trigger_due_schedules(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_manage_employees),
 ):
     """Manually trigger all due schedules (the APScheduler job calls this logic automatically)."""
     return {"results": run_due_schedules(db)}

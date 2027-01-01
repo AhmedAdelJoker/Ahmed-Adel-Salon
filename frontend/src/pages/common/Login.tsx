@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { toast } from "react-hot-toast";
 import { motion } from "framer-motion";
 import { Eye, EyeOff, Lock, ShieldCheck, Sparkles, Scissors, User, Zap } from "lucide-react";
@@ -11,7 +11,6 @@ import {
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
 import ThemeSwitcher from "@/components/shared/ThemeSwitcher";
 import { Input } from "@/components/ui/input";
@@ -47,6 +46,10 @@ export default function Login() {
   const [rememberUsername, setRememberUsername] = useState(false);
   const { login: loginUser, user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  // Set by pages that deliberately end the session (e.g. a password change
+  // invalidates every token). Rendered once on the login screen.
+  const notice = (location.state as { message?: string } | null)?.message;
 
   useEffect(() => {
     try {
@@ -145,12 +148,14 @@ export default function Login() {
               </span>
             </div>
 
-            <h1 className="text-5xl font-black leading-[1.1] tracking-tight text-content xl:text-7xl">
+            {/* h2, not h1: this panel is hidden below lg, so the form
+                title below carries the page h1 at every width. */}
+            <h2 className="text-5xl font-black leading-[1.1] tracking-tight text-content xl:text-7xl">
               {t("login.heroTitle1")} <br />
               <span className="text-accent">
                 {t("login.heroTitle2")}
               </span>
-            </h1>
+            </h2>
 
             <p className="max-w-md text-lg font-bold leading-relaxed text-content-secondary/80">
               {t("login.heroDesc")}
@@ -199,9 +204,12 @@ export default function Login() {
                   </div>
                 </div>
                 <div>
-                  <CardTitle className="text-2xl font-black text-content tracking-tight">
+                  {/* h1: the marketing panel above is hidden below lg
+                      (its title is h2), so the form title carries the
+                      single visible h1 at every width. */}
+                  <h1 className="text-2xl font-extrabold text-content tracking-tight">
                     {t("login.title")}
-                  </CardTitle>
+                  </h1>
                   <CardDescription className="text-xs font-bold text-content-secondary mt-2">
                     {t("login.subtitle")}
                   </CardDescription>
@@ -209,6 +217,14 @@ export default function Login() {
               </CardHeader>
 
               <CardContent className="mt-6">
+                {notice ? (
+                  <div
+                    role="status"
+                    className="mb-5 rounded-2xl border border-accent/25 bg-accent/10 px-4 py-3 text-xs font-bold leading-relaxed text-accent"
+                  >
+                    {notice}
+                  </div>
+                ) : null}
                 <form onSubmit={handleSubmit} className="space-y-6">
                   <div className="space-y-2">
                     <label className="text-[11px] font-black text-content-secondary me-2" htmlFor="login-username">

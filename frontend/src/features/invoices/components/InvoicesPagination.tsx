@@ -34,14 +34,8 @@ export function InvoicesPagination({
         size: pageSize,
         total: totalCount,
       }),
-    // The shared component mutates nothing; its props keep React the single
-    // owner of page numbers, so recreating on change is cheap.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
+    [currentPage, pageSize, totalCount],
   );
-  paginator.total = totalCount;
-  paginator.page = currentPage;
-  paginator.size = pageSize;
 
   if (totalCount === 0) return null;
 

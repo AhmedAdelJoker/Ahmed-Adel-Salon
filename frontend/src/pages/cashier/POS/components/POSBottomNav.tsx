@@ -28,13 +28,16 @@ const POSBottomNav = ({
 
   return (
     <AnimatePresence>
+      {/* Navigation, not tabs: the three views are separate panels rendered
+          elsewhere, so `tablist/tab` without `tabpanel`/`aria-controls`
+          announced an incomplete pattern to screen readers. `aria-current`
+          is the complete pattern for "which destination is showing". */}
       <motion.nav
         initial={{ y: "100%", opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         exit={{ y: "100%", opacity: 0 }}
         transition={{ type: "spring", damping: 25, stiffness: 300 }}
         className="fixed inset-x-0 bottom-0 z-50 lg:hidden mobile-bottom-safe"
-        role="tablist"
         aria-label={t("nav.label")}
       >
         <div className="mx-auto max-w-xl">
@@ -63,8 +66,7 @@ const POSBottomNav = ({
                   <button
                     key={tab.id}
                     type="button"
-                    role="tab"
-                    aria-selected={isActive}
+                    aria-current={isActive ? "page" : undefined}
                     aria-label={label}
                     onClick={() => setActiveView(tab.id)}
                     className={cn(
@@ -80,13 +82,13 @@ const POSBottomNav = ({
                       strokeWidth={isActive ? 2.5 : 2}
                       aria-hidden="true"
                     />
-                    <span className="text-[10px] font-black leading-none">
+                    <span className="text-[11px] font-black leading-none">
                       {label}
                     </span>
                     {showBadge && (
                       <Badge
                         variant={isActive ? "primary" : "outline"}
-                        className="absolute -top-1 -right-1 h-5 min-w-5 rounded-full px-1.5 text-[10px] font-black"
+                        className="absolute -top-1 -end-1 h-5 min-w-5 rounded-full px-1.5 text-[11px] font-black"
                       >
                         {badgeCount > 9 ? "9+" : badgeCount}
                       </Badge>

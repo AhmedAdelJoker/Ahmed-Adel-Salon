@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import {
   CheckCircle2,
+  Clock,
   FileSpreadsheet,
   Fingerprint,
   Info,
@@ -21,7 +22,10 @@ import {
 } from "@/components/ui/select";
 import type { EmployeeRecord } from "@/features/attendance/types";
 import { cn } from "@/lib/core/utils";
-import { type TranslateFn } from "@/features/attendance/utils/attendance";
+import {
+  apiErrorDetail,
+  type TranslateFn,
+} from "@/features/attendance/utils/attendance";
 
 function localNowInput() {
   const d = new Date();
@@ -69,9 +73,9 @@ export default function RegisterView({
   );
 
   const detail = (err: unknown) => {
-    const e = err as { response?: { data?: { detail?: unknown } }; message?: string };
-    const d = e?.response?.data?.detail;
-    if (typeof d === "string") return d;
+    const fromApi = apiErrorDetail(err);
+    if (fromApi) return fromApi;
+    const e = err as { message?: string };
     return e?.message || t("attendance.registerFailed");
   };
 
@@ -181,11 +185,25 @@ export default function RegisterView({
     </Select>
   );
 
+  // The datetime defaults are captured at mount; a screen left open would
+  // otherwise stamp punches with a stale hour. "Now" re-arms the field.
+  const NowButton = ({ onNow }: { onNow: () => void }) => (
+    <Button
+      type="button"
+      variant="outline"
+      className="h-11 shrink-0 gap-1.5 rounded-xl px-3 text-xs font-bold"
+      onClick={onNow}
+      aria-label={t("attendance.now")}
+    >
+      <Clock size={14} /> {t("attendance.now")}
+    </Button>
+  );
+
   return (
-    <div className="space-y-4" id="attendance-panel-register" role="tabpanel">
-      <div className="rounded-2xl border border-sky-500/15 bg-sky-500/5 p-4">
+    <div className="space-y-4" id="attendance-panel-register" role="tabpanel" aria-labelledby="attendance-tab-register">
+      <div className="rounded-2xl border border-info-line bg-info-bg p-4">
         <div className="flex items-start gap-3">
-          <Info size={18} className="mt-0.5 shrink-0 text-sky-700" />
+          <Info size={18} className="mt-0.5 shrink-0 text-info" />
           <div className="min-w-0">
             <p className="text-sm font-bold text-content">{t("attendance.realDataOnly")}</p>
             <p className="mt-1 text-xs font-medium text-content-secondary">
@@ -208,14 +226,14 @@ export default function RegisterView({
           </div>
           <div className="space-y-3">
             <div>
-              <label htmlFor="reg-emp" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-content-secondary">
+              <label htmlFor="reg-emp" className="mb-1 block text-xs font-bold text-content-secondary">
                 {t("attendance.employee")}
               </label>
               <EmployeeSelect id="reg-emp" value={employeeId} onChange={setEmployeeId} />
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label htmlFor="reg-type" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-content-secondary">
+                <label htmlFor="reg-type" className="mb-1 block text-xs font-bold text-content-secondary">
                   {t("attendance.operationType")}
                 </label>
                 <Select value={statusType} onValueChange={setStatusType}>
@@ -231,20 +249,23 @@ export default function RegisterView({
                 </Select>
               </div>
               <div>
-                <label htmlFor="reg-time" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-content-secondary">
+                <label htmlFor="reg-time" className="mb-1 block text-xs font-bold text-content-secondary">
                   {t("attendance.timestamp")}
                 </label>
-                <Input
-                  id="reg-time"
-                  type="datetime-local"
-                  value={timestamp}
-                  onChange={(e) => setTimestamp(e.target.value)}
-                  className="h-11 rounded-xl"
-                />
+                <div className="flex gap-2">
+                  <Input
+                    id="reg-time"
+                    type="datetime-local"
+                    value={timestamp}
+                    onChange={(e) => setTimestamp(e.target.value)}
+                    className="h-11 flex-1 rounded-xl"
+                  />
+                  <NowButton onNow={() => setTimestamp(localNowInput())} />
+                </div>
               </div>
             </div>
             <div>
-              <label htmlFor="reg-late" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-content-secondary">
+              <label htmlFor="reg-late" className="mb-1 block text-xs font-bold text-content-secondary">
                 {t("attendance.lateReason")}
               </label>
               <Input
@@ -268,7 +289,7 @@ export default function RegisterView({
 
         <section className="rounded-2xl border border-line bg-raised p-4 shadow-sm sm:p-5">
           <div className="mb-4 flex items-start gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-violet-500/10 text-violet-700">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-info-bg text-info">
               <Fingerprint size={20} />
             </div>
             <div>
@@ -278,14 +299,14 @@ export default function RegisterView({
           </div>
           <div className="space-y-3">
             <div>
-              <label htmlFor="fp-emp" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-content-secondary">
+              <label htmlFor="fp-emp" className="mb-1 block text-xs font-bold text-content-secondary">
                 {t("attendance.employee")}
               </label>
               <EmployeeSelect id="fp-emp" value={fpEmployeeId} onChange={setFpEmployeeId} />
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label htmlFor="fp-type" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-content-secondary">
+                <label htmlFor="fp-type" className="mb-1 block text-xs font-bold text-content-secondary">
                   {t("attendance.operationType")}
                 </label>
                 <Select value={fpType} onValueChange={(v) => setFpType(v as any)}>
@@ -299,20 +320,23 @@ export default function RegisterView({
                 </Select>
               </div>
               <div>
-                <label htmlFor="fp-time" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-content-secondary">
+                <label htmlFor="fp-time" className="mb-1 block text-xs font-bold text-content-secondary">
                   {t("attendance.timestamp")}
                 </label>
-                <Input
-                  id="fp-time"
-                  type="datetime-local"
-                  value={fpTime}
-                  onChange={(e) => setFpTime(e.target.value)}
-                  className="h-11 rounded-xl"
-                />
+                <div className="flex gap-2">
+                  <Input
+                    id="fp-time"
+                    type="datetime-local"
+                    value={fpTime}
+                    onChange={(e) => setFpTime(e.target.value)}
+                    className="h-11 flex-1 rounded-xl"
+                  />
+                  <NowButton onNow={() => setFpTime(localNowInput())} />
+                </div>
               </div>
             </div>
             <div>
-              <label htmlFor="fp-late" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-content-secondary">
+              <label htmlFor="fp-late" className="mb-1 block text-xs font-bold text-content-secondary">
                 {t("attendance.lateReason")}
               </label>
               <Input
@@ -367,7 +391,7 @@ export default function RegisterView({
                 <input
                   ref={bioRef}
                   type="file"
-                  accept=".csv,text/csv"
+                  accept=".csv,.xlsx,.xls,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                   className="hidden"
                   onChange={(e) => void handleUpload(e.target.files?.[0] || null, "biometric")}
                 />

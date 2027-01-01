@@ -8,7 +8,13 @@ export const serviceService = {
   },
   getById: async (serviceId) => api.get(`/services/${serviceId}`),
   create: async (payload) => api.post("/services", payload),
-  update: async (serviceId, payload) =>
-    api.put(`/services/${serviceId}`, payload),
-  remove: async (serviceId) => api.delete(`/services/${serviceId}`),
+  update: async (serviceId, payload, version?: number | null) =>
+    api.put(`/services/${serviceId}`, {
+      ...payload,
+      version: version ?? payload?.version ?? undefined,
+    }),
+  remove: async (serviceId, version?: number | null) =>
+    api.delete(`/services/${serviceId}`, {
+      params: { version: version ?? undefined },
+    }),
 };

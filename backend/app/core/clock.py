@@ -32,7 +32,13 @@ _cache: dict[str, tzinfo] = {}
 
 
 def resolve_timezone(name: str | None) -> tzinfo:
-    """Return a tzinfo for ``name``, degrading to a fixed offset when unknown."""
+    """Return a tzinfo for ``name``, degrading to a fixed offset when unknown.
+
+    The fixed-offset fallback is reachable when the zone truly does not
+    exist (typo in SALON_TIMEZONE) — NOT merely because Windows lacks
+    system tzdata: ``tzdata`` is pinned in requirements.txt for exactly
+    that, and ``zoneinfo`` picks it up automatically via ``TZPATH``.
+    """
     key = (name or DEFAULT_TIMEZONE).strip() or DEFAULT_TIMEZONE
     cached = _cache.get(key)
     if cached is not None:
@@ -75,6 +81,22 @@ def salon_now() -> datetime:
 def utc_now_naive() -> datetime:
     """Naive UTC, for rows that predate the timezone-aware columns."""
     return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+def as_utc_naive(value: datetime) -> datetime:
+    """Normalize a stored timestamp to the naive-UTC convention.
+
+    PostgreSQL returns timezone-aware datetimes for ``timestamptz`` columns
+    while SQLite returns naive ones. Comparisons written against the naive
+    convention (loyalty expiry, edit windows) raise ``TypeError`` on the
+    aware value — and the handlers that guard against it silentlyskip the
+    operation instead. Converting here keeps one convention on both
+    engines: naive values pass through unchanged, aware values are
+    converted to UTC and stripped.
+    """
+    if value.tzinfo is None:
+        return value
+    return value.astimezone(timezone.utc).replace(tzinfo=None)
 
 
 def _salon_boundary_utc(day: _date) -> datetime:
@@ -150,6 +172,39 @@ def salon_day_bounds_utc(day: _date | None = None) -> tuple[datetime, datetime]:
     )
 
 
+def parse_day_window(value: str | _date | datetime | None) -> tuple[datetime, datetime] | None:
+    """Parse a request date filter into UTC bounds for one salon day.
+
+    Accepts a plain ``YYYY-MM-DD`` (interpreted as a *salon* calendar day), a
+    ``date``/``datetime`` object, or a full ISO timestamp. A date-only value
+    becomes the day's UTC window so queries never drift by the UTC offset; a
+    full ISO timestamp is treated as an explicit instant and returned as
+    ``(instant, instant)`` so callers can keep their usual >= / <= semantics.
+    Returns ``None`` when the value cannot be parsed.
+    """
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        return salon_day_bounds_utc(value.date())
+    if isinstance(value, _date):
+        return salon_day_bounds_utc(value)
+
+    text = str(value).strip()
+    if not text:
+        return None
+    try:
+        return salon_day_bounds_utc(datetime.strptime(text, "%Y-%m-%d").date())
+    except ValueError:
+        pass
+    try:
+        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is not None:
+        parsed = parsed.astimezone(timezone.utc).replace(tzinfo=None)
+    return parsed, parsed
+
+
 def to_salon(moment: datetime) -> datetime:
     """Normalise any stored timestamp to naive salon wall-clock time."""
     if moment.tzinfo is not None:
@@ -177,11 +232,46 @@ def utc_to_salon_naive(moment: datetime) -> datetime:
     )
 
 
+def salon_to_utc_naive(moment: datetime) -> datetime:
+    """The stored (naive UTC) instant of a naive salon wall-clock reading.
+
+    The inverse of :func:`utc_to_salon_naive`. Writers that hold a salon wall
+    reading (attendance punches, sheet imports) must persist it in the same
+    naive UTC convention every reader uses, or the row silently lands outside
+    the window that looks for it.
+    """
+    if moment.tzinfo is not None:
+        return moment.astimezone(timezone.utc).replace(tzinfo=None)
+    return (
+        moment.replace(tzinfo=salon_timezone())
+        .astimezone(timezone.utc)
+        .replace(tzinfo=None)
+    )
+
+
 def coerce_naive(moment: datetime | None) -> datetime | None:
     """Make a value comparable against naive wall-clock stamps."""
     if moment is None:
         return None
     return to_salon(moment) if moment.tzinfo is not None else moment
+
+
+def to_salon_wallclock(moment: datetime | None) -> datetime | None:
+    """Salon wall-clock reading of a *stored* timestamp.
+
+    Stored stamps follow the storage convention: naive values are UTC
+    (SQLite's ``CURRENT_TIMESTAMP`` and ``utc_now_naive``), aware values
+    carry their own zone. This is the conversion reporting code must use
+    when it compares a stored stamp against ``salon_now()`` -- passing a
+    naive stored UTC stamp through ``coerce_naive``/``to_salon`` unchanged
+    silently shifts it by the salon offset (2-3 hours in Cairo), which is
+    how a 01:00 sale lands on yesterday and a 2-hour-old shift reads as
+    5 hours old. ``coerce_naive`` stays for values that are already salon
+    wall-clock (attendance punches written by salon-time writers).
+    """
+    if moment is None:
+        return None
+    return to_salon(moment) if moment.tzinfo is not None else utc_to_salon_naive(moment)
 
 
 def is_same_instant(a: datetime, b: datetime) -> bool:

@@ -2,6 +2,7 @@
  * Catalog feature: form state + CRUD (moved from ServicesManagement page, no logic changes).
  */
 import { useCallback, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { toast } from "react-hot-toast";
 import api from "@/services/api";
 import serviceCategoryService from "@/features/catalog/services/serviceCategoryService";
@@ -24,10 +25,15 @@ export function useCatalogForms(
   activeTab: string,
   refreshAllData: () => Promise<void>,
 ) {
+  const { t } = useTranslation("owner");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingService, setEditingService] = useState<ServiceRecord | null>(null);
   const [formData, setFormData] = useState<ServiceFormData>({ ...DEFAULT_SERVICE_FORM });
-  const [deleteTarget, setDeleteTarget] = useState<{ id: number | string; type: string } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{
+    id: number | string;
+    type: string;
+    version?: number | null;
+  } | null>(null);
   const [isCatModalOpen, setIsCatModalOpen] = useState(false);
   const [editingCat, setEditingCat] = useState<CategoryRecord | null>(null);
   const [catForm, setCatForm] = useState<CategoryFormData>({ ...DEFAULT_CATEGORY_FORM });
@@ -76,10 +82,16 @@ const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(null);
       if (confirmAction.type === "delete") {
         await confirmDelete();
       } else if (confirmAction.type === "toggle-category") {
-        await serviceCategoryService.toggleActive(confirmAction.id);
+        await serviceCategoryService.toggleActive(
+          confirmAction.id,
+          confirmAction.version ?? undefined,
+        );
         await refreshAllData();
       } else if (confirmAction.type === "toggle-offer") {
-        await offerService.toggleActive(confirmAction.id);
+        await offerService.toggleActive(
+          confirmAction.id,
+          confirmAction.version ?? undefined,
+        );
         await refreshAllData();
       }
       setConfirmAction(null);
@@ -94,19 +106,28 @@ const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(null);
     if (!deleteTarget) return;
     try {
       if (deleteTarget.type === "service") {
-        await api.delete(`/services/${deleteTarget.id}`);
+        await api.delete(`/services/${deleteTarget.id}`, {
+          params: { version: deleteTarget.version ?? undefined },
+        });
         toast.success("تم حذف الخدمة");
       } else if (deleteTarget.type === "category") {
-        await serviceCategoryService.remove(deleteTarget.id);
+        await serviceCategoryService.remove(
+          deleteTarget.id,
+          deleteTarget.version ?? undefined,
+        );
         toast.success("تم حذف التصنيف");
       } else if (deleteTarget.type === "offer") {
-        await offerService.remove(deleteTarget.id);
-        toast.success("تم حذف العرض");
+        await offerService.remove(deleteTarget.id, deleteTarget.version ?? undefined);
+        toast.success("تمت أرشفة العرض");
       }
       await refreshAllData();
       setDeleteTarget(null);
     } catch (err) {
-      toast.error("فشل في تنفيذ الحذف");
+      const detail = (err as { response?: { data?: { detail?: unknown } } })?.response
+        ?.data?.detail;
+      toast.error(
+        typeof detail === "string" && detail ? detail : "فشل في تنفيذ الحذف",
+      );
     }
   };
 
@@ -141,6 +162,7 @@ const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(null);
           product_id: ing.product_id,
           amount_used: Number(ing.amount_used),
         })),
+        version: editingService?.version ?? undefined,
       };
       if (editingService) {
         await api.put(`/services/${editingService.id}`, payload);
@@ -173,7 +195,7 @@ const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(null);
       image_url: service.image_url || service.imageUrl || "",
       isActive: isItemActive(service),
       duration_minutes: service.duration_minutes || 30,
-      ingredients: (service.ingredients || []).map((ingredient: ServiceIngredient) => ({
+      ingredients: ((service.ingredients || []) as ServiceIngredient[]).map((ingredient) => ({
         product_id: ingredient.product_id,
         amount_used: ingredient.amount_used,
       })),
@@ -209,7 +231,10 @@ const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(null);
       }
       setIsActionLoading(true);
       if (editingCat) {
-        await serviceCategoryService.update(editingCat.id, catForm);
+        await serviceCategoryService.update(editingCat.id, {
+          ...catForm,
+          version: editingCat.version ?? undefined,
+        });
         toast.success("تم تحديث التصنيف");
       } else {
         await serviceCategoryService.create(catForm);
@@ -289,6 +314,8 @@ const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(null);
         service_ids: offerForm.service_ids,
         is_public: offerForm.is_public ?? true,
         is_active: offerForm.is_active ?? true,
+        // Optimistic lock: the version read when this edit session opened.
+        version: editingOffer?.version ?? undefined,
       };
       if (editingOffer) {
         await offerService.update(editingOffer.id, payload);
@@ -339,6 +366,69 @@ const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(null);
   };
 
 
+  /** Open the create form prefilled from another service (no duplicate API). */
+  const duplicateService = useCallback((service: ServiceRecord) => {
+    setEditingService(null);
+    setFormData({
+      ...DEFAULT_SERVICE_FORM,
+      name: `${service.name || service.name_ar || ""} copy`,
+      name_ar: service.name_ar ? `${service.name_ar} نسخة` : "",
+      name_en: service.name_en ? `${service.name_en} copy` : "",
+      description_ar: service.description_ar || "",
+      description_en: service.description_en || "",
+      image_url: service.image_url || service.imageUrl || "",
+      price: service.price || "",
+      duration_minutes: service.duration_minutes || 30,
+      category: service.category || "",
+      category_id: service.category_id?.toString() || "",
+      isActive: true,
+      ingredients: ((service.ingredients || []) as ServiceIngredient[]).map((ingredient) => ({
+        product_id: ingredient.product_id,
+        amount_used: ingredient.amount_used,
+      })),
+    } as ServiceFormData);
+    setIsModalOpen(true);
+  }, []);
+
+  /** Toggle many services at once using their full records (PUT needs them). */
+  const bulkToggle = useCallback(
+    async (services: ServiceRecord[], isActive: boolean) => {
+      if (services.length === 0) return;
+      setIsActionLoading(true);
+      try {
+        await Promise.all(
+          services.map((service) =>
+            api.put(`/services/${service.id}`, {
+              name: service.name || service.name_ar || "",
+              name_ar: service.name_ar || null,
+              name_en: service.name_en || null,
+              description_ar: service.description_ar || null,
+              description_en: service.description_en || null,
+              image_url: service.image_url || service.imageUrl || null,
+              category: service.category || null,
+              category_id: service.category_id || null,
+              price: safePositive(service.price),
+              duration_minutes: Number(service.duration_minutes || 30),
+              is_active: isActive,
+              version: service.version ?? undefined,
+              ingredients: ((service.ingredients || []) as ServiceIngredient[]).map((ingredient) => ({
+                product_id: ingredient.product_id,
+                amount_used: Number(ingredient.amount_used),
+              })),
+            }),
+          ),
+        );
+        toast.success(t("catalog.bulk.done", { count: services.length }));
+        await refreshAllData();
+      } catch (err) {
+        toast.error(t("catalog.errors.load"));
+      } finally {
+        setIsActionLoading(false);
+      }
+    },
+    [refreshAllData, t],
+  );
+
   return {
     formData,
     setFormData,
@@ -372,5 +462,7 @@ const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(null);
     startOfferEdit,
     toggleOfferService,
     confirmDelete,
+    duplicateService,
+    bulkToggle,
   };
 }

@@ -111,7 +111,7 @@ def test_the_revision_is_reachable_and_the_chain_has_one_head():
     Not "is the head" -- a later migration legitimately moves the head along,
     and a test that pinned the head would fail every time one is added. What
     must hold is that this revision is still in the chain (it was not orphaned
-    by a rewrite) and that no branch has split.
+    by a rewrite) and that the history has not forked into two heads.
     """
     from alembic.script import ScriptDirectory
 
@@ -128,15 +128,23 @@ def test_the_revision_is_reachable_and_the_chain_has_one_head():
     # Walk forward from this revision and confirm the head is reachable.
     # `nextrev` is a frozenset in current Alembic and a plain string in older
     # releases, so both shapes are handled rather than pinned to one version.
-    seen = {REVISION}
-    cursor = revision
-    while cursor.nextrev:
+    # The history is a DAG, not a line: `p4a1c2d3e4f5` legitimately forks
+    # into two migrations that reconverge at a merge revision. What must
+    # hold is that the head is *reachable* from here and remains single --
+    # a fork that never reconverges (two heads) is the failure, and the
+    # assertion above on `get_heads()` is what catches it.
+    seen: set[str] = set()
+    stack = [REVISION]
+    while stack:
+        rev_id = stack.pop()
+        if rev_id in seen:
+            continue
+        seen.add(rev_id)
+        cursor = script.get_revision(rev_id)
+        assert cursor is not None, f"revision {rev_id} is missing from the history"
         nxt = cursor.nextrev
-        candidates = [nxt] if isinstance(nxt, str) else list(nxt)
-        assert len(candidates) == 1, f"{cursor.revision} branches to {candidates}"
-        cursor = script.get_revision(candidates[0])
-        assert cursor.revision not in seen, f"cycle at {cursor.revision}"
-        seen.add(cursor.revision)
+        candidates = [nxt] if isinstance(nxt, str) else list(nxt or [])
+        stack.extend(candidates)
     assert heads[0] in seen, (
         f"head {heads[0]} is not reachable from {REVISION}; the history has split"
     )

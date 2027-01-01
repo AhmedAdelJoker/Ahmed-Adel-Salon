@@ -2,6 +2,16 @@ import QRCode from "qrcode";
 import i18n from "@/i18n";
 import { getIntlLocale } from "@/lib/format/locale";
 import { formatCurrency } from "@/lib/core/utils";
+/**
+ * The escaping helper is the app's shared one: every value that reaches the
+ * printed document goes through the same routine, so a receipt cannot drift
+ * from the other sheets the way a private copy does.
+ *
+ * It escapes `&`, `<`, `>` and `"`, which is what a text node and a
+ * double-quoted attribute both need. The receipt has no single-quoted
+ * attribute, so the apostrophe does not have to be encoded here.
+ */
+import { escapeHtml } from "@/lib/print/a4";
 
 /**
  * Professional Thermal Receipt Printer Utility
@@ -20,18 +30,18 @@ const formatDate = (date: unknown): string => {
   });
 };
 
-const escapeHtml = (str: unknown): string => {
-  if (!str) return "";
-  return String(str)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
-};
-
 export const printThermalReceipt = async (invoice: Record<string, any> | null | undefined, settings: Record<string, any> = {}): Promise<void> => {
   if (!invoice) return;
+
+  // Open the print window synchronously, while the click that triggered us is
+  // still an active user gesture. Opening it after the `QRCode.toDataURL`
+  // await below no longer counts as gesture-initiated, and the browser blocks
+  // it as a popup (INV-10).
+  const printWindow = window.open("", "_blank", "width=420,height=720");
+  if (!printWindow) {
+    alert(i18n.t("pos:receipt.allow_popup"));
+    return;
+  }
 
   const shopName = settings.salon_name || settings.salonName || i18n.t("pos:receipt.default_shop");
   const shopPhone = settings.shop_phone || settings.shopPhone || "";
@@ -122,8 +132,8 @@ export const printThermalReceipt = async (invoice: Record<string, any> | null | 
           <div class="item-name">${escapeHtml(name)}</div>
           ${barber ? `<div class="item-barber">${i18n.t("pos:receipt.expert_prefix")}: ${escapeHtml(barber)}</div>` : ""}
         </td>
-        <td class="item-qty">${qty}</td>
-        <td class="item-total">${formatCurrency(price)}</td>
+        <td class="item-qty">${escapeHtml(qty)}</td>
+        <td class="item-total">${escapeHtml(formatCurrency(price))}</td>
       </tr>
     `;
     })
@@ -151,25 +161,32 @@ export const printThermalReceipt = async (invoice: Record<string, any> | null | 
       0,
   );
 
-  // Generate real QR Code
-  const qrDataUrl = await QRCode.toDataURL(
-    `https://salon-pro.com/${publicSlug}?invoice=${invoiceNo}`,
-    {
-      margin: 1,
-      width: 120,
-      color: {
-        dark: "#111827",
-        light: "#ffffff",
+  // Generate real QR Code. If it fails, close the already-open window rather
+  // than leaving a blank tab behind.
+  let qrDataUrl: string;
+  try {
+    qrDataUrl = await QRCode.toDataURL(
+      `https://salon-pro.com/${publicSlug}?invoice=${invoiceNo}`,
+      {
+        margin: 1,
+        width: 120,
+        color: {
+          dark: "#111827",
+          light: "#ffffff",
+        },
       },
-    },
-  );
+    );
+  } catch (error) {
+    printWindow.close();
+    throw error;
+  }
 
   const html = `
     <!DOCTYPE html>
-    <html lang="${i18n.resolvedLanguage || "ar"}" dir="${(i18n.resolvedLanguage || "ar") === "ar" ? "rtl" : "ltr"}">
+    <html lang="${escapeHtml(i18n.resolvedLanguage || "ar")}" dir="${escapeHtml((i18n.resolvedLanguage || "ar") === "ar" ? "rtl" : "ltr")}">
     <head>
       <meta charset="UTF-8">
-      <title>Receipt ${invoiceNo}</title>
+      <title>Receipt ${escapeHtml(invoiceNo)}</title>
       <style>
         @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap');
         
@@ -348,10 +365,10 @@ export const printThermalReceipt = async (invoice: Record<string, any> | null | 
             !showLogo
               ? ""
               : logoUrl
-                ? `<img src="${logoUrl}" class="logo" />`
+                ? `<img src="${escapeHtml(logoUrl)}" class="logo" />`
                 : `
             <div style="width: 25mm; height: 25mm; background: #000; color: #fff; border-radius: 6mm; display: flex; align-items: center; justify-content: center; font-size: 40px; font-weight: 900; margin-bottom: 3mm;">
-              ${shopName.charAt(0)}
+              ${escapeHtml(shopName.charAt(0))}
             </div>
           `
           }
@@ -389,14 +406,14 @@ export const printThermalReceipt = async (invoice: Record<string, any> | null | 
         <div class="total-section">
           <div class="total-row">
             <span>${i18n.t("pos:receipt.subtotal")}</span>
-            <span>${formatCurrency(subtotal)}</span>
+            <span>${escapeHtml(formatCurrency(subtotal))}</span>
           </div>
           ${
             discount > 0
               ? `
           <div class="total-row" style="color: #dc2626">
             <span>${i18n.t("pos:receipt.discount_applied")}</span>
-            <span>-${formatCurrency(discount)}</span>
+            <span>-${escapeHtml(formatCurrency(discount))}</span>
           </div>`
               : ""
           }
@@ -405,7 +422,7 @@ export const printThermalReceipt = async (invoice: Record<string, any> | null | 
               ? `
           <div class="total-row" style="color: #059669">
             <span>${i18n.t("pos:receipt.points_redeemed", { points: Math.round(pointsRedeemed) })}</span>
-            <span>-${formatCurrency(redemptionDiscount)}</span>
+            <span>-${escapeHtml(formatCurrency(redemptionDiscount))}</span>
           </div>`
               : ""
           }
@@ -413,19 +430,19 @@ export const printThermalReceipt = async (invoice: Record<string, any> | null | 
             showTax && taxAmount > 0
               ? `
           <div class="total-row">
-            <span>${i18n.t("pos:receipt.tax")}${taxRate > 0 ? ` (${Number(taxRate)}%)` : ""}</span>
-            <span>+${formatCurrency(taxAmount)}</span>
+            <span>${i18n.t("pos:receipt.tax")}${taxRate > 0 ? ` (${escapeHtml(Number(taxRate))}%)` : ""}</span>
+            <span>+${escapeHtml(formatCurrency(taxAmount))}</span>
           </div>`
               : ""
           }
           <div class="total-row grand-total">
             <span>${i18n.t("pos:receipt.total")}</span>
-            <span>${formatCurrency(total)}</span>
+            <span>${escapeHtml(formatCurrency(total))}</span>
           </div>
         </div>
 
         <div class="qr-container">
-          <img src="${qrDataUrl}" class="qr-code" />
+          <img src="${escapeHtml(qrDataUrl)}" class="qr-code" />
           <div style="font-size: 9px; margin-top: 2mm; font-weight: 800; color: #374151">${i18n.t("pos:receipt.scan_hint")}</div>
         </div>
 
@@ -451,12 +468,6 @@ export const printThermalReceipt = async (invoice: Record<string, any> | null | 
     </body>
     </html>
   `;
-
-  const printWindow = window.open("", "_blank", "width=420,height=720");
-  if (!printWindow) {
-    alert(i18n.t("pos:receipt.allow_popup"));
-    return;
-  }
 
   printWindow.document.open();
   printWindow.document.write(html);

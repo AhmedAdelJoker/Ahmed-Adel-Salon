@@ -92,7 +92,7 @@ export default function SystemTab({
                   {usernameError ? (
                     <FieldError id="username-error">{usernameError}</FieldError>
                   ) : (
-                    <p className="text-[11px] font-bold text-content-secondary">
+                    <p className="text-xs font-bold text-content-secondary">
                       {t("hr.usernameHint")}
                     </p>
                   )}
@@ -127,7 +127,7 @@ export default function SystemTab({
                         <li
                           key={check.label}
                           className={cn(
-                            "flex items-center gap-1.5 text-[11px] font-bold",
+                            "flex items-center gap-1.5 text-xs font-bold",
                             check.met ? "text-success" : "text-content-secondary",
                           )}
                         >

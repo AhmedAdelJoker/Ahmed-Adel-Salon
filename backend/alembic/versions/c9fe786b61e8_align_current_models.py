@@ -13,7 +13,8 @@ _TABLES = (
     "audit_logs",
     "report_schedules",
     "seo_pages",
-    "shop_settings",
+    # shop_settings intentionally absent: merged into business_settings and
+    # dropped by shopsingle20261 (its model no longer exists).
     "attendance_archives",
     "attendance_penalties",
     "employee_presence_logs",
@@ -22,7 +23,8 @@ _TABLES = (
     "leave_requests",
     "customer_cancellation_logs",
     "employee_services",
-    "booking_audit_logs",
+    # booking_audit_logs intentionally absent: unified into activity_logs
+    # by f6a7b8c9d0e1 (its rows are copied there, then the table dropped).
     "reviews",
     "salary_advances",
     "waitlist_entries",
@@ -65,7 +67,10 @@ def upgrade() -> None:
     for table_name in _TABLES:
         table = Base.metadata.tables.get(table_name)
         if table is None:
-            raise RuntimeError(f"ORM table is missing: {table_name}")
+            # Model retired after this revision shipped (e.g.
+            # attendance_archives): nothing to create — skip instead of
+            # breaking fresh provisioning.
+            continue
         table.create(bind=bind, checkfirst=True)
 
     _add_column(bind, "appointments", sa.Column("cancellation_reason", sa.Text(), nullable=True))

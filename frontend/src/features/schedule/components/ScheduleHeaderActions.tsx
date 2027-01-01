@@ -1,6 +1,8 @@
 import { Plus, Keyboard } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/context/AuthContext";
+import { canWriteBookings } from "@/features/bookings/utils/board";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -20,6 +22,8 @@ export function ScheduleHeaderActions({
   onNewBooking,
 }: ScheduleHeaderActionsProps) {
   const { t } = useTranslation("schedule");
+  const { user } = useAuth();
+  const canWrite = canWriteBookings(user?.role);
   return (
     <div className="flex flex-wrap items-center gap-3">
       <DropdownMenu>
@@ -60,12 +64,14 @@ export function ScheduleHeaderActions({
       >
         {t("headerActions.backToBookings")}
       </Button>
-      <Button
-        onClick={onNewBooking}
-        className="h-11 px-8 rounded-xl shadow-accent"
-      >
-        <Plus size={18} className="ms-2" /> {t("headerActions.newBooking")}
-      </Button>
+      {canWrite && (
+        <Button
+          onClick={onNewBooking}
+          className="h-11 px-8 rounded-xl shadow-accent"
+        >
+          <Plus size={18} className="ms-2" /> {t("headerActions.newBooking")}
+        </Button>
+      )}
     </div>
   );
 }

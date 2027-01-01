@@ -203,6 +203,9 @@ def test_refresh_token_is_invalidated_after_password_change(client, db_session):
     login_body = login(client, "refreshp0", "OldPass123").json()
     access = login_body["access_token"]
     refresh = login_body["refresh_token"]
+    # Body-token path below: drop the login's session cookie so the CSRF
+    # middleware does not answer before the token-version check does.
+    client.cookies.clear()
     changed = client.post(
         "/api/v1/auth/change-password",
         headers={"Authorization": f"Bearer {access}"},

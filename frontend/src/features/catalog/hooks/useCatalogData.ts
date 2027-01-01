@@ -2,7 +2,6 @@
  * Catalog feature: lists data (moved from ServicesManagement page, no logic changes).
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { toast } from "react-hot-toast";
 import api from "@/services/api";
 import { normalizeListResponse } from "@/services/apiAdapter";
 import { loadErrorMessage } from "@/lib/core/asyncError";
@@ -52,7 +51,10 @@ export function useCatalogData(searchTerm: string) {
       const data = normalizeListResponse(res).items;
       setServices(Array.isArray(data) ? data : []);
     } catch (err) {
-      toast.error("فشل في مزامنة قائمة الخدمات");
+      console.error("Failed to fetch services", err);
+      // The embedded settings view has its own notice rail: surface the
+      // failure there instead of only in a toast that disappears.
+      setLoadError(loadErrorMessage(err, "الخدمات"));
     } finally {
       setServicesLoading(false);
     }
@@ -97,6 +99,7 @@ export function useCatalogData(searchTerm: string) {
   const refreshAllData = useCallback(
     async ({ showLoader = false } = {}) => {
       try {
+        setLoadError(null);
         if (!showLoader) setRefreshing(true);
 
         await Promise.all([

@@ -1,55 +1,45 @@
 import { api } from "@/services/api";
-import { normalizeListResponse, normalizeItemResponse } from "@/services/apiAdapter";
 
+/**
+ * The single contract between the invoices page and the invoices API.
+ *
+ * The page used to call `api` directly while this module kept its own, parallel
+ * (and unused) set of methods, so the two contracts could drift. Every request
+ * the page makes now goes through here; methods nothing calls were removed
+ * instead of staying as dead surface.
+ */
 export const invoiceService = {
-  list: async (params = { page: 1, page_size: 20 }) => {
-    const response = await api.get("/invoices", { params });
-    return normalizeListResponse(response);
+  /** Ledger page/export request. Returns the raw axios response because the
+   * caller needs `total`/`summary` and pagination headers, not just rows. */
+  list: async (params: Record<string, unknown>) => {
+    return api.get("/invoices", { params });
   },
 
-  createManual: async (payload) => {
-    const response = await api.post("/invoices/manual", payload);
-    return normalizeItemResponse(response);
-  },
-
-  getById: async (invoiceId) => {
-    const response = await api.get(`/invoices/${invoiceId}`);
-    return normalizeItemResponse(response);
-  },
-
-  update: async (invoiceId, payload) => {
-    const response = await api.patch(`/invoices/${invoiceId}`, payload);
-    return normalizeItemResponse(response);
-  },
-
-  getPdfUrl: (invoiceId, inline = false) => {
-    return `/api/v1/invoices/${invoiceId}/pdf${inline ? "?inline=true" : ""}`;
-  },
-
-  downloadPdf: async (invoiceId) => {
-    const response = await api.get(`/invoices/${invoiceId}/pdf`, {
+  /** Invoice PDF as a Blob, optionally for inline viewing. */
+  downloadPdf: async (invoiceId: number | string, inline = true) => {
+    return api.get(`/invoices/${invoiceId}/pdf`, {
+      params: inline ? { inline: true } : undefined,
       responseType: "blob",
     });
-    return response.data; // Blob should not be normalized
   },
 
-  sendWhatsappPdf: async (invoiceId) => {
-    const response = await api.post(`/invoices/${invoiceId}/send-whatsapp-pdf`);
-    return normalizeItemResponse(response);
+  sendWhatsappPdf: async (invoiceId: number | string) => {
+    return api.post(`/invoices/${invoiceId}/send-whatsapp-pdf`);
   },
 
-  issueFromAppointment: async (
-    appointmentId,
-    paymentMethod = "cash",
-    payload = null,
+  listAdjustments: async (params: Record<string, unknown>) => {
+    return api.get("/invoice-adjustment-requests", { params });
+  },
+
+  createAdjustmentRequest: async (
+    invoiceId: number | string,
+    payload: Record<string, unknown>,
   ) => {
-    const response = await api.post(
-      `/appointments/${appointmentId}/issue-invoice`,
-      payload,
-      {
-        params: { payment_method: paymentMethod },
-      },
-    );
-    return normalizeItemResponse(response);
+    return api.post(`/invoices/${invoiceId}/adjustment-requests`, payload);
+  },
+
+  /** Remaining per-line quantities and refundable balance for the return dialog. */
+  getReturnSummary: async (invoiceId: number | string) => {
+    return api.get(`/invoices/${invoiceId}/return-summary`);
   },
 };

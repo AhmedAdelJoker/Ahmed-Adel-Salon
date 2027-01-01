@@ -1,27 +1,23 @@
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
 import { allowedTransitions } from "@/lib/barberStatus";
 import {
   CheckCircle,
   XCircle,
   Timer,
-  Star,
   DollarSign,
-  Settings,
   Zap,
   Target,
-  Trophy,
+  Wallet,
 } from "lucide-react";
 
 interface QuickActionsPanelProps {
   elapsedTime: number;
-  totalProducts: number;
+  /** Base service amount as the server reports it. */
   appointmentTotalAmount?: number | null;
+  /** The tip the barber typed in the completion dialog. */
   tipAmount: string;
   formatTime: (seconds: number) => string;
   formatCurrency: (value: unknown) => string;
-  audioEnabled: boolean;
-  setAudioEnabled: React.Dispatch<React.SetStateAction<boolean>>;
   onComplete: () => void;
   onCancel: () => void;
   /** The appointment's real status, so actions can respect the transition table. */
@@ -30,13 +26,10 @@ interface QuickActionsPanelProps {
 
 export const QuickActionsPanel = ({
   elapsedTime,
-  totalProducts,
   appointmentTotalAmount,
   tipAmount,
   formatTime,
   formatCurrency,
-  audioEnabled,
-  setAudioEnabled,
   onComplete,
   onCancel,
   status,
@@ -57,6 +50,8 @@ export const QuickActionsPanel = ({
    */
   const canComplete = allowedTransitions(status).includes("ready_for_payment");
   const canCancel = allowedTransitions(status).includes("cancelled");
+
+  const tip = Number(tipAmount) || 0;
 
   return (
     <div className="space-y-4">
@@ -79,47 +74,38 @@ export const QuickActionsPanel = ({
               {formatTime(elapsedTime)}
             </span>
           </div>
-          <div className="flex items-center justify-between p-3 rounded-xl bg-sunken/50">
-            <div className="flex items-center gap-2">
-              <div className="h-8 w-8 rounded-lg bg-warning/10 flex items-center justify-center">
-                <Star size={16} className="text-warning" />
+          {/*
+            The "المنتجات" row used to count a list nothing ever saved, and the
+            "الإجمالي المتوقع" added it on top of the service price -- a total
+            that reached the completion dialog and no invoice. Removed rather
+            than left to imply a discount that does not exist.
+          */}
+          {tip > 0 && (
+            <div className="flex items-center justify-between p-3 rounded-xl bg-sunken/50">
+              <div className="flex items-center gap-2">
+                <div className="h-8 w-8 rounded-lg bg-warning/10 flex items-center justify-center">
+                  <Wallet size={16} className="text-warning" />
+                </div>
+                <span className="text-sm font-bold text-content">البقشيش</span>
               </div>
-              <span className="text-sm font-bold text-content">المنتجات</span>
+              <span className="font-mono text-lg font-black text-warning">
+                {formatCurrency(tip)}
+              </span>
             </div>
-            <span className="font-mono text-lg font-black text-warning">
-              {formatCurrency(totalProducts)}
-            </span>
-          </div>
+          )}
           <div className="flex items-center justify-between p-3 rounded-xl bg-sunken/50">
             <div className="flex items-center gap-2">
               <div className="h-8 w-8 rounded-lg bg-success/10 flex items-center justify-center">
                 <DollarSign size={16} className="text-success" />
               </div>
               <span className="text-sm font-bold text-content">
-                السعر الأساسي
+                قيمة الخدمة
               </span>
             </div>
             <span className="font-mono text-lg font-black text-success">
               {appointmentTotalAmount
                 ? formatCurrency(appointmentTotalAmount)
                 : "---"}
-            </span>
-          </div>
-          <div className="flex items-center justify-between p-3 rounded-xl bg-sunken/50">
-            <div className="flex items-center gap-2">
-              <div className="h-8 w-8 rounded-lg bg-info/10 flex items-center justify-center">
-                <Trophy size={16} className="text-info" />
-              </div>
-              <span className="text-sm font-bold text-content">
-                الإجمالي المتوقع
-              </span>
-            </div>
-            <span className="font-mono text-lg font-black text-info">
-              {formatCurrency(
-                (appointmentTotalAmount || 0) +
-                  totalProducts +
-                  (Number(tipAmount) || 0),
-              )}
             </span>
           </div>
         </div>
@@ -158,35 +144,14 @@ export const QuickActionsPanel = ({
         </div>
       </div>
 
-      {/* Settings */}
-      <div className="rounded-2xl border border-line bg-white p-4 shadow-soft">
-        <h3 className="text-sm font-black text-content mb-3 flex items-center gap-2">
-          <Settings size={16} className="text-content-secondary" /> إعدادات المحطة
-        </h3>
-        <div className="space-y-3">
-          <label className="flex items-center justify-between cursor-pointer">
-            <span className="text-sm font-bold text-content">
-              صوت التنبيهات
-            </span>
-            <Switch
-              checked={audioEnabled}
-              onCheckedChange={setAudioEnabled}
-            />
-          </label>
-          <label className="flex items-center justify-between cursor-pointer">
-            <span className="text-sm font-bold text-content">
-              الاهتزاز عند الانتهاء
-            </span>
-            <Switch defaultChecked />
-          </label>
-          <label className="flex items-center justify-between cursor-pointer">
-            <span className="text-sm font-bold text-content">
-              الحفظ التلقائي للملاحظات
-            </span>
-            <Switch defaultChecked />
-          </label>
-        </div>
-      </div>
+      {/*
+        The station-settings card ("صوت التنبيهات / الاهتزاز عند الانتهاء /
+        الحفظ التلقائي للملاحظات") is gone: none of the three did what it
+        said. Nothing plays a sound, nothing vibrates, and the notes textarea
+        they referenced was never persisted anywhere. A switch that promises
+        "auto-save" over a field no endpoint stores is the kind of lie this
+        audit exists to remove.
+      */}
     </div>
   );
 };

@@ -2,10 +2,12 @@ import { useNavigate } from "react-router-dom";
 import {
   AlertTriangle,
   Archive,
+  FileSpreadsheet,
   Printer,
   Receipt,
   Search,
 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { useAuth } from "@/context/AuthContext";
 import { useSalon } from "@/context/SalonContext";
 import { printThermalReceipt } from "@/lib/print/receipt";
@@ -15,6 +17,7 @@ import { PageShell } from "@/components/shared/PageShell";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { ErrorBoundary } from "@/components/shared/ErrorBoundary";
 import InlineNotice from "@/components/shared/InlineNotice";
+import { exportService } from "@/services/exportService";
 import { InvoiceDetailsDialog } from "@/features/invoices";
 import {
   ArchiveInsights,
@@ -22,6 +25,7 @@ import {
   ArchiveToolbar,
   CloseReopenDialogs,
   DeleteDraftDialog,
+  EMPTY_MONTH_FILTERS,
   MonthArchiveRow,
   useInvoiceArchive,
 } from "@/features/invoice-archive";
@@ -30,6 +34,7 @@ function InvoiceArchive() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { settings } = useSalon();
+  const { t } = useTranslation("owner");
   const {
     months,
     loading,
@@ -41,6 +46,9 @@ function InvoiceArchive() {
     setStatusFilter,
     expandedKey,
     monthInvoices,
+    monthFilters,
+    setMonthFilter,
+    clearMonthFilters,
     monthDrafts,
     draftsLoading,
     busyDraftId,
@@ -73,18 +81,27 @@ function InvoiceArchive() {
   const canManageArchive = ["OWNER", "ADMIN", "MANAGER"].includes(
     String(user?.role ?? "").toUpperCase(),
   );
+  const canReopenArchive = ["OWNER", "ADMIN"].includes(
+    String(user?.role ?? "").toUpperCase(),
+  );
+  // F-02: the archive Excel export endpoint admits management roles only —
+  // `_enforce_export_permission` refuses cashiers while the
+  // `restrictExportsToManagers` policy is on (its default), so the button is
+  // hidden for CASHIER instead of inviting a guaranteed 403.
+  const canExportArchive = ["OWNER", "ADMIN", "MANAGER", "ACCOUNTANT"].includes(
+    String(user?.role ?? "").toUpperCase(),
+  );
 
   return (
     <PageShell contained>
       <PageHeader
-        title="أرشيف الفواتير"
+        title={t("invoiceArchive.title")}
         subtitle={
           <span className="hidden sm:inline">
-            دفتر الأشهر المنتهية — راجع الفواتير، اقفل الشهر، أو أعد فتحه
-            للمراجعة
+            {t("invoiceArchive.subtitle")}
           </span>
         }
-        badge="الأرشيف المالي"
+        badge={t("invoiceArchive.badge")}
         icon={Archive}
         className="mb-4 sm:mb-6"
         actions={
@@ -95,7 +112,7 @@ function InvoiceArchive() {
               onClick={() => navigate("/invoices")}
             >
               <Receipt size={15} className="ms-1.5" />
-              الفواتير الحالية
+              {t("invoiceArchive.currentInvoices")}
             </Button>
             <Button
               variant="outline"
@@ -104,8 +121,24 @@ function InvoiceArchive() {
               disabled={loading || filteredMonths.length === 0}
             >
               <Printer size={15} className="ms-1.5" />
-              طباعة / PDF
+              {t("invoiceArchive.printPdf")}
             </Button>
+            {canExportArchive && (
+              <Button
+                variant="outline"
+                className="h-10 rounded-xl px-3"
+                onClick={() =>
+                  void exportService.downloadExcel(
+                    "/exports/invoices/archive/excel",
+                    "invoices_archive",
+                  )
+                }
+                disabled={loading || months.length === 0}
+              >
+                <FileSpreadsheet size={15} className="ms-1.5" />
+                {t("invoiceArchive.exportExcel")}
+              </Button>
+            )}
           </div>
         }
       />
@@ -139,7 +172,7 @@ function InvoiceArchive() {
                   onClick={() => refresh()}
                   className="ms-2 font-black underline"
                 >
-                  إعادة المحاولة
+                  {t("invoiceArchive.retry")}
                 </button>
               </InlineNotice>
             </div>
@@ -161,7 +194,7 @@ function InvoiceArchive() {
                   <AlertTriangle size={22} />
                 </div>
                 <p className="mt-3 text-sm font-black text-content">
-                  تعذر تحميل الأرشيف
+                  {t("invoiceArchive.loadError")}
                 </p>
                 <p className="mt-1 max-w-sm text-[11px] font-bold text-content-secondary">
                   {error}
@@ -170,21 +203,21 @@ function InvoiceArchive() {
                   className="mt-4 h-10 rounded-xl px-5"
                   onClick={() => refresh()}
                 >
-                  إعادة المحاولة
+                  {t("invoiceArchive.retry")}
                 </Button>
               </div>
             ) : months.length === 0 ? (
               <EmptyState
                 variant="page"
                 icon={Archive}
-                title="لا توجد أشهر مؤرشفة بعد"
-                message="ستنتقل الفواتير تلقائيًا إلى الأرشيف بعد انتهاء الشهر."
+                title={t("invoiceArchive.emptyTitle")}
+                message={t("invoiceArchive.emptyMessage")}
                 action={
                   <Button
                     onClick={() => navigate("/invoices")}
                     className="h-11 rounded-xl px-6"
                   >
-                    عرض فواتير الشهر الحالي
+                    {t("invoiceArchive.viewCurrentMonthInvoices")}
                   </Button>
                 }
               />
@@ -192,8 +225,8 @@ function InvoiceArchive() {
               <EmptyState
                 variant="page"
                 icon={Search}
-                title="لا نتائج مطابقة"
-                message="جرّب تعديل كلمة البحث أو فلتر الحالة."
+                title={t("invoiceArchive.noResultsTitle")}
+                message={t("invoiceArchive.noResultsMessage")}
               />
             ) : (
               <div className="space-y-3">
@@ -212,6 +245,7 @@ function InvoiceArchive() {
                     closingMonth={closingMonth}
                     reopeningMonth={reopeningMonth}
                     canManage={canManageArchive}
+                    canReopen={canReopenArchive}
                     onToggleExpand={toggleExpand}
                     onLoadMore={loadMoreInvoices}
                     onConfirmClose={setConfirmClose}
@@ -223,6 +257,10 @@ function InvoiceArchive() {
                     }
                     onOpenLedger={(monthKey) => navigate(`/invoices?month=${monthKey}`)}
                     daysInMonth={daysInMonth}
+                    monthFilters={monthFilters[month.key] ?? EMPTY_MONTH_FILTERS}
+                    onFiltersChange={(patch) => setMonthFilter(month.key, patch)}
+                    onClearFilters={() => clearMonthFilters(month.key)}
+                    canExportExcel={canExportArchive}
                   />
                 ))}
               </div>
@@ -260,7 +298,7 @@ function InvoiceArchive() {
         onCancelClose={() => setConfirmClose(null)}
         onCancelReopen={() => setConfirmReopen(null)}
         onConfirmClose={handleCloseMonth}
-        onConfirmReopen={handleReopenMonth}
+        onConfirmReopen={(key, reason) => handleReopenMonth(key, reason)}
       />
 
       <DeleteDraftDialog

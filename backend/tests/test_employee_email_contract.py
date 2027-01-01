@@ -27,14 +27,14 @@ def test_an_employee_can_be_created_with_an_email_and_contract_end(client, db_se
             "phonePrimary": "01001234567",
             "jobTitle": "barber",
             "email": "ahmed@example.com",
-            "contractEndDate": "2026-12-31",
+            "contractEndDate": "2028-12-31",
         },
         headers=headers,
     )
     assert resp.status_code == 201, resp.text
     body = resp.json()
     assert body["email"] == "ahmed@example.com"
-    assert body["contractEndDate"] == "2026-12-31"
+    assert body["contractEndDate"] == "2028-12-31"
 
 
 def test_the_same_employee_can_have_neither(client, db_session):
@@ -81,7 +81,7 @@ def test_an_empty_string_clears_both(client, db_session):
             "fullName": "أحمد",
             "phonePrimary": "01001234567",
             "email": "ahmed@example.com",
-            "contractEndDate": "2026-12-31",
+            "contractEndDate": "2028-12-31",
         },
         headers=headers,
     ).json()

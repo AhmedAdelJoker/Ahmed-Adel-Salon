@@ -38,14 +38,39 @@ const chunkGroups = [
     name: "reports-vendor",
     packages: ["recharts", "xlsx"],
   },
+  {
+    name: "motion-vendor",
+    packages: ["framer-motion", "motion-dom", "motion-utils"],
+  },
+  {
+    name: "radix-vendor",
+    packages: ["@radix-ui"],
+  },
 ];
 
 function resolveManualChunk(id: string) {
+  // Locale bundles are data, not code: the owner namespace alone is ~575KB
+  // across both languages and only owner pages consume it, so it gets its
+  // own chunk instead of inflating the entry for every role (login, POS,
+  // barber workstation). Remaining locales split per language.
+  const normalized = id.replace(/\\/g, "/");
+  if (normalized.includes("/i18n/locales/")) {
+    return normalized.includes("/owner.json")
+      ? "locales-owner"
+      : normalized.includes("/locales/ar/")
+        ? "locales-ar"
+        : "locales-en";
+  }
+
   for (const group of chunkGroups) {
     const matchesGroup = group.packages.some((pkg) => {
       return (
         id.includes(`/node_modules/${pkg}/`) ||
-        id.includes(`\\node_modules\\${pkg}\\`)
+        id.includes(`\\node_modules\\${pkg}\\`) ||
+        // Scoped packages (e.g. @radix-ui/react-tabs) sit under
+        // node_modules/@radix-ui/, so the trailing-slash check above
+        // never matches the bare scope prefix.
+        (pkg.startsWith("@") && id.includes(`node_modules/${pkg}/`))
       );
     });
 
@@ -64,6 +89,11 @@ export default defineConfig({
     tailwindcss(),
     checker({
       typescript: true,
+      // No overlay: this dev server also runs on the salon floor machine,
+      // where a full-screen checker overlay blocks every click (including
+      // login) whenever a transient TS error exists. Errors still surface
+      // in the console and the `tsc` gate guards commits/CI.
+      overlay: false,
       // ESLint checker disabled: vite-plugin-checker@0.7 passes removed
       // ESLint v9 options (extensions, useEslintrc...) and crashes dev server.
       // Run lint separately via `npm run lint`.
@@ -105,21 +135,7 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
-        manualChunks: (id) => {
-          for (const group of chunkGroups) {
-            const matchesGroup = group.packages.some((pkg) => {
-              return (
-                id.includes(`/node_modules/${pkg}/`) ||
-                id.includes(`\\node_modules\\${pkg}\\`)
-              );
-            });
-
-            if (matchesGroup) {
-              return group.name;
-            }
-          }
-          return undefined;
-        },
+        manualChunks: resolveManualChunk,
       },
     },
   },

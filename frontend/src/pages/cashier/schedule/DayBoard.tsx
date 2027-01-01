@@ -17,6 +17,7 @@ import {
   dirIsRtl,
 } from "@/features/schedule";
 import { slotTo24 } from "@/features/schedule";
+import type { BookingRecordWithId } from "@/features/bookings/types";
 
 type DayBoardBarber = {
   id: string | number;
@@ -25,6 +26,7 @@ type DayBoardBarber = {
   full_name?: string | null;
   profile_image_url?: string | null;
   profileImageUrl?: string | null;
+  occupancyPercent?: number;
   [key: string]: unknown;
 };
 
@@ -33,7 +35,7 @@ interface DayBoardProps {
   barbers: DayBoardBarber[];
   operatingHours?: { start?: number; end?: number; slots?: string[] } | null;
   onDrop: (barberId: string | number, slot: string) => void;
-  onOpenDetails: (appointment: unknown) => void;
+  onOpenDetails: (appointment: BookingRecordWithId) => void;
   isDraggingAny: boolean;
   draggingId?: unknown;
 }
@@ -86,18 +88,21 @@ const DayBoard = memo(function DayBoard({
           className="grid gap-3 mb-3 sticky top-0 z-40"
           style={{ gridTemplateColumns: gridTemplate }}
         >
-          <div className="sticky right-0 z-50 bg-raised backdrop-blur-xl rounded-2xl border border-line shadow-sm flex items-center justify-center gap-2 text-[10px] font-black text-content-secondary">
+          <div className="sticky right-0 z-50 bg-raised backdrop-blur-xl rounded-2xl border border-line shadow-sm flex items-center justify-center gap-2 text-label-sm font-black text-content-secondary">
             <CalendarClock size={14} className="text-accent" />
             <span className="hidden 2xl:inline">{t("dayBoard.headerLabel")}</span>
           </div>
 
           {barbers.map((barber) => {
-            const loadPercent = Math.min(
-              100,
-              Math.round(
-                (barber.appointments.length / Math.max(1, totalSlots)) * 100,
-              ),
-            );
+            const loadPercent =
+              typeof barber.occupancyPercent === "number"
+                ? barber.occupancyPercent
+                : Math.min(
+                    100,
+                    Math.round(
+                      (barber.appointments.length / Math.max(1, totalSlots)) * 100,
+                    ),
+                  );
             const loadColor =
               loadPercent >= 90
                 ? "bg-danger"
@@ -126,7 +131,9 @@ const DayBoard = memo(function DayBoard({
                       (barber.profileImageUrl as string | undefined)
                     }
                     name={
+                      (barber.displayName as string | undefined) ??
                       (barber.display_name as string | undefined) ??
+                      (barber.fullName as string | undefined) ??
                       (barber.full_name as string | undefined) ??
                       ""
                     }
@@ -139,12 +146,14 @@ const DayBoard = memo(function DayBoard({
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-sm font-black text-content truncate">
-                      {(barber.display_name as string | undefined) ??
+                      {(barber.displayName as string | undefined) ??
+                        (barber.display_name as string | undefined) ??
+                        (barber.fullName as string | undefined) ??
                         (barber.full_name as string | undefined)}
                     </p>
                     <Badge
                       variant="secondary"
-                      className="bg-accent/10 text-accent border-none font-black text-[9px] px-2 py-0.5 rounded-lg shrink-0"
+                      className="bg-accent/10 text-accent border-none font-black text-label-sm px-2 py-0.5 rounded-lg shrink-0"
                     >
                       {countLabel}
                     </Badge>
@@ -159,7 +168,7 @@ const DayBoard = memo(function DayBoard({
                         style={{ width: `${loadPercent}%` }}
                       />
                     </div>
-                    <span className="text-[8px] font-black text-content-secondary tabular-nums w-7 text-left">
+                    <span className="text-label-sm font-black text-content-secondary tabular-nums w-7 text-left">
                       {loadPercent}%
                     </span>
                   </div>
@@ -202,12 +211,12 @@ const DayBoard = memo(function DayBoard({
                     "font-black tabular-nums",
                     i % 2 === 0
                       ? "text-[13px] text-content"
-                      : "text-[10px] text-content-secondary",
+                      : "text-label-sm text-content-secondary",
                   )}
                 >
                   {slot.split(" ")[0]}
                 </span>
-                <span className="text-[8px] text-content-secondary uppercase mt-0.5 tracking-widest">
+                <span className="text-label-sm text-content-secondary uppercase mt-0.5 tracking-widest">
                   {slot.split(" ")[1]}
                 </span>
               </div>

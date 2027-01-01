@@ -155,6 +155,14 @@ def test_every_job_is_registered_with_a_bounded_misfire_grace():
         "scheduled_report_delivery",
         "cleanup_scheduled_pdfs",
         "send_due_reminders",
+        "approval_sla_escalation",
+        "recurring_expenses",
+        "expiry_reminders",
+        "daily_rollup_refresh",
+        "daily_rollup_reconcile",
+        "auto_cancel_expired_appointments",
+        "attendance_absence_digest",
+        "attendance_open_shifts",
     }
 
     for job in scheduler.get_jobs():
@@ -298,12 +306,15 @@ def test_backend_is_reported_for_operational_visibility():
 
 def test_each_job_declares_a_lock_ttl_longer_than_its_interval():
     """A TTL below the tick interval would let consecutive ticks overlap."""
+    from apscheduler.triggers.interval import IntervalTrigger
     from app.main import scheduler
 
     intervals = {}
     for job in scheduler.get_jobs():
-        seconds = job.trigger.interval.total_seconds()
-        intervals[job.id] = seconds
+        # Skip cron-triggered jobs (they don't have a fixed interval)
+        if isinstance(job.trigger, IntervalTrigger):
+            seconds = job.trigger.interval.total_seconds()
+            intervals[job.id] = seconds
 
     assert intervals["auto_close_shifts"] == 15 * 60
     assert intervals["scheduled_report_delivery"] == 30 * 60

@@ -6,13 +6,14 @@ import {
   useState,
 } from "react";
 import {
-  BrowserRouter,
-  HashRouter,
+  createBrowserRouter,
+  createHashRouter,
   Navigate,
   Outlet,
-  Route,
-  Routes,
+  RouterProvider,
   useLocation,
+  useRouteError,
+  type RouteObject,
 } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { Scissors } from "lucide-react";
@@ -31,8 +32,11 @@ import Sidebar from "@/components/layout/Sidebar";
 import Header from "@/components/layout/Header";
 import MobileNav from "@/components/layout/MobileNav";
 import CommandPalette from "@/components/layout/CommandPalette";
+import ShortcutsHelp from "@/components/layout/ShortcutsHelp";
 import DynamicBackground from "@/components/layout/DynamicBackground";
 import { cn } from "@/lib/core/utils";
+import { BRAND_NAME } from "@/lib/core/brand";
+import { RootErrorBoundary } from "@/components/shared/RootErrorBoundary";
 import {
   ENROLLMENT_PATH,
   ENROLLMENT_ROUTE,
@@ -84,7 +88,7 @@ function RouteLoader() {
           <Scissors className="h-8 w-8 animate-pulse" />
         </div>
         <div className="space-y-1 text-center">
-          <p className="text-sm font-black text-content">Salon Pro Pro</p>
+          <p className="text-sm font-black text-content">{BRAND_NAME}</p>
           <p className="text-xs font-bold tracking-widest text-content-secondary uppercase">
             {t("actions.securingSession")}
           </p>
@@ -205,14 +209,35 @@ function TitleUpdater() {
 
   useEffect(() => {
     const title = t(`page.${meta.key}`, { defaultValue: meta.title });
-    document.title = `${title} | Salon Pro Pro`;
+    document.title = `${title} | ${BRAND_NAME}`;
   }, [meta.key, meta.title, t]);
 
   return null;
 }
 
 function MainLayout() {
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
+  // Pinned rail: collapsed by default, expanded only when the user pins
+  // it open via the sidebar toggle. Hover-expand was removed -- a layout
+  // that reshapes itself under the cursor on every pass-by fights the
+  // content it is trying to reveal.
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem("sidebarCollapsed") !== "false";
+    } catch {
+      return true;
+    }
+  });
+  const toggleSidebarCollapsed = useCallback(() => {
+    setSidebarCollapsed((current) => {
+      const next = !current;
+      try {
+        localStorage.setItem("sidebarCollapsed", String(next));
+      } catch {
+        /* private mode: the toggle still works for this session */
+      }
+      return next;
+    });
+  }, []);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const location = useLocation();
 
@@ -237,9 +262,6 @@ function MainLayout() {
   const { t } = useTranslation("routes");
   const meta = resolvePageMeta(location.pathname);
   const pageTitle = t(`page.${meta.key}`, { defaultValue: meta.title });
-  const pageSubtitle = meta.subtitle
-    ? t(`subtitle.${meta.key}`, { defaultValue: meta.subtitle })
-    : t("subtitle.default");
   // POS owns its own bottom bar (POSBottomNav); the global pill nav would
   // stack underneath it and clutter the till screen.
   const hideMobileNav = location.pathname.startsWith("/pos");
@@ -253,27 +275,27 @@ function MainLayout() {
 
       <aside
         className={cn(
-          "app-shell__sidebar-slot relative z-40 hidden lg:flex h-full shrink-0 transition-all duration-500 ease-in-out",
-          sidebarCollapsed ? "w-24" : "w-84",
+          "app-shell__sidebar-slot relative z-40 hidden lg:flex h-full shrink-0 transition-[width] duration-300 ease-out",
+          sidebarCollapsed ? "w-20" : "w-72",
         )}
-        onMouseEnter={() => setSidebarCollapsed(false)}
-        onMouseLeave={() => setSidebarCollapsed(true)}
       >
         <Sidebar
           collapsed={sidebarCollapsed}
-          onToggleCollapsed={() => {}}
+          onToggleCollapsed={toggleSidebarCollapsed}
           onNavigate={() => setMobileSidebarOpen(false)}
         />
       </aside>
 
       <div className="app-shell__body relative z-20 flex-1 flex flex-col min-w-0 h-full overflow-hidden">
-        <header className="z-30 shrink-0 border-b border-line/40 bg-white/90 dark:bg-slate-900/90">
+        {/* The Header component renders the single banner landmark;
+            wrapping it in another <header> made axe report nested and
+            duplicate banners on every page. */}
+        <div className="z-30 shrink-0 border-b border-line/40 bg-white/90 dark:bg-slate-900/90">
           <Header
             title={pageTitle}
-            subtitle={pageSubtitle}
             onOpenSidebar={toggleSidebar}
           />
-        </header>
+        </div>
 
         <main
           className="app-shell__main mobile-bottom-safe flex-1 min-h-0 relative h-full w-full overflow-y-auto scroll-smooth bg-slate-50/50 dark:bg-transparent"
@@ -289,6 +311,7 @@ function MainLayout() {
 
       {!hideMobileNav && <MobileNav />}
       <CommandPalette />
+      <ShortcutsHelp />
 
       <AnimatePresence>
         {mobileSidebarOpen && (
@@ -322,32 +345,71 @@ function MainLayout() {
 
 const LoginPage = lazy(() => import("@/pages/common/Login"));
 
-export default function AppRouter() {
-  const Router = isElectronEnv() ? HashRouter : BrowserRouter;
-
+/** Root shell: document-title tracking for every matched route. */
+function RootShell() {
   return (
-    <Router>
+    <>
       <TitleUpdater />
-      <Suspense fallback={<RouteLoader />}>
-        <Routes>
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/" element={<HomeRedirect />} />
-
-          <Route element={<RequireAuth />}>
-            <Route element={<MainLayout />}>
-              {APP_ROUTES.filter((route) => !route.public).map((route) => (
-                <Route
-                  key={route.path}
-                  path={route.path}
-                  element={<RegistryRoute route={route} />}
-                />
-              ))}
-            </Route>
-          </Route>
-
-          <Route path="*" element={<HomeRedirect />} />
-        </Routes>
-      </Suspense>
-    </Router>
+      <Outlet />
+    </>
   );
+}
+
+/** Re-throws the router error so the shared RootErrorBoundary renders its
+ *  familiar Arabic fallback (retry / clear-cache actions) for route-level
+ *  failures instead of a second, divergent error UI. */
+function ThrowRouteError(): never {
+  throw useRouteError();
+}
+
+function RouteErrorElement() {
+  return (
+    <RootErrorBoundary>
+      <ThrowRouteError />
+    </RootErrorBoundary>
+  );
+}
+
+/**
+ * Data-router route tree (createBrowserRouter / createHashRouter in the
+ * Electron shell). The tree mirrors the previous declarative <Routes>
+ * exactly — same paths, same guards, same public-route handling — but as
+ * route objects, which is what unlocks navigation blocking (`useBlocker`
+ * for unsaved-changes guards) and future loaders/scroll restoration.
+ */
+const routes: RouteObject[] = [
+  {
+    element: <RootShell />,
+    errorElement: <RouteErrorElement />,
+    children: [
+      {
+        path: "/login",
+        element: (
+          <Suspense fallback={<RouteLoader />}>
+            <LoginPage />
+          </Suspense>
+        ),
+      },
+      { path: "/", element: <HomeRedirect /> },
+      {
+        element: <RequireAuth />,
+        children: [
+          {
+            element: <MainLayout />,
+            children: APP_ROUTES.filter((route) => !route.public).map((route) => ({
+              path: route.path,
+              element: <RegistryRoute route={route} />,
+            })),
+          },
+        ],
+      },
+      { path: "*", element: <HomeRedirect /> },
+    ],
+  },
+];
+
+const router = isElectronEnv() ? createHashRouter(routes) : createBrowserRouter(routes);
+
+export default function AppRouter() {
+  return <RouterProvider router={router} />;
 }

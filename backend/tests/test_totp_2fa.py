@@ -1,4 +1,6 @@
 """TOTP two-factor auth — setup/enable/login-gate/disable flow + encryption at rest."""
+from datetime import datetime, timedelta, timezone
+
 import pyotp
 
 from app.core.config import settings
@@ -46,6 +48,78 @@ def _wrong_code(secret):
 
 def test_2fa_setup_returns_secret_and_url(client, db_session):
     _setup_2fa(client, db_session)
+
+
+def test_me_reports_real_totp_state(client, db_session):
+    """The settings panel decides setup vs disable from /auth/me.
+
+    Regression: the endpoint omitted totp_enabled, so Pydantic filled the
+    schema default (False) and an enabled account kept rendering the setup
+    flow with no way to disable.
+    """
+    headers, secret = _setup_2fa(client, db_session)
+
+    before = client.get("/api/v1/auth/me", headers=headers)
+    assert before.status_code == 200, before.text
+    assert before.json()["totp_enabled"] is False
+
+    enable = client.post(
+        "/api/v1/auth/2fa/enable",
+        json={"code": pyotp.TOTP(secret).now()},
+        headers=headers,
+    )
+    assert enable.status_code == 200, enable.text
+
+    after = client.get("/api/v1/auth/me", headers=headers)
+    assert after.status_code == 200, after.text
+    assert after.json()["totp_enabled"] is True
+
+
+def test_enable_promotes_enrollment_session(client, db_session, monkeypatch):
+    """Finishing enrolment returns a full session, not the restricted token.
+
+    A privileged account past its grace period logs in with a token that only
+    opens the 2FA endpoints. Verifying the TOTP code is the same proof a 2FA
+    login asks for, so the enable response must carry a usable session instead
+    of forcing a second sign-in.
+    """
+    # The dev .env disables enforcement; this test is about the enforced path.
+    monkeypatch.setattr(settings, "TOTP_ENFORCEMENT_ENABLED", True)
+    make_user(db_session, username="mgr_enroll", password="Manager123", role="manager")
+    manager = db_session.query(User).filter(User.username == "mgr_enroll").first()
+    manager.first_login_at = datetime.now(timezone.utc) - timedelta(days=30)
+    db_session.add(manager)
+    db_session.commit()
+
+    login = _login(client, username="mgr_enroll", password="Manager123")
+    assert login.status_code == 200, login.text
+    assert login.json().get("2fa_enrollment_required") is True
+    assert "refresh_token" not in login.json()
+    restricted_headers = _auth_headers(login.json()["access_token"])
+
+    # The restricted token authenticates but authorises nothing else.
+    blocked = client.get("/api/v1/auth/me", headers=restricted_headers)
+    assert blocked.status_code == 403, blocked.text
+
+    setup = client.post("/api/v1/auth/2fa/setup", headers=restricted_headers)
+    assert setup.status_code == 200, setup.text
+    secret = setup.json()["secret"]
+
+    enable = client.post(
+        "/api/v1/auth/2fa/enable",
+        json={"code": pyotp.TOTP(secret).now()},
+        headers=restricted_headers,
+    )
+    assert enable.status_code == 200, enable.text
+    promoted = enable.json()
+    assert promoted["access_token"]
+    assert promoted["refresh_token"]
+
+    me = client.get(
+        "/api/v1/auth/me", headers=_auth_headers(promoted["access_token"])
+    )
+    assert me.status_code == 200, me.text
+    assert me.json()["totp_enabled"] is True
 
 
 def test_2fa_login_gate_and_valid_code(client, db_session):

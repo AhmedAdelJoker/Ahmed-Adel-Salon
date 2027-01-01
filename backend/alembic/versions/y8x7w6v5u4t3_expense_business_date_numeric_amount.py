@@ -30,6 +30,10 @@ def _has_column(bind, table_name: str, column_name: str) -> bool:
     return column_name in {c["name"] for c in inspect(bind).get_columns(table_name)}
 
 
+def _has_index(bind, table_name: str, index_name: str) -> bool:
+    return index_name in {i["name"] for i in inspect(bind).get_indexes(table_name)}
+
+
 def _column_type(bind, table_name: str, column_name: str):
     for c in inspect(bind).get_columns(table_name):
         if c["name"] == column_name:
@@ -44,8 +48,9 @@ def upgrade() -> None:
     if not _has_column(bind, "expenses", "business_date"):
         op.add_column(
             "expenses",
-            sa.Column("business_date", sa.Date(), nullable=True, index=True),
+            sa.Column("business_date", sa.Date(), nullable=True),
         )
+    if not _has_index(bind, "expenses", "ix_expenses_business_date"):
         op.create_index("ix_expenses_business_date", "expenses", ["business_date"])
 
     # 2. Alter amount from Float to Numeric(12, 2) if it's still Float.

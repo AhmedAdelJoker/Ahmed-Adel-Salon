@@ -51,15 +51,18 @@ def test_a_clean_process_can_build_settings_from_stub_env(tmp_path):
     developer's own file and this test would pass for the wrong reason -- which
     is precisely how `e2e_server.py` shipped broken.
     """
+    import site
     bootstrap = {
         key: os.environ[key]
         for key in ("PATH", "SYSTEMROOT", "WINDIR", "HOME", "LANG")
         if key in os.environ
     }
+    # Include user site-packages so the clean subprocess can find installed deps
+    python_paths = [str(BACKEND_ROOT), site.getusersitepackages()] + site.getsitepackages()
     result = subprocess.run(
         [sys.executable, "-c", "from app.core.config import Settings; Settings()"],
         cwd=tmp_path,
-        env={**bootstrap, **STUB_ENV, "PYTHONPATH": str(BACKEND_ROOT)},
+        env={**bootstrap, **STUB_ENV, "PYTHONPATH": os.pathsep.join(python_paths)},
         capture_output=True,
         text=True,
     )

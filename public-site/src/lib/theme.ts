@@ -46,7 +46,7 @@
  * The visitor's appearance preference picks the ground, never the brand, so a
  * salon configured for coral keeps coral when the visitor flips appearance.
  */
-export type BrandName = "ember" | "verdant" | "azure";
+export type BrandName = "ember" | "verdant" | "azure" | "craft";
 
 export interface BrandTheme {
   /** Page background. */
@@ -343,6 +343,57 @@ export const BRAND_THEMES = {
     brand: "azure",
     isDark: false,
   },
+  /** craft — dark. Direction D: an ink ground with one copper signal. Deliberately
+   *  neutral (no greens, no blues) so the accent is the only colour on the page. */
+  ink: {
+    bg: "#0B0C0B",
+    surface: "#111312",
+    card: "#151815",
+    inset: "#080908",
+    border: "rgba(245,241,231,0.12)",
+    borderStrong: "rgba(245,241,231,0.24)",
+    text: "#F4F1E9",
+    muted: "#A8A79E",
+    faint: "#78776F",
+    onText: "#0B0C0B",
+    accent: "#C8A26B",
+    accent2: "#DFBE8C",
+    accentWash: "rgba(200,162,107,0.13)",
+    accentLine: "rgba(200,162,107,0.34)",
+    onAccent: "#171207",
+    ok: "#93B79B",
+    okWash: "rgba(147,183,155,0.12)",
+    stop: "#D98D84",
+    stopWash: "rgba(217,141,132,0.12)",
+    brand: "craft",
+    isDark: true,
+  },
+
+  /** craft — light. Ivory paper, espresso ink, the same copper taken darker so it
+   *  still passes contrast on a pale ground. */
+  ivory: {
+    bg: "#F5F1E7",
+    surface: "#FAF7F0",
+    card: "#FFFDF8",
+    inset: "#EBE5D8",
+    border: "rgba(32,26,18,0.13)",
+    borderStrong: "rgba(32,26,18,0.26)",
+    text: "#191510",
+    muted: "#655C4F",
+    faint: "#8E8577",
+    onText: "#FFFDF8",
+    accent: "#8C5A32",
+    accent2: "#A9714A",
+    accentWash: "rgba(140,90,50,0.09)",
+    accentLine: "rgba(140,90,50,0.30)",
+    onAccent: "#FFF9F1",
+    ok: "#3B6A4D",
+    okWash: "rgba(59,106,77,0.10)",
+    stop: "#96362F",
+    stopWash: "rgba(150,54,47,0.10)",
+    brand: "craft",
+    isDark: false,
+  },
 } as const satisfies Record<string, PaletteBase>;
 
 /**
@@ -408,6 +459,7 @@ const BRAND_GROUNDS = {
   ember: { dark: "midnight", light: "gold" },
   verdant: { dark: "moss", light: "clay" },
   azure: { dark: "graphite", light: "silver" },
+  craft: { dark: "ink", light: "ivory" },
 } as const satisfies Record<string, { dark: BrandThemeName; light: BrandThemeName }>;
 
 export type BrandThemeName = keyof typeof BRAND_THEMES;
@@ -488,4 +540,7 @@ export function applyThemeMode(
 
   root.classList.toggle("dark", theme.isDark);
   root.style.colorScheme = theme.isDark ? "dark" : "light";
+  // The brand id is what lets a stylesheet treat one identity differently
+  // (the editorial type scale belongs to "craft", not to every salon).
+  root.dataset.brand = theme.brand;
 }

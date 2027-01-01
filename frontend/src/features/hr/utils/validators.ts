@@ -14,17 +14,13 @@
  * keep working where no language is in scope (tests, the server-side mirror).
  */
 import { toEnglishDigits } from "./digits";
+import type { TranslateFn } from "@/i18n";
 
 /**
- * The translator the validators use, when one is available.
- *
- * `t` is the i18next `t` narrowed to what is used here: a key, optional
- * values, and a string back.
+ * The translator the validators use, when one is available: the shared
+ * i18next `TranslateFn` alias (see `@/i18n`).
  */
-export type ValidatorTranslate = (
-  key: string,
-  options?: Record<string, unknown>,
-) => string;
+export type ValidatorTranslate = TranslateFn;
 
 export const NAME_MIN = 2;
 export const NAME_MAX = 100;

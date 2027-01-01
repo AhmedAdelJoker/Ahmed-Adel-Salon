@@ -13,8 +13,18 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
+import type { DragEndEvent, DragStartEvent } from "@dnd-kit/core";
+import type { BookingRecord } from "@/features/bookings/types";
+import type { ScheduleBarber } from "@/pages/cashier/schedule/scheduleUtils";
 import { toast } from "react-hot-toast";
 import { scheduleService } from "@/features/bookings";
+import { useAppointmentsBoardData } from "@/features/appointments/useAppointmentsBoard";
+import { filterAppointmentsBySearchAndBarber } from "@/features/appointments/filtering";
+import {
+  findSameStartConflictIds,
+  getAppointmentDurationMinutes,
+  hasSlotConflict,
+} from "@/features/appointments/conflicts";
 import { businessSettingsService } from "@/services/businessSettingsService";
 import { useSocket } from "@/context/SocketContext";
 import { useDebounce, shiftDate } from "@/pages/cashier/schedule/Toolbar";
@@ -39,6 +49,23 @@ import {
   parseDateInput,
 } from "@/features/schedule/utils";
 
+interface ScheduleSettings {
+  working_hours?: Record<
+    string,
+    { is_open?: boolean; open_time?: string; close_time?: string }
+  >;
+  [key: string]: unknown;
+}
+
+interface LastMove {
+  id: string;
+  before: {
+    barber_id: number;
+    appointment_time: string;
+    appointment_date: string;
+  };
+}
+
 export function useSchedule() {
   const socketContext = useSocket?.();
   const socket = socketContext?.socket || null;
@@ -46,12 +73,34 @@ export function useSchedule() {
 
   const [selectedDate, setSelectedDate] = useState(formatDateInput(new Date()));
 
-  const [appointments, setAppointments] = useState<any[]>([]);
+  const [barbers, setBarbers] = useState<ScheduleBarber[]>([]);
 
-  const [barbers, setBarbers] = useState<any[]>([]);
+  const [settings, setSettings] = useState<ScheduleSettings | null>(null);
+  const [refLoading, setRefLoading] = useState(true);
+const [refLoadError, setRefLoadError] = useState<string | null>(null);
 
-  const [settings, setSettings] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
+  // Unified appointments data layer: the schedule perspective and the
+  // bookings perspective now read the SAME React Query cache (keyed by
+  // date range), so a create/edit/status change on either surface
+  // invalidates both at once instead of each hook fetching behind the other.
+  const weekEndStr = useMemo(() => {
+    const weekEnd = new Date(selectedDate + "T00:00:00");
+    weekEnd.setDate(weekEnd.getDate() + 6);
+    return formatDateInput(weekEnd);
+  }, [selectedDate]);
+  const {
+    query: appointmentsQuery,
+    appointments,
+    invalidateAppointments,
+  } = useAppointmentsBoardData({
+    dateFilter: "custom",
+    startDate: selectedDate,
+    endDate: weekEndStr,
+  });
+  const loading = refLoading || appointmentsQuery.isLoading;
+  const loadError =
+    refLoadError ??
+    (appointmentsQuery.isError ? i18n.t("schedule:toasts.loadFailed") : null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [viewMode, setViewMode] = useState("day");
@@ -59,16 +108,17 @@ export function useSchedule() {
   const [range, setRange] = useState("all");
   const [sidebarOpen, setSidebarOpen] = useState(true);
 
-  const [draggingId, setDraggingId] = useState<any>(null);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
 
-  const [selectedAppointment, setSelectedAppointment] = useState<any>(null);
+  const [selectedAppointment, setSelectedAppointment] =
+    useState<BookingRecord | null>(null);
 
-  const [lastUpdated, setLastUpdated] = useState<any>(null);
+  const [lastUpdated, setLastUpdated] = useState<number | null>(null);
 
   const draggingRef = useRef(false);
   const loadPendingRef = useRef(false);
 
-  const lastMoveRef = useRef<any>(null);
+  const lastMoveRef = useRef<LastMove | null>(null);
 
   const operatingHours = useMemo(() => {
     if (!settings?.working_hours)
@@ -80,9 +130,9 @@ export function useSchedule() {
       return { start: DEFAULT_START_HOUR, end: DEFAULT_END_HOUR };
 
     const startHour =
-      parseInt(config.open_time?.split(":")[0]) || DEFAULT_START_HOUR;
+      parseInt(config.open_time?.split(":")[0] ?? "", 10) || DEFAULT_START_HOUR;
     const endHour =
-      parseInt(config.close_time?.split(":")[0]) || DEFAULT_END_HOUR;
+      parseInt(config.close_time?.split(":")[0] ?? "", 10) || DEFAULT_END_HOUR;
     return { start: startHour, end: endHour };
   }, [settings, selectedDate]);
 
@@ -95,32 +145,42 @@ export function useSchedule() {
     return { start: s, end: e, slots: buildSlots(s, e) };
   }, [range, operatingHours]);
 
-  const loadData = useCallback(async () => {
-    try {
-      setLoading(true);
-      const weekStart = selectedDate;
-      const weekEnd = new Date(selectedDate + "T00:00:00");
-      weekEnd.setDate(weekEnd.getDate() + 6);
-      const weekEndStr = formatDateInput(weekEnd);
-      const [appointmentsData, barbersData, settingsData] = await Promise.all([
-        scheduleService.listAppointments({
-          startDate: weekStart,
-          endDate: weekEndStr,
-        }),
-        scheduleService.listBarbers(),
-        businessSettingsService.get(),
-      ]);
-      setAppointments(appointmentsData);
-      setBarbers(barbersData);
-      setSettings(settingsData);
-      setLastUpdated(Date.now());
-    } catch (err) {
-      console.error("Load schedule data error:", err);
-      toast.error(i18n.t("toasts.loadFailed"));
-    } finally {
-      setLoading(false);
+  const loadData = useCallback(
+    async (includeAppointments = true) => {
+      try {
+        setRefLoading(true);
+        const [barbersData, settingsData] = await Promise.all([
+          scheduleService.listBarbers(),
+          businessSettingsService.get(),
+        ]);
+        setBarbers(barbersData);
+        setSettings(settingsData as ScheduleSettings | null);
+        setRefLoadError(null);
+        if (includeAppointments) {
+          await invalidateAppointments();
+        }
+      } catch (err) {
+        console.error("Load schedule data error:", err);
+        setRefLoadError(i18n.t("schedule:toasts.loadFailed"));
+        toast.error(i18n.t("schedule:toasts.loadFailed"));
+      } finally {
+        setRefLoading(false);
+      }
+    },
+    [invalidateAppointments],
+  );
+
+  useEffect(() => {
+    if (appointmentsQuery.dataUpdatedAt) {
+      setLastUpdated(appointmentsQuery.dataUpdatedAt);
     }
-  }, [selectedDate, i18n]);
+  }, [appointmentsQuery.dataUpdatedAt]);
+
+  useEffect(() => {
+    if (appointmentsQuery.isError) {
+      toast.error(i18n.t("schedule:toasts.loadFailed"));
+    }
+  }, [appointmentsQuery.errorUpdatedAt]);
 
   const refresh = useCallback(() => {
     if (draggingRef.current) {
@@ -131,11 +191,12 @@ export function useSchedule() {
   }, [loadData]);
 
   useEffect(() => {
-    loadData();
+    // Mount: reference data only — the appointments query fetches itself.
+    void loadData(false);
   }, [loadData]);
 
   useEffect(() => {
-    const handleMessage = (event: any) => {
+    const handleMessage = (event: MessageEvent) => {
       try {
         const msg = JSON.parse(event.data);
         if (msg.event?.startsWith("appointment_")) {
@@ -194,31 +255,14 @@ export function useSchedule() {
   const debouncedSearch = useDebounce(deferredSearch, 200);
 
   const filteredAppointments = useMemo(() => {
-    const q = debouncedSearch.trim().toLowerCase();
-    return appointments.filter((item) => {
+    const searched = filterAppointmentsBySearchAndBarber(appointments, {
+      query: debouncedSearch,
+      barberId: barberFilter,
+      extended: true,
+    });
+    return searched.filter((item) => {
       const status = normalizeStatus(item.status);
-      const matchesStatus = statusFilter === "all" || status === statusFilter;
-      const matchesBarber =
-        barberFilter === "all" ||
-        Number(item.barber_id || item.employee_id) === Number(barberFilter);
-      const matchesSearch =
-        !q ||
-        [
-          item.customer_name,
-          item.barber_name,
-          item.employee_name,
-          item.customer_phone,
-          item.service_name,
-          item.notes,
-          ...(Array.isArray(item.services)
-            ? item.services.map((s) => s.service_name || s.name || "")
-            : []),
-        ].some((v) =>
-          String(v || "")
-            .toLowerCase()
-            .includes(q),
-        );
-      return matchesStatus && matchesBarber && matchesSearch;
+      return statusFilter === "all" || status === statusFilter;
     });
   }, [appointments, barberFilter, debouncedSearch, statusFilter]);
 
@@ -231,25 +275,10 @@ export function useSchedule() {
     [filteredAppointments, selectedDate],
   );
 
-  const conflictIds = useMemo(() => {
-    const seen: Record<string, any> = {};
-    const ids = new Set();
-    for (const appt of appointments) {
-      const status = normalizeStatus(appt.status);
-      if (["CANCELLED", "DONE", "NO_SHOW"].includes(status)) continue;
-      const barberId = Number(appt.barber_id || appt.employee_id);
-      const time = appt.appointment_time || appt.appointmentTime;
-      const date = appt.appointment_date || appt.appointmentDate;
-      const key = `${date}|${barberId}|${time}`;
-      if (seen[key]) {
-        ids.add(String(seen[key].id));
-        ids.add(String(appt.id));
-      } else {
-        seen[key] = appt;
-      }
-    }
-    return ids;
-  }, [appointments]);
+  const conflictIds = useMemo(
+    () => findSameStartConflictIds(appointments),
+    [appointments],
+  );
 
   const barbersWithAppointments = useMemo(() => {
     const filteredBarbers =
@@ -257,9 +286,15 @@ export function useSchedule() {
         ? barbers
         : barbers.filter((b) => Number(b.id) === Number(barberFilter));
 
-    return filteredBarbers.map((barber) => ({
-      ...barber,
-      appointments: dayAppointments
+    // Occupancy by booked minutes (not appointment count): a 2-hour colour
+    // job fills the chair four times as much as a 30-minute cut.
+    const windowMinutes = Math.max(
+      1,
+      (rangeConfig.end - rangeConfig.start) * 60,
+    );
+
+    return filteredBarbers.map((barber) => {
+      const ownAppointments = dayAppointments
         .filter(
           (item) =>
             Number(item.barber_id || item.employee_id) === Number(barber.id),
@@ -272,9 +307,22 @@ export function useSchedule() {
           (a.appointment_time || a.appointmentTime || "").localeCompare(
             b.appointment_time || b.appointmentTime || "",
           ),
+        );
+      const bookedMinutes = ownAppointments.reduce((sum, a) => {
+        const status = normalizeStatus(a.status);
+        if (status === "CANCELLED" || status === "NO_SHOW") return sum;
+        return sum + (getAppointmentDurationMinutes(a) ?? SLOT_MINUTES);
+      }, 0);
+      return {
+        ...barber,
+        occupancyPercent: Math.min(
+          100,
+          Math.round((bookedMinutes / windowMinutes) * 100),
         ),
-    }));
-  }, [barbers, dayAppointments, barberFilter, conflictIds]);
+        appointments: ownAppointments,
+      };
+    });
+  }, [barbers, dayAppointments, barberFilter, conflictIds, rangeConfig]);
 
   const stats = useMemo(() => {
     let total = 0,
@@ -306,14 +354,21 @@ export function useSchedule() {
     try {
       await scheduleService.moveAppointment(last.id, last.before);
       lastMoveRef.current = null;
-      toast.success(i18n.t("toasts.undoSuccess"));
+      toast.success(i18n.t("schedule:toasts.undoSuccess"));
       loadData();
     } catch (_err) {
-      toast.error(i18n.t("toasts.undoFailed"));
+      toast.error(i18n.t("schedule:toasts.undoFailed"));
     }
   }, [loadData]);
 
-  async function moveAppointment(id: any, payload: any) {
+  async function moveAppointment(
+    id: string | number,
+    payload: {
+      barber_id?: number;
+      appointment_time?: string;
+      appointment_date?: string;
+    },
+  ) {
     const appt = appointments.find((a) => String(a.id) === String(id));
     if (!appt) return;
 
@@ -337,25 +392,18 @@ export function useSchedule() {
     if (targetStart === null) return;
     const targetDur =
       getAppointmentDuration(appt) ?? SLOT_MINUTES;
-    const targetEnd = targetStart + targetDur;
 
-    const conflict = appointments.some((a) => {
-      if (String(a.id) === String(id)) return false;
-      if (Number(a.barber_id || a.employee_id) !== targetBarber) return false;
-      if ((a.appointment_date || a.appointmentDate) !== targetDate) return false;
-      if (
-        ["CANCELLED", "DONE", "NO_SHOW"].includes(normalizeStatus(a.status))
-      )
-        return false;
-      const aStart = timeToMinutes(a.appointment_time || a.appointmentTime);
-      const aDur = getAppointmentDuration(a) ?? SLOT_MINUTES;
-      const aEnd = aStart + aDur;
-      if (targetStart === null || aStart === null) return false;
-      return aStart < targetEnd && targetStart < aEnd;
+    const conflict = hasSlotConflict(appointments, {
+      excludeId: id,
+      barberId: targetBarber,
+      date: targetDate,
+      startMinutes: targetStart,
+      durationMinutes: targetDur,
+      fallbackDurationMinutes: SLOT_MINUTES,
     });
 
     if (conflict) {
-      toast.error(i18n.t("toasts.conflict"));
+      toast.error(i18n.t("schedule:toasts.conflict"));
       return;
     }
 
@@ -366,19 +414,22 @@ export function useSchedule() {
     };
 
     try {
-      await scheduleService.moveAppointment(id, payload);
+      await scheduleService.moveAppointment(id, {
+        ...payload,
+        version: appt.version,
+      });
       lastMoveRef.current = { id: String(id), before };
       const targetLabel =
         payload.appointment_time && !payload.appointment_date
-          ? i18n.t("toasts.movedTime", { time: payload.appointment_time })
+          ? i18n.t("schedule:toasts.movedTime", { time: payload.appointment_time })
           : payload.appointment_date
-            ? `${i18n.t("toasts.movedTo")} ${payload.appointment_date === appt.appointment_date ? i18n.t("toasts.movedSameDay") : new Date(payload.appointment_date + "T00:00:00").toLocaleDateString(i18n.language === "ar" ? "ar-EG" : "en-US", { day: "numeric", month: "short" })}`
+            ? `${i18n.t("schedule:toasts.movedTo")} ${payload.appointment_date === appt.appointment_date ? i18n.t("schedule:toasts.movedSameDay") : new Date(payload.appointment_date + "T00:00:00").toLocaleDateString(i18n.language === "ar" ? "ar-EG" : "en-US", { day: "numeric", month: "short" })}`
             : "";
       toast(
         (t) => (
           <div className="flex items-center gap-3">
             <span className="text-xs font-black">
-              {i18n.t("toasts.moved", {
+              {i18n.t("schedule:toasts.moved", {
                 customer: appt.customer_name || i18n.t("appointmentCard.unknownCustomer"),
                 label: targetLabel,
               })}
@@ -390,7 +441,7 @@ export function useSchedule() {
               }}
               className="shrink-0 px-3 py-1.5 rounded-lg bg-accent text-white text-[10px] font-black hover:bg-accent/90 transition-colors"
             >
-              {i18n.t("toasts.undo")}
+              {i18n.t("schedule:toasts.undo")}
             </button>
           </div>
         ),
@@ -399,11 +450,11 @@ export function useSchedule() {
       loadData();
     } catch (err) {
       const apiErr = err as { response?: { data?: { detail?: unknown } } };
-      toast.error((apiErr?.response?.data?.detail as string) || i18n.t("toasts.updateFailed"));
+      toast.error((apiErr?.response?.data?.detail as string) || i18n.t("schedule:toasts.updateFailed"));
     }
   }
 
-  const handleDragStart = useCallback((event: any) => {
+  const handleDragStart = useCallback((event: DragStartEvent) => {
     const appt = event.active?.data?.current?.appointment;
     if (appt) {
       draggingRef.current = true;
@@ -411,11 +462,11 @@ export function useSchedule() {
     }
   }, []);
 
-  function handleDragEnd(event: any) {
+  function handleDragEnd(event: DragEndEvent) {
     const over = event.over;
     const data = over?.data?.current;
     if (data) {
-      if (data.type === "day") {
+      if (data.type === "day" && draggingId) {
         moveAppointment(draggingId, { appointment_date: data.date });
       } else if (data.type === "slot" && draggingId) {
         moveAppointment(draggingId, {
@@ -447,17 +498,17 @@ export function useSchedule() {
   );
 
   const handleExport = useCallback(
-    (format: any) => {
+    (format: "pdf" | "csv") => {
       try {
         if (format === "pdf") {
           void exportSchedulePDF({ appointments: dayAppointments, selectedDate });
         } else {
           exportScheduleCSV({ appointments: dayAppointments, selectedDate });
         }
-        toast.success(i18n.t("toasts.exportSuccess"));
+        toast.success(i18n.t("schedule:toasts.exportSuccess"));
       } catch (err) {
         console.error("Export error:", err);
-        toast.error(i18n.t("toasts.exportFailed"));
+        toast.error(i18n.t("schedule:toasts.exportFailed"));
       }
     },
     [dayAppointments, selectedDate],
@@ -478,13 +529,12 @@ export function useSchedule() {
     selectedDate,
     setSelectedDate,
     appointments,
-    setAppointments,
     barbers,
     setBarbers,
     settings,
     setSettings,
     loading,
-    setLoading,
+    loadError,
     search,
     setSearch,
     statusFilter,

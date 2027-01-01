@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Numeric, DateTime, ForeignKey, Text, Index, text
+from sqlalchemy import Column, Integer, String, Numeric, DateTime, ForeignKey, Text, Index, CheckConstraint, text
 from sqlalchemy.sql import func
 from sqlalchemy.orm import relationship
 
@@ -7,6 +7,13 @@ from app.db.base_class import Base
 class PosShift(Base):
     __tablename__ = "pos_shifts"
     __table_args__ = (
+        # The only two lifecycle states the code writes (model default
+        # `open`, `pos_shift_service` closing). Enforced since migration
+        # b9f1d5e6b7c2.
+        CheckConstraint(
+            "status IN ('open', 'closed')",
+            name="ck_pos_shifts_status",
+        ),
         # "Is there an open shift for this user?" is the first query every
         # POS request makes, and these are what answer it. They used to live
         # only in the Phase-2 migrations, so a fresh `create_all` database
@@ -17,6 +24,7 @@ class PosShift(Base):
         # `alembic check` stops treating the migrated index as "removed" and a
         # fresh `create_all` database gets it too.
         Index("ix_pos_shifts_opened_at", "opened_at"),
+        Index("ix_pos_shifts_closed_at", "closed_at"),
         # Req B4: at most ONE open shift per user, enforced at the DB level
         # (closes the app-level TOCTOU race). Partial unique index; NULLs in
         # `status` are not possible. Closed rows don't participate.
@@ -59,5 +67,24 @@ class PosShift(Base):
     
     opening_note = Column(Text, nullable=True)
     closing_note = Column(Text, nullable=True)
-    
-    user = relationship("User", backref="pos_shifts")
+    close_reason = Column(String(40), nullable=True)
+    denominations_json = Column(Text, nullable=True)
+    discrepancy_note = Column(Text, nullable=True)
+
+    opened_by_user_id = Column(
+        Integer, ForeignKey("users.id", name="fk_pos_shifts_opened_by_user_id"), nullable=True
+    )
+    closed_by_user_id = Column(
+        Integer, ForeignKey("users.id", name="fk_pos_shifts_closed_by_user_id"), nullable=True
+    )
+    manager_reviewed_by_user_id = Column(
+        Integer,
+        ForeignKey("users.id", name="fk_pos_shifts_manager_reviewed_by_user_id"),
+        nullable=True,
+    )
+    manager_review_note = Column(Text, nullable=True)
+
+    user = relationship("User", foreign_keys=[user_id], backref="pos_shifts")
+    opened_by = relationship("User", foreign_keys=[opened_by_user_id])
+    closed_by = relationship("User", foreign_keys=[closed_by_user_id])
+    manager_reviewed_by = relationship("User", foreign_keys=[manager_reviewed_by_user_id])

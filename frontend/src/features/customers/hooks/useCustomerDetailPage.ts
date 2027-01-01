@@ -13,6 +13,7 @@ import {
   useCustomerInvoices,
 } from "@/hooks/useCustomer";
 import { getTierInfo } from "@/features/customers/utils/customer";
+import { centsToMoney, moneyToCents } from "@/features/invoices/utils/invoice";
 import { useTranslation } from "react-i18next";
 
 export function useCustomerDetailPage(customerId: number) {
@@ -53,11 +54,18 @@ export function useCustomerDetailPage(customerId: number) {
     const avgSpend = visits > 0 ? totalSpend / visits : 0;
     const noShowRate =
       visits > 0 ? Math.round((cancellations / visits) * 100) : 0;
-    // "المدفوع" = الفواتير الصادرة غير الملغاة. `is_closed` علامة إلغاء
+    // "المدفوع" = الفواتير الصادرة غير الملغاة. `is_voided` علامة إلغاء
     // الفاتورة منفردة، وقفل الشهر في جدول مستقل لا يمر على الفاتورة أصلًا.
-    const totalPaid = invoices
-      .filter((i) => !i.is_closed)
-      .reduce((sum, i) => sum + Number(i.total_amount || i.amount || 0), 0);
+    // المبالغ تصل نصوصًا عشرية من الـ API: نجمعها بالوحدات الصغرى.
+    const totalPaidCents = invoices
+      .filter((i) => !i.is_voided)
+      .reduce(
+        (sum, i) =>
+          sum +
+          (moneyToCents(i.total_amount ?? i.amount) ?? 0),
+        0,
+      );
+    const totalPaid = centsToMoney(totalPaidCents);
     const upcomingAppts = appointments.filter((a) =>
       ["pending", "confirmed", "waiting"].includes(
         String(a.status || "").toLowerCase(),

@@ -59,19 +59,26 @@ export function sanitizeSecuritySettings(input: Record<string, any> = {}) {
 
   return {
     ...merged,
-    sessionTimeoutMinutes: Math.max(
-      5,
-      Number(
-        merged.sessionTimeoutMinutes ??
-          DEFAULT_SECURITY_SETTINGS.sessionTimeoutMinutes,
-      ) || DEFAULT_SECURITY_SETTINGS.sessionTimeoutMinutes,
+    // Bounds mirror the API schema (5..1440 minutes, 1..20 attempts).
+    sessionTimeoutMinutes: Math.min(
+      1440,
+      Math.max(
+        5,
+        Number(
+          merged.sessionTimeoutMinutes ??
+            DEFAULT_SECURITY_SETTINGS.sessionTimeoutMinutes,
+        ) || DEFAULT_SECURITY_SETTINGS.sessionTimeoutMinutes,
+      ),
     ),
-    maxFailedLoginAttempts: Math.max(
-      1,
-      Number(
-        merged.maxFailedLoginAttempts ??
-          DEFAULT_SECURITY_SETTINGS.maxFailedLoginAttempts,
-      ) || DEFAULT_SECURITY_SETTINGS.maxFailedLoginAttempts,
+    maxFailedLoginAttempts: Math.min(
+      20,
+      Math.max(
+        1,
+        Number(
+          merged.maxFailedLoginAttempts ??
+            DEFAULT_SECURITY_SETTINGS.maxFailedLoginAttempts,
+        ) || DEFAULT_SECURITY_SETTINGS.maxFailedLoginAttempts,
+      ),
     ),
   };
 }

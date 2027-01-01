@@ -1,4 +1,5 @@
-/** Customers CustomerDeleteDialog (moved from Customers page, no logic changes). */
+/** Customers CustomerDeleteDialog. */
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui";
 import {
   Dialog,
@@ -8,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 import { useTranslation } from "react-i18next";
 import { customerName } from "@/features/customers/utils/customer";
 
@@ -23,10 +25,17 @@ export default function CustomerDeleteDialog({
   onOpenChange: (open: boolean) => void;
   customer: any;
   loading: boolean;
-  onConfirm: () => void;
+  onConfirm: (reason?: string) => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation("customers");
+  const [reason, setReason] = useState("");
+
+  // Each customer starts with a clean reason field.
+  useEffect(() => {
+    if (customer) setReason("");
+  }, [customer]);
+
   return (
       <Dialog
         open={!!customer}
@@ -41,6 +50,26 @@ export default function CustomerDeleteDialog({
               })}
             </DialogDescription>
           </DialogHeader>
+          <div className="space-y-1.5">
+            <label
+              htmlFor="customer-archive-reason"
+              className="text-xs font-black text-content"
+            >
+              {t("delete.reasonLabel")}
+            </label>
+            <Textarea
+              id="customer-archive-reason"
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              placeholder={t("delete.reasonPlaceholder")}
+              rows={3}
+              maxLength={500}
+              className="rounded-xl"
+            />
+            <p className="text-[11px] font-bold text-content-secondary">
+              {t("delete.reasonHint")}
+            </p>
+          </div>
           <DialogFooter>
             <Button
               variant="secondary"
@@ -53,7 +82,7 @@ export default function CustomerDeleteDialog({
             <Button
               variant="danger"
               disabled={loading}
-              onClick={onConfirm}
+              onClick={() => onConfirm(reason.trim() || undefined)}
               aria-label={t("delete.confirm")}
             >
               {t("delete.confirm")}

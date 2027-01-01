@@ -1,0 +1,17 @@
+{
+  "invoiceArchive": {
+    "filtersAria": "Month invoices filters",
+    "filtersStatus": "Invoices status",
+    "invoiceStatusAll": "All",
+    "invoiceStatusFinal": "Final",
+    "invoiceStatusVoided": "Voided",
+    "filterFromDate": "From date",
+    "filterToDate": "To date",
+    "filterSearchPlaceholder": "Search by invoice no, customer name or phone...",
+    "clearFilters": "Clear filters",
+    "noFilterResults": "No invoices match the filters this month",
+    "filteredResultsCount": "{{count}} matching invoices",
+    "exportExcel": "Export Excel",
+    "exportExcelMonth": "Export {{month}} invoices to Excel"
+  }
+}

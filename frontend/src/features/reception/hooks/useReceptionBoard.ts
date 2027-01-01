@@ -1,28 +1,18 @@
 /**
- * Reception board UI state + derived lists (moved from ReceptionBoard page).
- * Data fetching (react-query), mutations and socket stay in the page.
+ * Reception board UI state + derived lists.
+ * Data fetching lives in useReceptionBoardData; this hook only filters and
+ * groups what it is given.
  */
 import { useEffect, useMemo, useState } from "react";
+import { normalizeArabic } from "@/features/reception/utils/normalizeArabic";
+import type { ReceptionAppointment, ReceptionKpis } from "@/features/reception/types";
 
-/**
- * normalizeArabic — يزيلiformات الهمزة ويوحد الألف للتMatcher البحث بغض النظر عن
- * طريقة كتابة الهمزة (أ، إ، آ، ا) في قاعدة البيانات أو حقل البحث.
- */
-function normalizeArabic(text: string): string {
-  return text
-    .replace(/[أإآ]/g, "ا")
-    .replace(/[ة]/g, "ه")
-    .replace(/[ى]/g, "ي")
-    .toLowerCase()
-    .trim();
-}
-
-export function useReceptionBoard(appointments: any[] = []) {
+export function useReceptionBoard(appointments: ReceptionAppointment[] = []) {
   const [searchTerm, setSearchTerm] = useState("");
   const [barberFilter, setBarberFilter] = useState("all");
   const [showDone, setShowDone] = useState(false);
-  const [draggingId, setDraggingId] = useState<any>(null);
-  const [dropCol, setDropCol] = useState<any>(null);
+  const [draggingId, setDraggingId] = useState<number | null>(null);
+  const [dropCol, setDropCol] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -51,7 +41,7 @@ export function useReceptionBoard(appointments: any[] = []) {
   const waitingList = useMemo(
     () =>
       filteredAppointments.filter((a) =>
-        ["waiting", "pending", "confirmed"].includes(a.status?.toLowerCase()),
+        ["waiting", "pending", "confirmed"].includes((a.status ?? "").toLowerCase()),
       ),
     [filteredAppointments],
   );
@@ -75,12 +65,12 @@ export function useReceptionBoard(appointments: any[] = []) {
   const doneList = useMemo(
     () =>
       filteredAppointments.filter((a) =>
-        ["done"].includes(a.status?.toLowerCase()),
+        ["done"].includes((a.status ?? "").toLowerCase()),
       ),
     [filteredAppointments],
   );
 
-  const kpis = useMemo(() => {
+  const kpis: ReceptionKpis = useMemo(() => {
     const all = appointments || [];
     const active = all.filter((a) => a.status?.toLowerCase() !== "cancelled");
     const done = all.filter((a) => a.status?.toLowerCase() === "done");
@@ -91,7 +81,7 @@ export function useReceptionBoard(appointments: any[] = []) {
     return {
       total: active.length,
       waiting: active.filter((a) =>
-        ["waiting", "pending", "confirmed"].includes(a.status?.toLowerCase()),
+        ["waiting", "pending", "confirmed"].includes((a.status ?? "").toLowerCase()),
       ).length,
       inService: active.filter((a) => a.status?.toLowerCase() === "in_progress")
         .length,

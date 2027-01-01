@@ -4,8 +4,10 @@ from datetime import date, time
 from app.models.appointment import Appointment
 from app.models.cash_transaction import CashTransaction
 from app.models.invoice import Invoice
+from app.models.invoice_payment import InvoicePayment
 from app.models.customer import Customer
 from app.models.employee import Employee
+from app.models.pos_shift import PosShift
 from app.models.product import Product
 from app.models.offer import Offer
 from app.models.offer_product import OfferProduct
@@ -102,6 +104,7 @@ def test_create_invoice_with_discount(client, db_session):
             "customer_id": customer.customer_id,
             "payment_method": "card",
             "discount_amount": "30",
+            "discount_reason": "عميل دائم",
             "items": [_item(service.id, barber.id)],
         },
         headers=auth_headers(client),
@@ -302,6 +305,48 @@ def test_manual_invoice_appointment_customer_does_not_need_three_part_name(
     assert resp.json()["customer_name_snapshot"] == "Sara Ali"
 
 
+def test_manual_invoice_for_already_invoiced_appointment_is_409(
+    client, db_session
+):
+    """A second manual sale for one appointment is a structured 409.
+
+    The DB unique constraint is the backstop; the pre-check turns the
+    sequential double-tap into a clean error naming the existing invoice
+    instead of a constraint 500 after side effects.
+    """
+    make_user(db_session)
+    customer = _seed_customer(db_session, first_name="Sara", phone="01044445555")
+    service = _seed_service(db_session)
+    barber = _seed_barber(db_session)
+    appointment = Appointment(
+        customer_id=customer.customer_id,
+        barber_id=barber.id,
+        appointment_date=date.today(),
+        appointment_time=time(13, 0),
+        status="ready_for_payment",
+    )
+    db_session.add(appointment)
+    db_session.commit()
+    db_session.refresh(appointment)
+
+    payload = {
+        "customer_id": customer.customer_id,
+        "appointment_id": appointment.id,
+        "payment_method": "cash",
+        "items": [_item(service.id, barber.id)],
+    }
+    headers = auth_headers(client)
+    first = client.post("/api/v1/invoices/manual", json=payload, headers=headers)
+    assert first.status_code == 200, first.text
+
+    second = client.post("/api/v1/invoices/manual", json=payload, headers=headers)
+    assert second.status_code == 409, second.text
+    detail = second.json()["detail"]
+    assert detail["code"] == "APPOINTMENT_ALREADY_INVOICED"
+    assert detail["invoice_no"] == first.json()["invoice_no"]
+    assert detail["invoice_id"] == first.json()["id"]
+
+
 def test_create_invoice_deducts_product_stock(client, db_session):
     make_user(db_session)
     customer = _seed_customer(db_session, phone="01005556666")
@@ -391,6 +436,88 @@ def test_manual_invoice_idempotency_replays_same_invoice(client, db_session):
         .count()
         == 1
     )
+
+
+def test_idempotent_replay_survives_a_closed_shift(client, db_session, monkeypatch):
+    """A retry must return the sale that already landed, even after closing.
+
+    The shift gate used to run before the idempotency read: replaying a queued
+    sale after the shift closed answered 400 and the sale stayed stuck in the
+    offline queue although its money was already in the drawer.
+    """
+    from app.core.config import settings as app_settings
+
+    make_user(db_session)
+    customer = _seed_customer(db_session, phone="01005552222")
+    service = _seed_service(db_session)
+    barber = _seed_barber(db_session)
+    headers = auth_headers(client)
+    headers["Idempotency-Key"] = "invoice-replay-closed-shift"
+    payload = {
+        "customer_id": customer.customer_id,
+        "payment_method": "cash",
+        "items": [_item(service.id, barber.id)],
+    }
+
+    first = client.post("/api/v1/invoices/manual", json=payload, headers=headers)
+    assert first.status_code == 200, first.text
+
+    # Production behaviour from here on: the shift gate is enforced and no
+    # shift is open, so a NEW sale is refused...
+    monkeypatch.setattr(app_settings, "TESTING", False)
+    blocked = client.post(
+        "/api/v1/invoices/manual",
+        json=payload,
+        headers={**headers, "Idempotency-Key": "invoice-new-after-close"},
+    )
+    assert blocked.status_code == 400, blocked.text
+
+    # ...while the replay of the sale that already landed still succeeds.
+    replay = client.post("/api/v1/invoices/manual", json=payload, headers=headers)
+    assert replay.status_code == 200, replay.text
+    assert replay.json()["id"] == first.json()["id"]
+
+
+def test_manager_sale_on_cashiers_open_shift_is_attributed(client, db_session):
+    """The gate and the attribution must agree on which shift is active.
+
+    `get_current_active_shift` lets a manager operate the salon's open shift,
+    but the attribution query only looked for the manager's own -- so the
+    invoice and its payments got shift_id=NULL and vanished from that shift's
+    settlement.
+    """
+    cashier = make_user(db_session, username="attr_cashier", role="cashier")
+    make_user(db_session, username="attr_manager", role="manager")
+    shift = PosShift(user_id=cashier.id, status="open", opening_cash=Decimal("100"))
+    db_session.add(shift)
+    db_session.commit()
+    db_session.refresh(shift)
+
+    customer = _seed_customer(db_session, phone="01005553333")
+    service = _seed_service(db_session)
+    barber = _seed_barber(db_session)
+    headers = auth_headers(client, username="attr_manager")
+    headers["Idempotency-Key"] = "manager-on-cashier-shift"
+
+    resp = client.post(
+        "/api/v1/invoices/manual",
+        json={
+            "customer_id": customer.customer_id,
+            "payment_method": "cash",
+            "items": [_item(service.id, barber.id)],
+        },
+        headers=headers,
+    )
+
+    assert resp.status_code == 200, resp.text
+    invoice = db_session.query(Invoice).filter(Invoice.id == resp.json()["id"]).one()
+    assert invoice.shift_id == shift.id
+    payments = (
+        db_session.query(InvoicePayment)
+        .filter(InvoicePayment.invoice_id == invoice.id)
+        .all()
+    )
+    assert payments and all(payment.shift_id == shift.id for payment in payments)
 
 
 def test_manual_offer_uses_offer_price_and_deducts_products(client, db_session):
@@ -509,6 +636,7 @@ def test_manual_invoice_rejects_excess_discount(client, db_session):
             "customer_id": customer.customer_id,
             "payment_method": "cash",
             "discount_amount": "250",
+            "discount_reason": "اختبار الحد الأقصى",
             "items": [_item(service.id, barber.id)],
         },
         headers=auth_headers(client),
@@ -538,3 +666,30 @@ def test_split_invoice_rejects_mismatched_total(client, db_session):
     )
 
     assert resp.status_code == 400
+
+
+def test_manual_invoice_requires_idempotency_key(client, db_session):
+    """No Idempotency-Key -> 422 before any sale is written.
+
+    The POS always sends one key per submit; without it a retry after a
+    network drop could double-charge. The conftest client injects a key
+    automatically (simulating the POS), so this test opts out explicitly.
+    """
+    make_user(db_session)
+    customer = _seed_customer(db_session, phone="01001113333")
+    service = _seed_service(db_session)
+    barber = _seed_barber(db_session)
+
+    headers = {**auth_headers(client), "X-Test-Skip-Idempotency": "1"}
+    resp = client.post(
+        "/api/v1/invoices/manual",
+        json={
+            "customer_id": customer.customer_id,
+            "payment_method": "cash",
+            "items": [_item(service.id, barber.id)],
+        },
+        headers=headers,
+    )
+    assert resp.status_code == 422, resp.text
+    assert "Idempotency-Key" in str(resp.json()["detail"])
+    assert db_session.query(Invoice).count() == 0

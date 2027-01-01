@@ -48,7 +48,11 @@ const API = process.env.E2E_API_URL ?? 'http://127.0.0.1:18001/api/v1';
  * public payload has to publish first.
  */
 const publishSite = async (page: Page) => {
-  const token = await page.evaluate(() => localStorage.getItem('token'));
+  // The session lives in an httpOnly cookie now; Playwright can read it from
+  // the browser context (page JS cannot).
+  const token = (await page.context().cookies()).find(
+    (cookie) => cookie.name === 'salonpro_access',
+  )?.value;
   expect(token).toBeTruthy();
   const response = await page.request.post(`${API}/business-settings/publish-site`, {
     headers: { Authorization: `Bearer ${token}` },

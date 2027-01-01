@@ -13,13 +13,26 @@ import { useAuth } from "@/context/AuthContext";
 import { SocketContext } from "@/context/SocketContext";
 import i18n, { applyDocumentDirection } from "@/i18n";
 
+/** The theme actually painted. Tokens and Tailwind only understand these two. */
 export type ThemeName = "light" | "dark";
+/** The persisted choice. `system` resolves through the OS preference. */
+export type ThemePreference = ThemeName | "system";
 export type LanguageCode = "ar" | "en";
+/** Design variant of the barber home. Enterprise is the default, premium is opt-in. */
+export type BarberHomeStyle = "enterprise" | "premium";
 
 export interface Preferences {
   language: LanguageCode;
-  theme: ThemeName;
+  theme: ThemePreference;
   notifications_enabled: boolean;
+  /**
+   * Barber home layout. LOCAL-ONLY: the backend `/preferences` schema does not
+   * have this field, so it is never sent in PUT/GET payloads — it lives in
+   * localStorage (`barberHomeStyle`) and is merged onto the server response.
+   * Keeping it out of the PUT payload means a profile save cannot be rejected
+   * by the strict schema for an unknown key.
+   */
+  barberHomeStyle: BarberHomeStyle;
 }
 
 export type PreferencesUpdate =
@@ -29,7 +42,14 @@ export type PreferencesUpdate =
 export interface PreferencesContextValue {
   preferences: Preferences;
   darkMode: boolean;
-  theme: ThemeName;
+  /** Persisted choice, which may be `system`. */
+  theme: ThemePreference;
+  /** Painted theme after resolving `system` against the OS. */
+  resolvedTheme: ThemeName;
+  /** Barber home design variant; local to this device, never sent to the API. */
+  barberHomeStyle: BarberHomeStyle;
+  /** Switches the barber home variant (local-only, no server round-trip). */
+  setBarberHomeStyle: (style: BarberHomeStyle) => void;
   loading: boolean;
   saving: boolean;
   error: string;
@@ -39,7 +59,7 @@ export interface PreferencesContextValue {
     payload: Partial<Preferences>,
   ) => Promise<Preferences | null>;
   resetPreferencesToDefault: () => void;
-  setTheme: (theme: ThemeName) => Promise<Preferences | null>;
+  setTheme: (theme: ThemePreference) => Promise<Preferences | null>;
   toggleTheme: () => Promise<Preferences | null>;
   setLanguage: (language: LanguageCode) => Promise<Preferences | null>;
   toggleLanguage: () => Promise<Preferences | null>;
@@ -58,28 +78,87 @@ const DEFAULT_PREFERENCES: Preferences = {
   language: "ar",
   theme: "dark",
   notifications_enabled: true,
+  barberHomeStyle: "enterprise",
 };
 
 const PreferencesContext = createContext<PreferencesContextValue | null>(null);
 
-function getStoredTheme(): ThemeName {
-  if (typeof window === "undefined") return DEFAULT_PREFERENCES.theme;
-  const storedTheme = localStorage.getItem("theme");
-  if (storedTheme === "light" || storedTheme === "dark") return storedTheme;
-  return window.matchMedia?.("(prefers-color-scheme: dark)").matches
+const THEME_PREFERENCES: readonly ThemePreference[] = [
+  "light",
+  "dark",
+  "system",
+];
+
+const BARBER_HOME_STYLES: readonly BarberHomeStyle[] = [
+  "enterprise",
+  "premium",
+];
+
+function isThemePreference(value: unknown): value is ThemePreference {
+  return (
+    typeof value === "string" &&
+    (THEME_PREFERENCES as readonly string[]).includes(value)
+  );
+}
+
+function isBarberHomeStyle(value: unknown): value is BarberHomeStyle {
+  return (
+    typeof value === "string" &&
+    (BARBER_HOME_STYLES as readonly string[]).includes(value)
+  );
+}
+
+/**
+ * Local-only device choice for the barber home. Unlike theme/language this is
+ * not part of the account profile: reading a bad value must fall back quietly
+ * rather than turning into an invalid PUT payload.
+ */
+function getStoredBarberHomeStyle(): BarberHomeStyle | null {
+  if (typeof window === "undefined") return null;
+  const stored = localStorage.getItem("barberHomeStyle");
+  return isBarberHomeStyle(stored) ? stored : null;
+}
+
+function persistBarberHomeStyle(style: BarberHomeStyle): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem("barberHomeStyle", style);
+  } catch {
+    /* storage unavailable (private mode) — the in-memory value still works */
+  }
+}
+
+function systemTheme(): ThemeName {
+  if (typeof window === "undefined" || !window.matchMedia) return "dark";
+  return window.matchMedia("(prefers-color-scheme: dark)").matches
     ? "dark"
     : "light";
 }
 
+function resolveThemePreference(preference: ThemePreference): ThemeName {
+  return preference === "system" ? systemTheme() : preference;
+}
+
 /**
- * Reads the explicit theme this device last used, or null when the user has
- * never chosen one. `null` means "follow the system", which is distinct from
- * "chose dark" — see `resolvePreference`.
+ * Reads the theme choice this device last used, or null when the user has
+ * never chosen one. `null` means "nothing chosen yet", which is distinct from
+ * "chose system" — see `resolvePreference`.
  */
-function getExplicitTheme(): ThemeName | null {
+function getStoredThemePreference(): ThemePreference | null {
   if (typeof window === "undefined") return null;
   const stored = localStorage.getItem("theme");
-  return stored === "light" || stored === "dark" ? stored : null;
+  return isThemePreference(stored) ? stored : null;
+}
+
+/**
+ * Paint value for the not-yet-loaded fallbacks. Deliberately the *resolved*
+ * OS theme, never the literal `system`: `applyTheme` persists what it paints,
+ * so falling back to `system` would manufacture an explicit choice that then
+ * outranks the profile on load — and makes a later click on "System" look
+ * like re-selecting the current value, silently dropping the save.
+ */
+function fallbackThemePreference(): ThemePreference {
+  return getStoredThemePreference() ?? systemTheme();
 }
 
 /**
@@ -125,18 +204,26 @@ function normalizePreferences(
 ): Preferences {
   return {
     language: data.language === "en" ? "en" : "ar",
-    theme: data.theme === "light" ? "light" : "dark",
+    theme: isThemePreference(data.theme) ? data.theme : "dark",
     notifications_enabled:
       typeof data.notifications_enabled === "boolean"
         ? data.notifications_enabled
         : true,
+    // A server response will not carry this local-only field: default here and
+    // let the caller overlay the device value when hydrating/updating.
+    barberHomeStyle: isBarberHomeStyle(data.barberHomeStyle)
+      ? data.barberHomeStyle
+      : DEFAULT_PREFERENCES.barberHomeStyle,
   };
 }
 
-function applyTheme(theme: ThemeName): void {
+function applyTheme(theme: ThemePreference): void {
   if (typeof document === "undefined") return;
 
-  const safeTheme = theme === "light" ? "light" : "dark";
+  const safePreference: ThemePreference = isThemePreference(theme)
+    ? theme
+    : "dark";
+  const safeTheme = resolveThemePreference(safePreference);
   const root = document.documentElement;
 
   root.setAttribute("data-theme", safeTheme);
@@ -148,7 +235,10 @@ function applyTheme(theme: ThemeName): void {
   document.body?.classList.toggle("dark", safeTheme === "dark");
   document.body?.classList.toggle("light", safeTheme === "light");
 
-  localStorage.setItem("theme", safeTheme);
+  // Persist the *choice*, not the resolution: writing the resolved theme here
+  // would silently turn a `system` preference into an explicit light/dark on
+  // the first paint, and the OS switch would stop having any effect.
+  localStorage.setItem("theme", safePreference);
 }
 
 export function PreferencesProvider({ children }: { children: ReactNode }) {
@@ -158,10 +248,12 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
 
   const [preferences, setPreferencesState] = useState<Preferences>(() => ({
     ...DEFAULT_PREFERENCES,
-    theme: getStoredTheme(),
+    theme: fallbackThemePreference(),
     // Applied before the first paint so an English user never sees a frame of
     // RTL Arabic layout flipping to LTR once preferences resolve.
     language: getStoredLanguage() ?? DEFAULT_PREFERENCES.language,
+    barberHomeStyle:
+      getStoredBarberHomeStyle() ?? DEFAULT_PREFERENCES.barberHomeStyle,
   }));
   const [loading, setLoading] = useState(() => {
     const storedTheme = localStorage.getItem("theme");
@@ -177,7 +269,22 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   // changes (setPreferences, setTheme, loadPreferences after login).
   const themeHydrated = useRef(false);
 
-  const darkMode = preferences.theme === "dark";
+  // Tracked in state (not read ad-hoc during render) so that flipping the OS
+  // appearance while the preference is `system` repaints immediately instead
+  // of waiting for the next navigation.
+  const [osTheme, setOsTheme] = useState<ThemeName>(() => systemTheme());
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const query = window.matchMedia("(prefers-color-scheme: dark)");
+    const onChange = (event: MediaQueryListEvent) =>
+      setOsTheme(event.matches ? "dark" : "light");
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }, []);
+
+  const resolvedTheme: ThemeName =
+    preferences.theme === "system" ? osTheme : preferences.theme;
+  const darkMode = resolvedTheme === "dark";
 
   // The document direction has to track the initial language too, not just
   // later updates: the i18n module's boot hook runs before this provider
@@ -197,13 +304,17 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   }
 
   async function loadPreferences() {
-    const token = localStorage.getItem("token");
+    // isAuthenticated already covers both transports: the cookie session in
+    // the browser (the user may not have loaded yet) and the Bearer token on
+    // file://. Reading localStorage["token"] here only ever saw the latter.
     const storedLanguage = getStoredLanguage();
-    if (!token || !isAuthenticated) {
+    if (!isAuthenticated) {
       const localPreferences = {
         ...DEFAULT_PREFERENCES,
-        theme: getStoredTheme(),
+        theme: fallbackThemePreference(),
         language: storedLanguage ?? DEFAULT_PREFERENCES.language,
+        barberHomeStyle:
+          getStoredBarberHomeStyle() ?? DEFAULT_PREFERENCES.barberHomeStyle,
       };
       setPreferencesState(localPreferences);
       applyTheme(localPreferences.theme);
@@ -221,8 +332,10 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     if (needsTwoFactorEnrollment()) {
       const localPreferences = {
         ...DEFAULT_PREFERENCES,
-        theme: getStoredTheme(),
+        theme: fallbackThemePreference(),
         language: storedLanguage ?? DEFAULT_PREFERENCES.language,
+        barberHomeStyle:
+          getStoredBarberHomeStyle() ?? DEFAULT_PREFERENCES.barberHomeStyle,
       };
       setPreferencesState(localPreferences);
       applyTheme(localPreferences.theme);
@@ -247,14 +360,22 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
         ) as LanguageCode,
         theme: resolvePreference(
           serverPreferences.theme,
-          getExplicitTheme(),
-          ["light", "dark"],
-        ) as ThemeName,
+          getStoredThemePreference(),
+          THEME_PREFERENCES,
+        ) as ThemePreference,
+        // This field has no profile column. The device choice wins; the
+        // server-normalized default is only a seed for a fresh browser.
+        barberHomeStyle: resolvePreference(
+          serverPreferences.barberHomeStyle,
+          getStoredBarberHomeStyle(),
+          BARBER_HOME_STYLES,
+        ),
       };
       // Persist the resolved values so the bootstrap block, i18next's detector
       // and the next boot all agree with the profile instead of re-deriving it.
       localStorage.setItem("language", nextPreferences.language);
       localStorage.setItem("theme", nextPreferences.theme);
+      persistBarberHomeStyle(nextPreferences.barberHomeStyle);
       setPreferencesState(nextPreferences);
       applyTheme(nextPreferences.theme);
       applyDocumentDirection(nextPreferences.language);
@@ -263,8 +384,10 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       const apiErr = err as ApiErrorShape;
       const localPreferences = {
         ...DEFAULT_PREFERENCES,
-        theme: getStoredTheme(),
+        theme: fallbackThemePreference(),
         language: storedLanguage ?? DEFAULT_PREFERENCES.language,
+        barberHomeStyle:
+          getStoredBarberHomeStyle() ?? DEFAULT_PREFERENCES.barberHomeStyle,
       };
       setPreferencesState(localPreferences);
       applyTheme(localPreferences.theme);
@@ -280,18 +403,33 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   async function updatePreferences(
     payload: Partial<Preferences>,
   ): Promise<Preferences | null> {
-    const token = localStorage.getItem("token");
-    if (!token || !isAuthenticated) {
+    // `barberHomeStyle` is local-only. Strip it from the PUT body: the backend
+    // /preferences schema does not know the key, and a rejected profile save
+    // must never break unrelated settings. The device keeps its own copy.
+    const { barberHomeStyle: requestedStyle, ...serverPayload } = payload;
+    const localStyle = isBarberHomeStyle(requestedStyle)
+      ? requestedStyle
+      : preferences.barberHomeStyle;
+    if (isBarberHomeStyle(requestedStyle)) persistBarberHomeStyle(requestedStyle);
+
+    if (!isAuthenticated) {
       setPreferences(payload);
-      return normalizePreferences({ ...preferences, ...payload });
+      return normalizePreferences({
+        ...preferences,
+        ...payload,
+        barberHomeStyle: localStyle,
+      });
     }
 
     setSaving(true);
     setError("");
 
     try {
-      const response = await api.put("/preferences", payload);
-      const nextPreferences = normalizePreferences(response.data || {});
+      const response = await api.put("/preferences", serverPayload);
+      const nextPreferences = {
+        ...normalizePreferences(response.data || {}),
+        barberHomeStyle: localStyle,
+      };
       setPreferencesState(nextPreferences);
       applyTheme(nextPreferences.theme);
       return nextPreferences;
@@ -310,20 +448,30 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   }
 
   function resetPreferencesToDefault() {
-    const nextPreferences = { ...DEFAULT_PREFERENCES, theme: getStoredTheme() };
+    const nextPreferences = {
+      ...DEFAULT_PREFERENCES,
+      theme: fallbackThemePreference(),
+      // Like theme, the barber home variant is a device choice: a "reset
+      // appearance" action must not silently flip the layout on this browser.
+      barberHomeStyle:
+        getStoredBarberHomeStyle() ?? DEFAULT_PREFERENCES.barberHomeStyle,
+    };
     setPreferencesState(nextPreferences);
     applyTheme(nextPreferences.theme);
   }
 
-  async function setTheme(theme: ThemeName): Promise<Preferences | null> {
-    const nextTheme: ThemeName = theme === "light" ? "light" : "dark";
+  async function setTheme(theme: ThemePreference): Promise<Preferences | null> {
+    const nextTheme: ThemePreference = isThemePreference(theme)
+      ? theme
+      : "dark";
     const nextPreferences: Preferences = { ...preferences, theme: nextTheme };
     setPreferences(nextPreferences);
     return updatePreferences(nextPreferences);
   }
 
+  /** Flips the painted theme, leaving `system` mode for an explicit choice. */
   async function toggleTheme() {
-    return setTheme(preferences.theme === "light" ? "dark" : "light");
+    return setTheme(resolvedTheme === "light" ? "dark" : "light");
   }
 
   async function setLanguage(
@@ -348,6 +496,19 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     return setLanguage(preferences.language === "ar" ? "en" : "ar");
   }
 
+  /**
+   * Switch the barber home variant without touching the profile endpoint.
+   * Persists locally first so a reload keeps the choice even if the user has
+   * no account session (or the preferences API is down).
+   */
+  function setBarberHomeStyle(style: BarberHomeStyle): void {
+    const next: BarberHomeStyle = isBarberHomeStyle(style)
+      ? style
+      : DEFAULT_PREFERENCES.barberHomeStyle;
+    persistBarberHomeStyle(next);
+    setPreferencesState((prev) => ({ ...prev, barberHomeStyle: next }));
+  }
+
   // Appearance must never depend on the realtime connection. Gating this on
   // the socket meant a dropped or still-connecting websocket left the document
   // showing whatever the previous render had, which is how a user ends up
@@ -360,8 +521,10 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       themeHydrated.current = true;
       return;
     }
+    // Re-run when the OS flips too (`resolvedTheme` changes while the
+    // preference stays `system`), otherwise the page keeps the old paint.
     applyTheme(preferences.theme);
-  }, [preferences.theme]);
+  }, [preferences.theme, resolvedTheme]);
 
   // Keep i18next + <html> dir/lang aligned with prefs (covers server-loaded
   // language on login / other devices).
@@ -382,6 +545,9 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       preferences,
       darkMode,
       theme: preferences.theme,
+      resolvedTheme,
+      barberHomeStyle: preferences.barberHomeStyle,
+      setBarberHomeStyle,
       loading,
       saving,
       error,
@@ -394,7 +560,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       setLanguage,
       toggleLanguage,
     }),
-    [preferences, darkMode, loading, saving, error],
+    [preferences, darkMode, resolvedTheme, loading, saving, error],
   );
 
   return (

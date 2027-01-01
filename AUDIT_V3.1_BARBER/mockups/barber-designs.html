@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<title>Barber Suite — Design A/B preview (AUDIT_V3.1_BARBER)</title>
+<!--
+  READ-ONLY proposal — NOT implemented in the app.
+  Sources: AUDIT_V3.1_BARBER/PAGE_AUDITS/*.md + PAGE_CONSOLIDATION_ANALYSIS.md
+  Frames:
+    1) Barber Home  — Design A (Enterprise Professional)
+    2) Barber Home  — Design B (Modern Premium 2026)
+    3) Unified "My Schedule & Requests" (working hours + leaves) — recommended layout
+    4) Unified personal profile inside /settings (barber section, read-only commission)
+-->
+<style>
+  :root{
+    --canvas:#08080a; --sunken:#0d0d10; --raised:#131317;
+    --content:#fafafa; --secondary:#a1a1aa; --tertiary:#71717a;
+    --line:rgba(255,255,255,.11); --accent:#818cf8; --accent-soft:rgba(99,102,241,.14);
+    --success:#34d399; --success-soft:rgba(52,211,153,.12);
+    --warning:#fbbf24; --warning-soft:rgba(251,191,36,.12);
+    --danger:#f87171; --danger-soft:rgba(248,113,113,.12);
+    --info:#60a5fa; --info-soft:rgba(96,165,250,.12);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;padding:28px;background:#050506;color:var(--content);
+       font-family:"IBM Plex Sans Arabic","Segoe UI",Tahoma,Arial,sans-serif;font-size:14px}
+  .frame{width:1440px;margin:0 auto 44px;background:var(--canvas);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+  .cap{display:flex;align-items:center;justify-content:space-between;padding:12px 22px;background:var(--raised);
+       border-bottom:1px solid var(--line);font-size:12px;color:var(--secondary)}
+  .cap b{color:var(--content);font-size:13px}
+  .tag{font-size:10px;font-weight:700;letter-spacing:.04em;padding:3px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent)}
+  .tag.warn{background:var(--warning-soft);color:var(--warning)}
+  .inner{padding:26px 30px 30px}
+  .row{display:flex;align-items:center;gap:10px}
+  .between{justify-content:space-between}
+  .h1{font-size:24px;font-weight:800;margin:0}
+  .sub{margin:4px 0 0;color:var(--secondary);font-size:12px}
+  .btn{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:10px;
+       border:1px solid var(--line);background:transparent;color:var(--content);font-size:12px;font-weight:700;cursor:default}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#0b0b12}
+  .btn.success{background:var(--success);border-color:var(--success);color:#04150e}
+  .btn.danger{background:transparent;border-color:rgba(248,113,113,.4);color:var(--danger)}
+  .btn.sm{height:28px;padding:0 10px;font-size:11px}
+  .badge{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 9px;border-radius:999px;font-size:11px;font-weight:800}
+  .b-amber{background:var(--warning-soft);color:var(--warning)}
+  .b-indigo{background:var(--accent-soft);color:var(--accent)}
+  .b-gray{background:rgba(255,255,255,.07);color:var(--secondary)}
+  .b-green{background:var(--success-soft);color:var(--success)}
+  .b-red{background:var(--danger-soft);color:var(--danger)}
+  .b-blue{background:var(--info-soft);color:var(--info)}
+  .muted{color:var(--secondary)} .tiny{font-size:11px}
+  .card{border:1px solid var(--line);border-radius:14px;background:var(--raised)}
+  .grid{display:grid;gap:14px}
+  table{width:100%;border-collapse:collapse;font-size:12px}
+  th{font-size:10px;font-weight:800;color:var(--tertiary);text-align:right;padding:10px 14px;border-bottom:1px solid var(--line)}
+  td{padding:11px 14px;border-bottom:1px solid rgba(255,255,255,.05);font-weight:700}
+  tr:last-child td{border-bottom:none}
+  .num{font-variant-numeric:tabular-nums}
+  .note{margin-top:14px;padding:10px 14px;border:1px dashed var(--line);border-radius:10px;font-size:11px;color:var(--secondary)}
+  .fix{color:var(--success);font-weight:800}
+  .old{color:var(--danger);font-weight:800}
+
+  /* ── Frame 1/2 shared shell bits ── */
+  .kpis{grid-template-columns:repeat(4,1fr)}
+  .kpi{padding:14px 16px}
+  .kpi .lbl{font-size:10px;font-weight:800;color:var(--tertiary);text-transform:uppercase}
+  .kpi .val{font-size:20px;font-weight:800;margin-top:4px}
+  .kpi .ico{width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:14px}
+
+  /* ── Design A: operations density ── */
+  .a .hero{border:1px solid rgba(129,140,248,.35);background:linear-gradient(180deg,rgba(99,102,241,.10),rgba(99,102,241,.03));border-radius:14px;padding:18px 20px}
+  .a .timer{font-size:40px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+  .a .qrow{display:grid;grid-template-columns:64px 1.4fr 1fr 110px 150px;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid rgba(255,255,255,.05)}
+  .a .qrow:last-child{border-bottom:none}
+  .a .qrow:hover{background:rgba(255,255,255,.03)}
+  .a .av{width:34px;height:34px;border-radius:10px;background:var(--sunken);display:flex;align-items:center;justify-content:center;font-size:13px}
+  .a .side{display:grid;grid-template-columns:1fr 320px;gap:14px;align-items:start}
+  .a .cal{padding:14px}
+  .a .calgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:10px}
+  .a .cday{aspect-ratio:1;border-radius:8px;background:var(--sunken);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--secondary)}
+  .a .cday.has{background:var(--accent-soft);color:var(--accent)}
+  .a .cday.today{outline:1.5px solid var(--accent)}
+  .a .hours-row{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;border-radius:9px;background:var(--sunken);margin-top:6px;font-size:12px;font-weight:700}
+  .a .switch{width:34px;height:19px;border-radius:999px;background:var(--accent);position:relative}
+  .a .switch:after{content:"";position:absolute;width:15px;height:15px;border-radius:50%;background:#fff;top:2px;left:2px}
+  .a .switch.off{background:rgba(255,255,255,.14)}
+  .a .switch.off:after{left:auto;right:2px}
+
+  /* ── Design B: premium hierarchy ── */
+  .b .hero{border-radius:18px;border:1px solid var(--line);background:
+      radial-gradient(1200px 300px at 85% -10%,rgba(99,102,241,.20),transparent 60%),
+      linear-gradient(180deg,#15151b,#101014);padding:22px 24px}
+  .b .chip{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:999px;background:rgba(255,255,255,.06);font-size:11px;font-weight:700;color:var(--secondary)}
+  .b .big{font-size:44px;font-weight:800;font-variant-numeric:tabular-nums}
+  .b .qcard{padding:14px 16px;border-radius:14px;border:1px solid var(--line);background:var(--raised);display:flex;align-items:center;gap:12px}
+  .b .progress{height:6px;border-radius:999px;background:var(--sunken);overflow:hidden}
+  .b .progress>i{display:block;height:100%;border-radius:999px;background:var(--accent)}
+  .b .two{grid-template-columns:1fr 380px}
+  .b .stat-tile{padding:16px;border-radius:16px;border:1px solid var(--line);background:linear-gradient(180deg,var(--raised),#0f0f13)}
+
+  /* ── Frame 3: unified schedule ── */
+  .c .cols{grid-template-columns:1fr 1fr}
+  .c .leave{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid rgba(255,255,255,.05)}
+  .c .leave:last-child{border-bottom:none}
+  .c .field{margin-top:12px}
+  .c .field label{display:block;font-size:11px;font-weight:700;color:var(--secondary);margin-bottom:6px}
+  .c .input{height:40px;border:1px solid var(--line);border-radius:9px;background:var(--sunken);display:flex;align-items:center;padding:0 12px;font-size:12px;color:var(--tertiary)}
+  .c .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+
+  /* ── Frame 4: settings merge ── */
+  .d .panel{border:1px solid var(--line);border-radius:12px;background:var(--raised);padding:18px}
+  .d .kv{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:9px;background:var(--sunken);margin-top:8px;font-size:12px;font-weight:700}
+  .d .lock{font-size:10px;color:var(--tertiary);font-weight:700}
+  .legend{display:flex;gap:16px;margin-top:10px;font-size:11px;color:var(--secondary)}
+  .dot{width:9px;height:9px;border-radius:50%;display:inline-block;margin-inline-end:5px}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════ FRAME 1 · DESIGN A ═══════════════════════ -->
+<div class="frame">
+  <div class="cap">
+    <b>1) لوحة الحلاق — Design A | Enterprise Professional</b>
+    <span class="tag">موصى به للتشغيل اليومي</span>
+  </div>
+  <div class="inner a">
+    <div class="row between">
+      <div>
+        <h1 class="h1">صباح الخير، أحمد ✂️</h1>
+        <p class="sub">لوحة الحلاق · اليوم 16 ديسمبر · <span class="badge b-green">● مسجّل الدخول</span></p>
+      </div>
+      <div class="row">
+        <span class="badge b-indigo">عمولة اليوم: <span class="num">210 ج.م</span></span>
+        <span class="btn sm">⟳ تحديث</span>
+      </div>
+    </div>
+
+    <!-- KPI strip -->
+    <div class="grid kpis" style="margin-top:16px">
+      <div class="card kpi"><div class="row between"><span class="lbl">عمولة اليوم</span><span class="ico" style="background:var(--success-soft);color:var(--success)">₣</span></div><div class="val num">210 ج.م</div></div>
+      <div class="card kpi"><div class="row between"><span class="lbl">عمولة الأسبوع</span><span class="ico" style="background:var(--accent-soft);color:var(--accent)">📅</span></div><div class="val num">1,430 ج.م</div></div>
+      <div class="card kpi"><div class="row between"><span class="lbl">مستحق (غير مسوَّى)</span><span class="ico" style="background:var(--warning-soft);color:var(--warning)">⏳</span></div><div class="val num" style="color:var(--warning)">385 ج.م</div></div>
+      <div class="card kpi"><div class="row between"><span class="lbl">خدمات اليوم</span><span class="ico" style="background:var(--info-soft);color:var(--info)">✂️</span></div><div class="val num">6 خدمة · 5 عملاء</div></div>
+    </div>
+
+    <!-- In-service hero (fixes BRD-01: one click to workstation) -->
+    <div class="hero" style="margin-top:14px">
+      <div class="row between">
+        <div class="row" style="gap:16px">
+          <div class="av" style="width:48px;height:48px;border-radius:14px;background:var(--accent-soft);display:flex;align-items:center;justify-content:center;font-size:20px">👤</div>
+          <div>
+            <div style="font-size:15px;font-weight:800">محمد سامي — قص شعر + ذقن</div>
+            <div class="tiny muted">بدأت 10:42 · متوقع 45 دقيقة · <span class="badge b-blue">قيد الخدمة</span></div>
+          </div>
+        </div>
+        <div class="row" style="gap:18px">
+          <div class="timer">00:18:24</div>
+          <div class="row">
+            <span class="btn">⏸ إيقاف مؤقت</span>
+            <span class="btn success">✓ إنهاء الخدمة</span>
+            <span class="btn danger">✕ إلغاء</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="side" style="margin-top:14px">
+      <!-- Queue table with direct action -->
+      <div class="card">
+        <div class="row between" style="padding:14px 16px;border-bottom:1px solid var(--line)">
+          <b style="font-size:13px">⚡ طابور الانتظار <span class="badge b-amber">3 في الانتظار</span></b>
+          <span class="tiny muted">ترتيب حسب وقت الحجز</span>
+        </div>
+        <div class="qrow">
+          <span class="av">👤</span>
+          <div><div style="font-weight:800">خالد إسماعيل</div><div class="tiny muted">01001234567</div></div>
+          <span class="badge b-gray">قص شعر</span>
+          <span class="num tiny">11:00 ص</span>
+          <span class="btn primary sm">▶ ابدأ الخدمة</span>
+        </div>
+        <div class="qrow">
+          <span class="av">👤</span>
+          <div><div style="font-weight:800">عميل نقدي</div><div class="tiny muted">walk-in</div></div>
+          <span class="badge b-gray">حلاقة ذقن</span>
+          <span class="num tiny">11:30 ص</span>
+          <span class="btn primary sm">▶ ابدأ الخدمة</span>
+        </div>
+        <div class="qrow">
+          <span class="av">👤</span>
+          <div><div style="font-weight:800">مصطفى عادل</div><div class="tiny muted">01119876543</div></div>
+          <span class="badge b-gray">صبغة + قص</span>
+          <span class="num tiny">12:00 م</span>
+          <span class="btn primary sm">▶ ابدأ الخدمة</span>
+        </div>
+        <div class="note">✅ <b>BRD-01:</b> كل صف ينتهي بـ«ابدأ الخدمة» → <span class="num">/barber/workstation?appointmentId=…</span> بلا شاشة اختيار وسيطة. الأزرار الحالية (حالة فقط) تُنقل لمحطة العمل.</div>
+      </div>
+
+      <!-- Side: today mini-calendar + my hours -->
+      <div>
+        <div class="card cal">
+          <div class="row between"><b style="font-size:12px">📆 ديسمبر 2026</b><span class="badge b-gray">22 موعدًا</span></div>
+          <div class="calgrid">
+            <span class="cday">1</span><span class="cday has">2</span><span class="cday">3</span><span class="cday has">4</span><span class="cday">5</span><span class="cday has">6</span><span class="cday">7</span>
+            <span class="cday has">8</span><span class="cday">9</span><span class="cday has">10</span><span class="cday">11</span><span class="cday has">12</span><span class="cday">13</span><span class="cday has">14</span>
+            <span class="cday">15</span><span class="cday today has">16</span><span class="cday has">17</span><span class="cday">18</span><span class="cday has">19</span><span class="cday">20</span><span class="cday has">21</span>
+          </div>
+          <div class="row" style="margin-top:10px"><span class="btn sm" style="flex:1;justify-content:center">فتح الحجوزاتي ←</span></div>
+          <div class="note" style="margin-top:10px">✅ <b>CONS-05:</b> تبويب «جدولي» القديم (ساعات المتجر!) يُستبدل بربط <span class="num">/barber/bookings</span> + ساعاتي الشخصية أدناه.</div>
+        </div>
+        <div class="card cal" style="margin-top:14px">
+          <b style="font-size:12px">🕐 ساعات عملي اليوم</b>
+          <div class="hours-row"><span>الأحد</span><span class="num">9:00 – 22:00</span><span class="switch"></span></div>
+          <div class="hours-row"><span>الاثنين</span><span class="num">9:00 – 22:00</span><span class="switch"></span></div>
+          <div class="hours-row"><span>الثلاثاء</span><span class="muted">عطلة</span><span class="switch off"></span></div>
+          <div class="note" style="margin-top:10px">✅ <b>BAV-01:</b> المفاتيح فعالة دائمًا — الإغلاق قابل للعكس (كان <span class="old">معطلًا بعد الإطفاء</span>).</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════ FRAME 2 · DESIGN B ═══════════════════════ -->
+<div class="frame">
+  <div class="cap">
+    <b>2) لوحة الحلاق — Design B | Modern Premium 2026</b>
+    <span class="tag warn">أفضل هرمية بصرية · أقل كثافة</span>
+  </div>
+  <div class="inner b">
+    <div class="row between">
+      <div>
+        <h1 class="h1">أهلاً أحمد</h1>
+        <p class="sub">الأربعاء · 16 ديسمبر · Salon Pro</p>
+      </div>
+      <div class="row">
+        <span class="chip">● متاح للخدمة</span>
+        <span class="chip">معدل العمولة 15%</span>
+      </div>
+    </div>
+
+    <div class="hero" style="margin-top:18px">
+      <div class="row between">
+        <div>
+          <span class="badge b-indigo">الخدمة الجارية الآن</span>
+          <div style="font-size:20px;font-weight:800;margin-top:10px">محمد سامي</div>
+          <div class="tiny muted">قص شعر + ذقن · بدأت 10:42</div>
+          <div class="progress" style="width:280px;margin-top:12px"><i style="width:41%"></i></div>
+          <div class="tiny muted" style="margin-top:6px">41% من الوقت المتوقع (45 د)</div>
+        </div>
+        <div style="text-align:center">
+          <div class="big">18:24</div>
+          <div class="tiny muted">منذ البداية</div>
+          <div class="row" style="margin-top:12px;justify-content:center">
+            <span class="btn">إيقاف</span>
+            <span class="btn success">إنهاء ✓</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid kpis" style="margin-top:14px">
+      <div class="stat-tile"><div class="lbl tiny muted">اليوم</div><div class="val num" style="font-size:22px;font-weight:800">210 <span class="tiny muted">ج.م</span></div><div class="tiny" style="color:var(--success)">▲ 12% عن أمس</div></div>
+      <div class="stat-tile"><div class="lbl tiny muted">الأسبوع</div><div class="val num" style="font-size:22px;font-weight:800">1,430 <span class="tiny muted">ج.م</span></div><div class="tiny muted">متوسط 286/يوم</div></div>
+      <div class="stat-tile"><div class="lbl tiny muted">المستحق</div><div class="val num" style="font-size:22px;font-weight:800;color:var(--warning)">385 <span class="tiny muted">ج.م</span></div><div class="tiny muted">يُسوَّى مع رواتب الشهر</div></div>
+      <div class="stat-tile"><div class="lbl tiny muted">الطابور</div><div class="val num" style="font-size:22px;font-weight:800">3 <span class="tiny muted">عملاء</span></div><div class="tiny muted">أقرب موعد 11:00</div></div>
+    </div>
+
+    <div class="two grid" style="margin-top:14px">
+      <div class="card" style="padding:16px">
+        <b style="font-size:13px">التالي في الطابور</b>
+        <div style="display:grid;gap:10px;margin-top:12px">
+          <div class="qcard"><span class="av">👤</span><div style="flex:1"><div style="font-weight:800;font-size:13px">خالد إسماعيل</div><div class="tiny muted">قص شعر · 11:00 ص</div></div><span class="btn primary sm">ابدأ</span></div>
+          <div class="qcard"><span class="av">👤</span><div style="flex:1"><div style="font-weight:800;font-size:13px">عميل نقدي</div><div class="tiny muted">حلاقة ذقن · 11:30 ص</div></div><span class="btn primary sm">ابدأ</span></div>
+          <div class="qcard"><span class="av">👤</span><div style="flex:1"><div style="font-weight:800;font-size:13px">مصطفى عادل</div><div class="tiny muted">صبغة + قص · 12:00 م</div></div><span class="btn primary sm">ابدأ</span></div>
+        </div>
+      </div>
+      <div class="card" style="padding:16px">
+        <b style="font-size:13px">نظرة الشهر</b>
+        <div style="display:flex;align-items:flex-end;gap:6px;height:120px;margin-top:14px">
+          <i style="flex:1;height:35%;border-radius:6px 6px 0 0;background:var(--accent-soft)"></i>
+          <i style="flex:1;height:55%;border-radius:6px 6px 0 0;background:var(--accent-soft)"></i>
+          <i style="flex:1;height:42%;border-radius:6px 6px 0 0;background:var(--accent-soft)"></i>
+          <i style="flex:1;height:70%;border-radius:6px 6px 0 0;background:var(--accent-soft)"></i>
+          <i style="flex:1;height:62%;border-radius:6px 6px 0 0;background:var(--accent-soft)"></i>
+          <i style="flex:1;height:88%;border-radius:6px 6px 0 0;background:var(--accent)"></i>
+          <i style="flex:1;height:48%;border-radius:6px 6px 0 0;background:var(--accent-soft)"></i>
+        </div>
+        <div class="legend"><span><span class="dot" style="background:var(--accent)"></span>إيرادات يومية (مصدرها earnings-chart المُصلَح — BER-11)</span></div>
+        <div class="note" style="margin-top:12px">✅ <b>BER-01:</b> «معدل العمولة 15%» أعلى الشاشة يأتي من <span class="num">earnings.commission_rate</span> لا ثابت.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════ FRAME 3 · UNIFIED SCHEDULE ═══════════════════════ -->
+<div class="frame">
+  <div class="cap">
+    <b>3) «ساعات العمل وطلباتي» — التصميم الموحد المقترح (بعد CONS-02/08)</b>
+    <span class="tag">صفحة واحدة · إجازة واحدة</span>
+  </div>
+  <div class="inner c">
+    <div class="row between">
+      <div>
+        <h1 class="h1">ساعات العمل وطلباتي</h1>
+        <p class="sub">جدولك الأسبوعي + طلبات الإجازة والجزاءات — مصدر واحد</p>
+      </div>
+      <span class="badge b-gray">كانت: /barber/availability + /barber/requests</span>
+    </div>
+
+    <div class="grid c cols" style="margin-top:18px">
+      <!-- Working hours -->
+      <div class="card" style="padding:18px">
+        <div class="row between"><b style="font-size:13px">🕐 ساعات العمل الأسبوعية</b><span class="badge b-green">محفوظة ✓</span></div>
+        <div class="hours-row" style="display:flex;align-items:center;justify-content:space-between;padding:9px 12px;border-radius:9px;background:var(--sunken);margin-top:8px;font-size:12px;font-weight:700">
+          <span style="width:70px">الأحد</span><span class="num">9:00 – 22:00</span><span class="switch" style="width:34px;height:19px;border-radius:999px;background:var(--accent);position:relative;display:inline-block"><i style="position:absolute;width:15px;height:15px;border-radius:50%;background:#fff;top:2px;left:2px"></i></span>
+        </div>
+        <div class="hours-row" style="display:flex;align-items:center;justify-content:space-between;padding:9px 12px;border-radius:9px;background:var(--sunken);margin-top:6px;font-size:12px;font-weight:700">
+          <span style="width:70px">الاثنين</span><span class="num">9:00 – 22:00</span><span class="switch" style="width:34px;height:19px;border-radius:999px;background:var(--accent);position:relative;display:inline-block"><i style="position:absolute;width:15px;height:15px;border-radius:50%;background:#fff;top:2px;left:2px"></i></span>
+        </div>
+        <div class="hours-row" style="display:flex;align-items:center;justify-content:space-between;padding:9px 12px;border-radius:9px;background:var(--sunken);margin-top:6px;font-size:12px;font-weight:700">
+          <span style="width:70px">الثلاثاء</span><span class="muted">عطلة</span><span class="switch off" style="width:34px;height:19px;border-radius:999px;background:rgba(255,255,255,.14);position:relative;display:inline-block"><i style="position:absolute;width:15px;height:15px;border-radius:50%;background:#fff;top:2px;right:2px"></i></span>
+        </div>
+        <div class="note">✅ كل المفاتيح تعمل في الاتجاهين (BAV-01). ✅ الحفظ يعطي toast نجاح/فشل (BAV-04). ❌ لا حقل «إضافة إجازة» هنا — انتقل للقسم المجاور.</div>
+      </div>
+
+      <!-- Leaves + penalties -->
+      <div>
+        <div class="card" style="padding:18px">
+          <div class="row between"><b style="font-size:13px">🌴 طلبات الإجازة</b><span class="btn primary sm">+ طلب إجازة</span></div>
+          <div class="leave"><div><div style="font-size:12px;font-weight:800">إجازة سنوية · من 20 إلى 25 ديسمبر</div><div class="tiny muted">نوع: إجازة · قُدّم قبل 3 أيام</div></div><span class="badge b-amber">قيد المراجعة</span></div>
+          <div class="leave"><div><div style="font-size:12px;font-weight:800">إجازة مرضية · 2 ديسمبر</div><div class="tiny muted">السبب: برد</div></div><span class="badge b-green">معتمدة</span></div>
+          <div class="leave"><div><div style="font-size:12px;font-weight:800">راحة · 20 نوفمبر</div><div class="tiny muted">—</div></div><span class="badge b-red">مرفوضة</span></div>
+          <div class="note">✅ <b>CONS-02:</b> إجازة واحدة (leave_requests): مدى + نوع + موافقة + منع التداخل. <span class="old">نظام employee_time_off (يوم واحد، نوع وهمي) يُهجر بعد الهجرة.</span></div>
+        </div>
+        <div class="card" style="padding:18px;margin-top:14px">
+          <div class="row between"><b style="font-size:13px">⚠️ جزاءاتي</b><span class="badge b-gray">الإجمالي النشط: 150 ج.م</span></div>
+          <div class="leave"><div><div style="font-size:12px;font-weight:800">تأخير 18 دقيقة · 10 ديسمبر</div><div class="tiny muted">مصدر: تلقائي (محرك الحضور)</div></div><span class="badge b-red">مطبَّق · 150 ج.م</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════ FRAME 4 · SETTINGS MERGE ═══════════════════════ -->
+<div class="frame">
+  <div class="cap">
+    <b>4) /settings الموحد — قسم «هويتي الوظيفية» لدور الحلاق (CONS-01)</b>
+    <span class="tag">بعد دمج /barber/profile</span>
+  </div>
+  <div class="inner d">
+    <div class="row between">
+      <div><h1 class="h1">الإعدادات الشخصية</h1><p class="sub">كل إعداداتك في مكان واحد — بحث Ctrl+K · حارس تعديلات · 2FA</p></div>
+      <span class="badge b-indigo">الدور: حلاق</span>
+    </div>
+    <div class="grid" style="grid-template-columns:272px 1fr;margin-top:18px;gap:18px">
+      <div class="card" style="padding:10px">
+        <div style="padding:9px 10px;border-radius:9px;background:var(--accent-soft);color:var(--accent);font-size:12px;font-weight:800">▸ الملف الشخصي</div>
+        <div style="padding:9px 10px;font-size:12px;font-weight:700;color:var(--secondary)">الأمان (كلمة المرور + 2FA)</div>
+        <div style="padding:9px 10px;font-size:12px;font-weight:700;color:var(--secondary)">المظهر</div>
+        <div style="padding:9px 10px;font-size:12px;font-weight:700;color:var(--secondary)">التفضيلات (لغة + إشعارات العمل الستة)</div>
+      </div>
+      <div class="panel">
+        <b style="font-size:13px">هويتي الوظيفية <span class="badge b-gray">يظهر لدور الحلاق فقط</span></b>
+        <div class="grid2" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px">
+          <div class="field"><label>اسم العرض</label><div class="input">أحمد علي (Master Barber)</div></div>
+          <div class="field"><label>البايو</label><div class="input">حلاقة شعر ولحية — 8 سنوات خبرة…</div></div>
+          <div class="field"><label>العنوان</label><div class="input">شارع التحرير، القاهرة</div></div>
+          <div class="field"><label>معدل العمولة</label><div class="input" style="justify-content:space-between"><span class="num">15%</span><span class="lock">🔒 يحددها المدير</span></div></div>
+        </div>
+        <div class="note">
+          ✅ <b>BPR-01:</b> العمولة قراءة-فقط (كانت <span class="old">حقلًا معدِّلًا ذاتيًا</span>). ✅ لا حقل إيميل هنا (يُدار من «بيانات الحساب» — BPR-06). ✅ صورة واحدة عبر <span class="num">/profile/avatar</span> (BSET-02). ✅ كلمة مرور واحدة مع 2FA وتمهيد إبطال التوكن (BPR-04).
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div style="width:1440px;margin:0 auto 60px;color:var(--tertiary);font-size:11px;text-align:center">
+  AUDIT_V3.1_BARBER · READ-ONLY proposal · Design A/B — لا تمثيل عن كود منفَّذ · 2026-12-16
+</div>
+
+</body>
+</html>

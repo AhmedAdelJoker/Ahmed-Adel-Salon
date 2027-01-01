@@ -11,6 +11,11 @@ import {
 } from "@/components/ui/dialog";
 import type { Dispatch, SetStateAction } from "react";
 import { useTranslation } from "react-i18next";
+import {
+  PHONE_MAX_LENGTH,
+  isValidPhone,
+  sanitizePhoneInput,
+} from "@/features/customers/utils/customer";
 
 export default function CustomerFormDialog({
   open,
@@ -34,6 +39,10 @@ export default function CustomerFormDialog({
   onClose: () => void;
 }) {
   const { t } = useTranslation("customers");
+  const phoneInvalid =
+    String(form.phone || "").trim().length > 0 && !isValidPhone(form.phone);
+  const secondPhoneInvalid =
+    String(form.phone2 || "").trim().length > 0 && !isValidPhone(form.phone2);
   return (
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="max-w-md">
@@ -47,10 +56,14 @@ export default function CustomerFormDialog({
           </DialogHeader>
           <div className="custom-scrollbar flex-1 overflow-y-auto px-5 py-5 sm:px-8 sm:py-6 space-y-5">
             <div className="space-y-2">
-              <label className="text-xs font-bold text-slate-500">
+              <label
+                htmlFor="customer-form-name"
+                className="text-xs font-bold text-slate-500"
+              >
                 {t("form.nameLabel")} <span className="text-red-500">{t("form.nameRequired")}</span>
               </label>
               <Input
+                id="customer-form-name"
                 value={form.name || ""}
                 onChange={(event) =>
                   setForm((previous) => ({
@@ -65,45 +78,75 @@ export default function CustomerFormDialog({
             </div>
 
             <div className="space-y-2">
-              <label className="text-xs font-bold text-slate-500">
+              <label
+                htmlFor="customer-form-phone"
+                className="text-xs font-bold text-slate-500"
+              >
                 {t("form.phoneLabel")} <span className="text-red-500">{t("form.nameRequired")}</span>
               </label>
               <Input
+                id="customer-form-phone"
                 value={form.phone || ""}
                 onChange={(event) =>
                   setForm((previous) => ({
                     ...previous,
-                    phone: event.target.value.slice(0, 11),
+                    phone: sanitizePhoneInput(event.target.value),
                   }))
                 }
                 placeholder="010XXXXXXXX"
                 dir="ltr"
                 type="tel"
                 className="h-12 text-lg"
-                inputMode="numeric"
-                maxLength={11}
+                inputMode="tel"
+                maxLength={PHONE_MAX_LENGTH}
+                aria-invalid={phoneInvalid}
+                aria-describedby={phoneInvalid ? "customer-form-phone-error" : undefined}
               />
+              {phoneInvalid && (
+                <p
+                  id="customer-form-phone-error"
+                  className="text-[11px] font-bold text-red-500"
+                >
+                  {t("form.phoneInvalid")}
+                </p>
+              )}
             </div>
 
             <div className="space-y-2">
-              <label className="text-xs font-bold text-slate-500 flex items-center gap-1">
+              <label
+                htmlFor="customer-form-second-phone"
+                className="text-xs font-bold text-slate-500 flex items-center gap-1"
+              >
                 {t("form.secondPhoneLabel")}
               </label>
               <Input
+                id="customer-form-second-phone"
                 value={form.phone2 || ""}
                 onChange={(event) =>
                   setForm((previous) => ({
                     ...previous,
-                    phone2: event.target.value.slice(0, 11),
+                    phone2: sanitizePhoneInput(event.target.value),
                   }))
                 }
                 placeholder="010XXXXXXXX"
                 dir="ltr"
                 type="tel"
                 className="h-12 text-lg"
-                inputMode="numeric"
-                maxLength={11}
+                inputMode="tel"
+                maxLength={PHONE_MAX_LENGTH}
+                aria-invalid={secondPhoneInvalid}
+                aria-describedby={
+                  secondPhoneInvalid ? "customer-form-second-phone-error" : undefined
+                }
               />
+              {secondPhoneInvalid && (
+                <p
+                  id="customer-form-second-phone-error"
+                  className="text-[11px] font-bold text-red-500"
+                >
+                  {t("form.phoneInvalid")}
+                </p>
+              )}
             </div>
           </div>
           <DialogFooter className="gap-3">

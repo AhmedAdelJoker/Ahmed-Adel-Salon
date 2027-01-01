@@ -3,10 +3,13 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("react-hot-toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import {
-  ATTENDANCE_VIEW_MODES,
+  ATTENDANCE_AREAS,
+  ATTENDANCE_SUB_TABS,
   buildCalendarDays,
   filterArchiveRecords,
   normalizeCurrentRecords,
+  resolveAttendanceRoute,
+  scheduledAttendanceRate,
   statusLabel,
   statusTone,
 } from "@/features/attendance/utils/attendance";
@@ -18,17 +21,42 @@ const t = (key: string, opts?: Record<string, unknown>) => {
 };
 
 describe("attendance utils", () => {
-  it("exposes redesigned view modes including register/import", () => {
-    expect(ATTENDANCE_VIEW_MODES.map((m) => m.id)).toEqual([
+  it("exposes the redesigned 4-area IA with sub-tabs", () => {
+    expect(ATTENDANCE_AREAS.map((m) => m.id)).toEqual([
       "today",
-      "register",
+      "records",
       "leaves",
+      "financial",
+    ]);
+    expect(ATTENDANCE_AREAS.every((m) => m.labelKey.startsWith("attendance."))).toBe(true);
+    expect(ATTENDANCE_SUB_TABS.records?.map((m) => m.id)).toEqual([
+      "register",
       "calendar",
-      "analytics",
-      "penalties",
       "archive",
     ]);
-    expect(ATTENDANCE_VIEW_MODES.every((m) => m.labelKey.startsWith("attendance."))).toBe(true);
+    expect(ATTENDANCE_SUB_TABS.financial?.map((m) => m.id)).toEqual([
+      "analytics",
+      "penalties",
+    ]);
+  });
+
+  it("resolves legacy and new tab params into areas", () => {
+    expect(resolveAttendanceRoute("archive", null)).toEqual({
+      area: "records",
+      recordsSub: "archive",
+      financialSub: "analytics",
+    });
+    expect(resolveAttendanceRoute("penalties", null).area).toBe("financial");
+    expect(resolveAttendanceRoute("penalties", null).financialSub).toBe("penalties");
+    expect(resolveAttendanceRoute("records", "calendar")).toEqual({
+      area: "records",
+      recordsSub: "calendar",
+      financialSub: "analytics",
+    });
+    expect(resolveAttendanceRoute("financial", null).financialSub).toBe("analytics");
+    expect(resolveAttendanceRoute("leaves", null).area).toBe("leaves");
+    expect(resolveAttendanceRoute(null, null).area).toBe("today");
+    expect(resolveAttendanceRoute("nonsense", "nonsense").area).toBe("today");
   });
 
   it("normalizes /barber-presence/current records into UI shape", () => {
@@ -59,6 +87,28 @@ describe("attendance utils", () => {
     });
     expect(records[0].stats?.lateMinutes).toBe(10);
     expect(Array.isArray(records[0].all_logs)).toBe(true);
+  });
+
+  it("maps /current total_worked_hours and late minutes from logs_today", () => {
+    const records = normalizeCurrentRecords(
+      [
+        {
+          employee_id: 3,
+          employee_name: "Mona",
+          current_status: "break",
+          total_worked_hours: 3.9,
+          total_worked_minutes: 234,
+          is_late: false,
+          logs_today: [
+            { status: "in", created_at: "2026-12-12T07:05:00", late_minutes: 0 },
+            { status: "break", created_at: "2026-12-12T11:00:00", late_minutes: 0 },
+          ],
+        },
+      ] as any,
+      [] as any,
+    );
+    expect(records[0].stats?.totalHours).toBe(3.9);
+    expect(records[0].stats?.lateMinutes).toBe(0);
   });
 
   it("filters and flattens archive records by date/search/employee", () => {
@@ -122,6 +172,22 @@ describe("attendance utils", () => {
     expect(day3).toBeTruthy();
     expect(day3?.presentCount).toBe(2);
     expect(day3?.lateCount).toBeGreaterThanOrEqual(1);
+  });
+
+  it("computes attendance rate over scheduled staff only", () => {
+    expect(
+      scheduledAttendanceRate([
+        { scheduled: true, state: "present" },
+        { scheduled: true, state: "present" },
+        { scheduled: true, state: "absent" },
+        { scheduled: true, state: "leave" },
+        { scheduled: false, state: "off" },
+      ]),
+    ).toBe(50);
+    expect(scheduledAttendanceRate([{ scheduled: false, state: "off" }])).toBeNull();
+    expect(scheduledAttendanceRate([])).toBeNull();
+    expect(scheduledAttendanceRate(null)).toBeNull();
+    expect(scheduledAttendanceRate(undefined)).toBeNull();
   });
 
   it("maps status labels/tones", () => {

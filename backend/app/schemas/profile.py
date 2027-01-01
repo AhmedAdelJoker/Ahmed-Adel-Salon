@@ -3,8 +3,6 @@ from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
-from app.core.security import validate_password_strength
-
 
 class ProfileRead(BaseModel):
     id: int
@@ -18,6 +16,11 @@ class ProfileRead(BaseModel):
     profile_image_url: Optional[str] = None
     display_name: Optional[str] = None
     bio_ar: Optional[str] = None
+    address: Optional[str] = None
+    # Read-only on this surface: the commission rate is a payroll input owned
+    # by HR, shown to the barber for information only. Writable paths are the
+    # manage-employees routes, never /profile.
+    commission_rate: Optional[float] = None
     totp_enabled: bool = False
     # Per-user page-access overrides consumed by the route guard, sidebar and
     # command palette. Absent/None means "role defaults apply".
@@ -31,6 +34,7 @@ class ProfileUpdate(BaseModel):
     email: Optional[EmailStr] = Field(default=None)
     display_name: Optional[str] = Field(default=None, max_length=255)
     bio_ar: Optional[str] = Field(default=None)
+    address: Optional[str] = Field(default=None, max_length=500)
 
     @field_validator("email", mode="before")
     @classmethod
@@ -47,11 +51,5 @@ class ProfileUpdate(BaseModel):
         return value
 
 
-class ChangePasswordPayload(BaseModel):
-    current_password: str
-    new_password: str
-
-    @field_validator("new_password")
-    @classmethod
-    def validate_new_password(cls, value: str) -> str:
-        return validate_password_strength(value)
+# Password changes are not a profile concern: the single audited endpoint is
+# POST /auth/change-password (see app.services.password_service).

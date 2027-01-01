@@ -52,7 +52,7 @@ const DialogContent = React.forwardRef<
           >
             {children}
             {showCloseButton ? (
-              <DialogPrimitive.Close className="absolute left-4 top-4 z-20 rounded-xl p-2 text-slate-400 opacity-80 transition-all hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus:ring-4 focus:ring-indigo-600/10 sm:left-5 sm:top-5 dark:text-slate-500 dark:hover:bg-white/5 dark:hover:text-slate-50 dark:focus:ring-sky-400/10">
+              <DialogPrimitive.Close className="absolute left-4 top-4 z-20 rounded-xl p-2 text-content-secondary opacity-90 transition-all hover:bg-sunken hover:text-content focus:outline-none focus:ring-4 focus:ring-accent/10 sm:left-5 sm:top-5">
                 <XIcon className="h-[1.2rem] w-[1.2rem]" />
                 <span className="sr-only">{t("actions.close")}</span>
               </DialogPrimitive.Close>

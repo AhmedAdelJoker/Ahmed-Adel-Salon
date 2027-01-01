@@ -1,7 +1,7 @@
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
@@ -23,8 +23,14 @@ class PreferenceRead(BaseModel):
 
 
 class PreferenceUpdate(BaseModel):
-    language: Optional[str] = Field(default=None, max_length=10)
-    theme: Optional[str] = Field(default=None, max_length=20)
+    # Closed vocabularies: an unknown value is a client bug and must 422
+    # instead of being stored and then normalised away on the next read.
+    # `system` is a stored choice, not a painted theme; the client resolves
+    # it against the OS preference.
+    model_config = ConfigDict(extra="forbid")
+
+    language: Optional[Literal["ar", "en"]] = None
+    theme: Optional[Literal["light", "dark", "system"]] = None
     notifications_enabled: Optional[bool] = None
 
 

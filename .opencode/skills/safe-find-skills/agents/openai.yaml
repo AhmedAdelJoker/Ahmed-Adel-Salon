@@ -1,0 +1,6 @@
+interface:
+  display_name: "Safe Find Skills"
+  short_description: "Discover and review agent skills before safe installation"
+  default_prompt: "Use $safe-find-skills to find and security-review a suitable skill before I decide whether to install it."
+policy:
+  allow_implicit_invocation: true

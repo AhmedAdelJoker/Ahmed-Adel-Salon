@@ -40,26 +40,20 @@ const BarberWorkStation = () => {
     loading,
     timerRunning,
     elapsedTime,
-    serviceNotes,
-    setServiceNotes,
-    productsUsed,
-    setProductsUsed,
     showCompleteDialog,
     setShowCompleteDialog,
     showCancelDialog,
     setShowCancelDialog,
     tipAmount,
     setTipAmount,
-    audioEnabled,
-    setAudioEnabled,
     fetchAppointments,
     formatTime,
     handleStartTimer,
     handlePauseTimer,
+    handleResumeTimer,
+    timerPaused,
     handleCompleteService,
     handleCancelService,
-    handleAddProduct,
-    totalProducts,
     formatCurrency,
     loadError,
   } = useBarberWorkStation();
@@ -92,16 +86,10 @@ const BarberWorkStation = () => {
   }
 
   if (!appointment) {
-    if (loading) {
-      return (
-        <div className="min-h-screen flex items-center justify-center">
-          <div className="animate-spin text-accent">
-            <Clock size={48} />
-          </div>
-        </div>
-      );
-    }
-    // Show appointment selection when no appointmentId
+    // Show appointment selection when no appointmentId.
+    // (`loading` was already handled above — the second inner check here was
+    // unreachable dead code that made the empty state look like it had a
+    // loading variant.)
     return (
       <div>
         <PageShell contained>
@@ -185,35 +173,29 @@ const BarberWorkStation = () => {
           formatTime={formatTime}
           formatCurrency={formatCurrency}
           onStartTimer={handleStartTimer}
-          onPauseTimer={handlePauseTimer}
+          onPauseTimer={() => void handlePauseTimer()}
+          onResumeTimer={() => void handleResumeTimer()}
           onComplete={() => setShowCompleteDialog(true)}
+          timerPaused={timerPaused}
           appointment={appointment}
         />
 
         {/* Main Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           <ServiceDetailsPanel
-            serviceNotes={serviceNotes}
-            setServiceNotes={setServiceNotes}
-            productsUsed={productsUsed}
-            setProductsUsed={setProductsUsed}
-            onAddProduct={handleAddProduct}
-            totalProducts={totalProducts}
+            appointment={appointment}
             formatCurrency={formatCurrency}
           />
           <QuickActionsPanel
             elapsedTime={elapsedTime}
-            totalProducts={totalProducts}
             appointmentTotalAmount={appointment.total_amount}
             tipAmount={tipAmount}
             formatTime={formatTime}
             formatCurrency={formatCurrency}
-            audioEnabled={audioEnabled}
-            setAudioEnabled={setAudioEnabled}
-onComplete={() => setShowCompleteDialog(true)}
-        onCancel={() => setShowCancelDialog(true)}
-        status={appointment.status}
-        />
+            onComplete={() => setShowCompleteDialog(true)}
+            onCancel={() => setShowCancelDialog(true)}
+            status={appointment.status}
+          />
         </div>
       </PageShell>
 
@@ -232,7 +214,7 @@ onComplete={() => setShowCompleteDialog(true)}
           <div className="p-5 space-y-4">
             <div className="space-y-1.5">
               <label className="text-[10px] font-black text-content-secondary">
-                البشكيرش (اختياري)
+                البقشيش (اختياري)
               </label>
               <Input
                 type="number"
@@ -247,7 +229,6 @@ onComplete={() => setShowCompleteDialog(true)}
                 <CheckCircle size={14} /> الإجمالي:{" "}
                 {formatCurrency(
                   (appointment.total_amount || 0) +
-                    totalProducts +
                     (Number(tipAmount) || 0),
                 )}
               </p>
