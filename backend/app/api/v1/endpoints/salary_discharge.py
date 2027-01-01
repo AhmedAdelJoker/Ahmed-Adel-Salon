@@ -3,9 +3,11 @@ from decimal import Decimal
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi.encoders import jsonable_encoder
 from sqlalchemy.orm import Session, selectinload
 
-from app.api.deps import require_owner_or_admin, require_owner_manager_or_accountant
+from app.api.deps import require_manage_employees, require_owner_or_admin, require_owner_manager_or_accountant
+from app.core import payroll_idempotency as pidemp
 from app.core.audit import audit_log
 from app.core.clock import utc_now_naive
 from app.db.session import get_db
@@ -77,7 +79,7 @@ def create_salary_discharge(
     payload: SalaryDischargeCreate,
     request: Request = None,
     db: Session = Depends(get_db),
-    current_user=Depends(require_owner_manager_or_accountant),
+    current_user=Depends(require_manage_employees),
 ):
     try:
         discharge = svc.build_discharge(db, payload.month, payload.year, payload.employee_ids, current_user.id)
@@ -150,7 +152,7 @@ def approve_salary_discharge(
     discharge_id: int,
     request: Request = None,
     db: Session = Depends(get_db),
-    current_user=Depends(require_owner_manager_or_accountant),
+    current_user=Depends(require_manage_employees),
 ):
     discharge = db.query(SalaryDischarge).filter(SalaryDischarge.id == discharge_id).first()
     if not discharge:
@@ -179,6 +181,7 @@ def approve_salary_discharge(
 def pay_salary_discharge(
     discharge_id: int,
     payment_method: Optional[str] = None,
+    idempotency_key: Optional[str] = Query(None),
     request: Request = None,
     db: Session = Depends(get_db),
     # Paying a whole month's discharge moves the same money as bulk payroll
@@ -190,10 +193,30 @@ def pay_salary_discharge(
     if not discharge:
         raise HTTPException(status_code=404, detail="Discharge not found")
 
+    key = pidemp.normalize_key(
+        idempotency_key or (request.headers.get("Idempotency-Key") if request else None)
+    )
+    fp = None
+    if key:
+        fp = pidemp.fingerprint("pay_salary_discharge", {
+            "discharge_id": discharge_id,
+            "payment_method": str(payment_method or "cash").strip().lower(),
+            # Immutable approved-sheet total (outcome["total_amount"] shrinks
+            # when some records were already paid by another path).
+            "total_amount": str(svc._item_total(discharge)),
+        })
+        replay = pidemp.find_replay(db, user_id=current_user.id, key=key, action="pay_salary_discharge", fp=fp)
+        if replay is not None:
+            return replay
+
     try:
         outcome = svc.pay_discharge(db, discharge, payment_method=payment_method, user=current_user)
     except ValueError as exc:
-        db.rollback()
+        replay = pidemp.try_replay_after_failure(
+            db, user_id=current_user.id, key=key, action="pay_salary_discharge", fp=fp
+        )
+        if replay is not None:
+            return replay
         raise HTTPException(status_code=400, detail=str(exc))
     except HTTPException:
         raise
@@ -201,6 +224,7 @@ def pay_salary_discharge(
         db.rollback()
         raise HTTPException(status_code=500, detail=str(exc))
 
+    response = jsonable_encoder(SalaryDischargePayResult(**outcome), by_alias=True)
     audit_log(
         db,
         request,
@@ -208,9 +232,9 @@ def pay_salary_discharge(
         action="pay_salary_discharge",
         entity_type="salary_discharge",
         entity_id=discharge.id,
-        description=outcome,
+        description={**outcome, **pidemp.audit_fields(key=key, fp=fp, response=response)},
     )
-    return outcome
+    return response
 
 
 @router.post("/{discharge_id}/cancel", response_model=SalaryDischargeRead)
@@ -218,7 +242,7 @@ def cancel_salary_discharge(
     discharge_id: int,
     request: Request = None,
     db: Session = Depends(get_db),
-    current_user=Depends(require_owner_manager_or_accountant),
+    current_user=Depends(require_manage_employees),
 ):
     discharge = db.query(SalaryDischarge).filter(SalaryDischarge.id == discharge_id).first()
     if not discharge:

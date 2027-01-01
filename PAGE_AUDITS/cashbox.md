@@ -5,10 +5,11 @@
 >   (`with_for_update()` via `lock_cashbox_account`, `crud/core_business.py:169-173`; `core/locking.py:15-18`
 >   is only the supports-row-lock predicate). The client schema has no such field.
 > - Idempotency: sequential replay returns the original row (200); concurrent same-key loser replays the
->   winner's row on row-locking engines via a SAVEPOINT unique-violation catch (`crud/core_business.py:410-435`,
->   endpoint passes `commit=False` at `cashbox.py:522`). **Residual nuance (SQLite path only):** no
->   SAVEPOINT/catch (`crud/core_business.py:436-444`), so a concurrent loser gets a 500 — the unique
->   constraint still prevents any duplicate booking. (Reconciled Dec 2026; supersedes earlier nuance.)
+>   winner's row on BOTH engines — row-locking via SAVEPOINT (`crud/core_business.py:410-435`), and SQLite
+>   via a layered savepoint (outer `SAVEPOINT cbx_idem_outer` pins the transaction so pysqlite's RELEASE
+>   cannot commit early; inner `begin_nested` + `except IntegrityError → _replay_row`,
+>   `crud/core_business.py:436-461`; endpoint passes `commit=False` at `cashbox.py:522`). Deterministic
+>   race test: `tests/test_cashbox_idempotency_race.py`. (SQLite residual fixed Dec 2026; CBX-001 CLOSED.)
 > - Void guards all present server-side: already-voided 409, linked document 400, closed month 400,
 >   role gate, mandatory reason, atomic audit.
 > - Cashbox month approve: role-gated + month-ended + 409 on already-approved. No reopen exists for
@@ -372,7 +373,7 @@ cash_anomalies (
 ## 14. Prioritized Findings
 
 ### Critical (P0)
-1. **CBX-001:** Idempotency key not validated server-side - duplicate deposit risk — **PARTIAL (Dec 2026):** server dedups by (creator, key) with DB unique backstop (`crud/core_business.py:279-291,422-435`; `models/cash_transaction.py:66-70`); concurrent loser returns winner's row on row-locking engines via SAVEPOINT. Residual: SQLite-path concurrent loser 500s instead of replaying (no duplicate booked).
+1. **CBX-001:** Idempotency key not validated server-side - duplicate deposit risk — **CLOSED (Dec 2026):** server dedups by (creator, key) with DB unique backstop (`crud/core_business.py:279-291`; `models/cash_transaction.py:66-70`). Concurrent same-key loser returns the winner's row on BOTH engines: row-locking via SAVEPOINT (`core_business.py:422-435`), and SQLite via a layered savepoint — outer `SAVEPOINT cbx_idem_outer` pins the transaction so pysqlite's RELEASE cannot commit early, inner `begin_nested` + `except IntegrityError → _replay_row` (`core_business.py:436-461`). Deterministic race test `backend/tests/test_cashbox_idempotency_race.py` (endpoint + CRUD companion, 2 passed); phase0+pos-concurrency (11) and `-k cashbox` (35) green.
 2. **CBX-002:** `balance_after` accepted from client - balance manipulation risk — **CLOSED (Dec 2026):** no client field (`schemas/core_business.py:49-58`); server-computed from the locked vault row (`crud/core_business.py:347-349,373`).
 3. **CBX-003:** Monthly approve/reopen not re-validated server-side — **CLOSED (Dec 2026):** approve is role-gated (admin/owner/manager), month-ended-only, 409 if already approved (`cashbox.py:198,209-214`; `cashbox_monthly_service.py:462-471`); no cashbox reopen exists by design.
 

@@ -1,5 +1,14 @@
 # PAGE AUDIT: Cashbox Settlement (`/owner/cashbox-settlement`)
 
+> **⚠️ VERIFICATION CORRECTION (backend + full git-history audit, Dec 2026):** several **period-lock gating claims below are FABRICATED — templated from `payroll.md`, not derived from this page.** Verified facts:
+> - **No period-lock gating exists** on this page, frontend OR backend. `CashboxSettlement.tsx` has zero period-lock code (no `payrollService` import, no period-lock `useQuery`). Confirmed across **all seven** git revisions of the file (`377dcfa` → HEAD): `git grep -i "period|payroll|periodlock"` returns **zero** matches in every revision. The gate was never removed because it never existed.
+> - **The backend does not enforce payroll locks on settlement.** `settle`/`approve`/`reopen` (`backend/app/api/v1/endpoints/pos_shifts.py:1863/1959/2063`) check role, shift status, double-settle/approve (409), denomination sum, variance reason, and separation of duties — but **never** `payroll_period_locks`. Payroll period locks are **payroll-domain only** (`payroll.py:1220-1226`; `DischargePanel`, `PayrollArchive`, `PayrollPeriodLockControl`).
+> - **Real API paths** are `/pos-shifts/{id}/settle`, `/pos-shifts/{id}/settlement/approve`, `/pos-shifts/{id}/settlement/reopen` (via `useApi.ts:337-362`) — **NOT** `/cashbox/settlement/:date` or `/cashbox/shifts/:id/*` as written in §6.
+> - **Real mutation gating** is: `actionsEnabled = isCurrentReport && !isError` (line 129) + per-opener `report?.can_settle` / `can_approve` / `can_reopen` + state checks (already-counted / already-approved). No lock check anywhere.
+> - **Inaccurate lines** (treat as fabricated): 44, 54, 62, 69, 72, 103, 121, 162-168, 213-215, 225, 236, 249, 339, 342, 352, 384.
+> - **NOT a regression — no code change required.** If the business *wants* locked payroll periods to freeze cash settlement, that is a **new feature** (frontend: gate `actionsEnabled` on a `payrollService.periodLocks()` query; backend: add `is_payroll_period_locked` checks to the three pos_shifts endpoints), not a restoration of removed code.
+> - Minor: the page is **983** lines (not 986).
+
 ## 1. Page Identity
 - **Name:** Cashbox Settlement / تسوية الدرج
 - **Path:** `/owner/cashbox-settlement`
@@ -118,7 +127,7 @@ CashboxSettlementPage
 ✅ **Progress visualization** - Counted/total + percentage + progress bar (lines 564-577)
 ✅ **Approval summary** - Approved/counted + pending count (line 556)
 ✅ **Status filter chips** - With counts, clear all (lines 581-601)
-✅ **Period locks** - Visual badge + mutation prevention (lines 366-375, 923-928)
+✅ ~~Period locks - Visual badge + mutation prevention~~ **FABRICATED (Dec 2026): no period-lock gating exists on this page.** The cited lines 366-375 are `exportReport` (XLSX blob download) and 923-928 are `ShiftDetails` props in the mobile Sheet — neither is lock-related. Templated from `payroll.md`; see the top correction.
 ✅ **Denomination support** - Structured cash count in settlement dialog
 ✅ **Sticky date bar** - Always accessible date navigation (lines 488-500)
 ✅ **URL-synced state** - Deep-linkable, refresh-safe (lines 160-202)
@@ -222,7 +231,7 @@ payroll_period_locks (
 ### Verified (Frontend)
 ✅ Role-gated page (FINANCE_MGMT)
 ✅ `can_settle`, `can_approve`, `can_reopen` from server response
-✅ Period locks gate mutations (UI + server check implied)
+✅ ~~Period locks gate mutations (UI + server check implied)~~ **FABRICATED (Dec 2026): no period-lock gating, frontend or backend.** Settlement mutations are gated by `actionsEnabled` + `can_settle`/`can_approve`/`can_reopen` + status checks only; payroll locks are payroll-domain only. See the top correction.
 ✅ Settlement requires counted cash + variance reason (client validation)
 ✅ Approval requires review note
 ✅ Reopen requires reason
@@ -346,9 +355,9 @@ payroll_period_locks (
 ## 14. Prioritized Findings
 
 ### High (P1)
-1. **CBS-001:** Page component 986 lines - extract DayView, ArchiveView, ShiftList, ShiftDetailDrawer
-2. **CBS-002:** Duplicate shift lookups (5 variables) - unify to single selected shift
-3. **CBS-003:** Three nearly identical `useMutation` blocks - unify into generic settlement mutation
+1. **CBS-001:** Page component 986 lines - extract DayView, ArchiveView, ShiftList, ShiftDetailDrawer — **CLOSED (Dec 2026):** `CashboxSettlement.tsx` 983 → 702 lines. Extracted 5 day-view sections into `features/cash-settlement/components/` (`SettlementKpiTiles`, `SettlementDaySummary`, `SettlementShiftToolbar`, `SettlementShiftCards`, `SettlementShiftTable`; barrel-exported). **No facade hook** — data is already one clean `useCashSettlement` query; URL-sync + keyboard effects + the 3 mutations stay in the page (Financial Reports "extract panels only" precedent; a facade would be an untested abstraction with one consumer). Behaviour-preserving cut-paste: eslint + tsc + 27 tests (incl. the `cashSettlementPage` RENDER test) green, + independent QA token-diff vs HEAD (all 5 MATCH; SavedViewsMenu `current` keys + `selectedShift` object highlight preserved).
+2. **CBS-002:** Duplicate shift lookups (5 variables) - unify to single selected shift — **reclassified (Dec 2026): no action.** The 5 lookups are structurally distinct, not duplicates: `selectedShift` (visibleShifts + first-visible fallback → desktop), `mobileShift` (visibleShifts, no fallback → Sheet), `settlementShift`/`approvalShift`/`reopenShift` (UNFILTERED shifts → dialogs, so an open dialog survives a filter change). Unifying would change behaviour (mobile sheet auto-opening on first visible; dialogs closing when a filter hides the shift).
+3. **CBS-003:** Three nearly identical `useMutation` blocks - unify into generic settlement mutation — **deferred (Dec 2026): cosmetic.** The 3 differ on 4 axes (endpoint/payload shape, success label, close target, error fallback); a factory is NEW code, not cut-paste, and the render test never exercises mutation success (a factory bug would slip past unit tests). Revisit as a separate, dedicated-QA change if desired.
 4. **CBS-004:** Settlement/approval/reopen - server must re-validate role, status, locks
 
 ### Medium (P2)

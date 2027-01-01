@@ -149,6 +149,9 @@ def build_discharge(
     created_by_id: Optional[int] = None,
 ) -> SalaryDischarge:
     """Create or regenerate the draft discharge sheet for one month."""
+    # A sealed payroll period cannot be rewritten through the discharge API,
+    # which creates/updates the same payroll_records as the regular endpoints.
+    payroll_service.ensure_payroll_period_open(db, year, month)
     month_days = days_in_month(year, month)
     q = db.query(SalaryDischarge).filter(SalaryDischarge.month == month, SalaryDischarge.year == year)
     existing = q.first()
@@ -265,6 +268,9 @@ def approve_discharge(db: Session, discharge: SalaryDischarge, approver: Optiona
         raise ValueError("discharge is already approved or paid")
     if discharge.status == "cancelled":
         raise ValueError("cannot approve a cancelled discharge")
+    # Approve writes `calculated` amounts into payroll_records for the period;
+    # honour the period lock just like /calculate, /pay and /audit.
+    payroll_service.ensure_payroll_period_open(db, discharge.year, discharge.month)
     # Maker-checker, always: whoever built the sheet must not approve it.
     # A whole month's payout approved by its own builder is one person
     # moving the payroll alone. (Direct service calls pass approver=None

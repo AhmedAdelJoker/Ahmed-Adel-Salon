@@ -69,6 +69,7 @@ export const PayrollRow = memo(function PayrollRow({
   onAudit,
   onExpectedNet,
   onSendWhatsApp,
+  canEditPayroll = true,
 }: {
   row: PayrollRecord;
   isSelected: boolean;
@@ -83,6 +84,7 @@ export const PayrollRow = memo(function PayrollRow({
   onAudit: (id: number | string) => void;
   onExpectedNet: (id: number | string) => void;
   onSendWhatsApp?: (id: string | number) => void;
+  canEditPayroll?: boolean;
 }) {
   const { t } = useTranslation("owner");
   const canPay = row.status !== "paid" && row.status !== "cancelled";
@@ -100,11 +102,11 @@ export const PayrollRow = memo(function PayrollRow({
       <td className="payroll-cell-tight text-center">
         <button
           type="button"
-          disabled={!canPay}
+          disabled={!canPay || !canEditPayroll}
           onClick={() => onToggleSelect(row.id as string | number)}
           className={cn(
             "mx-auto flex h-9 w-9 items-center justify-center rounded-lg border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500/60",
-            !canPay && "cursor-not-allowed opacity-30",
+            (!canPay || !canEditPayroll) && "cursor-not-allowed opacity-30",
             isSelected ? "border-transparent bg-accent text-white shadow-soft" : "border-line bg-raised hover:border-line-strong",
           )}
           aria-label={t("payroll.selectRow", { name: String(row.employee_name_snapshot || "") })}
@@ -153,7 +155,7 @@ export const PayrollRow = memo(function PayrollRow({
       </td>
       <td className="payroll-cell print:hidden">
         <div className="flex items-center justify-center gap-1">
-          {canPay ? (
+          {canPay && canEditPayroll ? (
             <Button
               type="button"
               size="sm"
@@ -162,7 +164,7 @@ export const PayrollRow = memo(function PayrollRow({
             >
               {t("payroll.payButton")}
             </Button>
-          ) : (
+          ) : canEditPayroll ? (
             <span
               className="inline-flex items-center gap-1 rounded-full border border-line bg-sunken px-2 py-1 text-[9px] font-black text-content-tertiary"
               title={row.status === "paid" ? t("payroll.paidLockedNote") : t("payroll.cancelledLockedNote")}
@@ -170,7 +172,7 @@ export const PayrollRow = memo(function PayrollRow({
               <Lock size={10} aria-hidden />
               {t("payroll.lockedShort")}
             </span>
-          )}
+          ) : null}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
@@ -195,7 +197,7 @@ export const PayrollRow = memo(function PayrollRow({
               >
                 <FileSpreadsheet size={12} className="me-2" aria-hidden /> {t("payroll.payslipPdf")}
               </DropdownMenuItem>
-              {row.status === "paid" && onSendWhatsApp ? (
+              {row.status === "paid" && onSendWhatsApp && canEditPayroll ? (
                 <DropdownMenuItem
                   onClick={() => onSendWhatsApp(row.id as string | number)}
                   className="text-xs font-bold"
@@ -209,12 +211,12 @@ export const PayrollRow = memo(function PayrollRow({
               >
                 <ShieldCheck size={12} className="me-2" aria-hidden /> {t("payroll.disciplineReport")}
               </DropdownMenuItem>
-              {canEdit ? (
+              {canEdit && canEditPayroll ? (
                 <DropdownMenuItem onClick={() => onEdit(row)} className="text-xs font-bold">
                   <Pencil size={12} className="me-2" aria-hidden /> {t("payroll.manualEdit")}
                 </DropdownMenuItem>
               ) : null}
-              {row.status !== "paid" && row.status !== "cancelled" ? (
+              {canEditPayroll && row.status !== "paid" && row.status !== "cancelled" ? (
                 <DropdownMenuItem
                   onClick={() => onAudit(row.id as string | number)}
                   disabled={auditing || row.status !== "calculated"}
@@ -224,7 +226,7 @@ export const PayrollRow = memo(function PayrollRow({
                   {auditing ? t("payroll.auditingShort") : t("payroll.auditAction")}
                 </DropdownMenuItem>
               ) : null}
-              {row.status !== "paid" && row.status !== "cancelled" ? (
+              {canEditPayroll && row.status !== "paid" && row.status !== "cancelled" ? (
                 <DropdownMenuItem
                   onClick={() => onCancel(row.id as number | string)}
                   className="text-xs font-bold text-danger-content focus:text-danger-content data-[highlighted]:text-danger-content"

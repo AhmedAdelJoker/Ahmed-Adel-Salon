@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import toast from "react-hot-toast";
 import payrollService from "@/services/payrollService";
@@ -89,11 +89,23 @@ export function usePayrollDischarge(
     }
   };
 
+  // One key per discharge pay attempt; kept across a failed submit so a retry
+  // replays/retries safely, rotated after success or when switching sheets.
+  const payKeyRef = useRef<{ id: number; key: string } | null>(null);
   const paySheet = async (discharge: SalaryDischarge) => {
     setPayingId(discharge.id);
+    if (payKeyRef.current?.id !== discharge.id) {
+      payKeyRef.current = {
+        id: discharge.id,
+        key: typeof crypto !== "undefined" && "randomUUID" in crypto
+          ? crypto.randomUUID()
+          : `discharge-pay-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+      };
+    }
     try {
-      const result = await payrollService.payDischarge(discharge.id);
+      const result = await payrollService.payDischarge(discharge.id, payKeyRef.current.key);
       toast.success(t("payroll.dischargePaid", { count: toNumber(result?.paid_count) }));
+      payKeyRef.current = null;
       await fetchDischarges(true);
     } catch (err) {
       toast.error(getApiErrorMessage(err) || t("payroll.dischargePayFailed"));

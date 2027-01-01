@@ -96,7 +96,7 @@ PayrollPage
 14. **Print/Export** - CSV, Excel, PDF, Bank transfer file
 
 ### Data Flow
-- `usePayroll` = **God Hook** (150+ destructured values on lines 53-151)
+- ~~`usePayroll` = **God Hook** (150+ destructured values on lines 53-151)~~ — **resolved (Dec 2026):** `usePayroll` is a thin facade composing 8 focused sub-hooks (`usePayrollPeriod`, `usePayrollFilters`, `usePayrollData`, `usePayrollSelection`, `usePayrollAdvances`, `usePayrollMutations`, `usePayrollPrint`, `usePayrollSystemLinks`); the ~98-value destructure is the unchanged public contract, not monolithic logic.
 - Server-side pagination, filtering, sorting
 - `usePayrollDischarge` separate hook (good)
 - Optimistic updates for pay/advance/edit
@@ -123,8 +123,8 @@ PayrollPage
 ### Issues & Gaps
 | Issue | Severity | Evidence |
 |-------|----------|----------|
-| **Massive God Hook** - `usePayroll` returns 150+ values | Critical | Lines 53-151: 98 destructured values |
-| **Huge page component** (890 lines) | High | Single component does everything |
+| ~~**Massive God Hook**~~ - `usePayroll` returns 150+ values | ~~Critical~~ **Resolved** | Facade over 8 sub-hooks (Dec 2026); the destructure is the stable contract |
+| ~~**Huge page component**~~ (890 lines) | ~~High~~ **Closed** | 890 → 532 (Dec 2026): 5 inline sections extracted to `features/payroll/components/` |
 | **Inline CSS import** - `@import '@/features/payroll/styles/payroll.css'` | Low | Line 47 |
 | **Virtualization only in archive** - Main payroll table not virtualized | Medium | `PayrollTable` renders all rows |
 | **Advance age calculation** - Client fallback differs from server | Medium | Lines 883-890: `advanceAge` function |
@@ -144,19 +144,9 @@ PayrollPage
 - **Forms:** Modals via `PayrollModals` component (centralized)
 
 ### Code Quality Issues
-1. **God Hook `usePayroll`** - 150+ return values mixing:
-   - Period state + sync
-   - Table data + pagination + selection
-   - Hero KPIs + insights
-   - Modals state (5+ modals)
-   - Mutations (calculate, pay, bulk, advance, edit, cancel, audit, delete)
-   - Filters + sorting + view mode
-   - Export params
-   - Employee filter + drill-down
-   - Period locks
-   → **Must split:** `usePayrollPeriod`, `usePayrollTable`, `usePayrollModals`, `usePayrollActions`, `usePayrollInsights`
+1. ~~**God Hook `usePayroll`** - 150+ return values mixing~~ — **resolved (Dec 2026):** already split into 8 focused sub-hooks behind an unchanged facade (`usePayrollPeriod`, `usePayrollFilters`, `usePayrollData`, `usePayrollSelection`, `usePayrollAdvances`, `usePayrollMutations`, `usePayrollPrint`, `usePayrollSystemLinks`). The page's ~98-value destructure is the public contract, not the problem.
 
-2. **Page too large** (890 lines) - extract tab panels, hero, table
+2. ~~**Page too large** (890 lines)~~ — **closed (Dec 2026):** 890 → 532. Extracted 5 inline sections into `features/payroll/components/` (barrel-exported, payroll convention = internal `useTranslation`): `PayrollSkeleton`, `EmployeeFilterBanner`, `PayrollQuickLinks`, `PayrollHeaderActions` (16 props, incl. the render-local `exportParams`), `PayrollAdvancesPanel` (ledger + `advanceAge`). Behaviour-preserving cut-paste; the URL-sync/hashchange effects, keyboard tab-nav, both ConfirmDialogs, and the `PayrollTable`/`PayrollModals`/`PayrollHero` call sites stay in the page. Tab bar (~40 lines) intentionally left (a11y-pinned by `payroll-a11y.spec.ts`).
 
 3. **Duplicate confirm dialogs** - cancel, advance delete, bulk delete (archive)
 
@@ -257,6 +247,7 @@ payroll_period_locks (
 ### Needs Backend Verification (Critical)
 | Risk | Scenario | Mitigation |
 |------|----------|------------|
+> **Dec 2026 verification:** double payment is prevented by atomic claim + unique cash reference and payment idempotency keys were added (PYR-003 CLOSED); period lock on all mutations including discharges was closed (PYR-004). See §14 for evidence — do not read these rows as open P0s.
 | **P0: Payroll calculation manipulation** | API call with modified `base_salary`/`allowances` | Server recomputes from employee master data |
 | **P0: Double payment** | Bulk pay submitted twice | Idempotency key on payment endpoints |
 | **P0: Period lock bypass** | Direct API to pay cancelled record in locked period | Server re-checks lock on every mutation |
@@ -384,16 +375,16 @@ payroll_period_locks (
 ## 14. Prioritized Findings
 
 ### Critical (P0)
-1. **PYR-001:** God Hook `usePayroll` - 150+ return values, unmaintainable, performance killer
-2. **PYR-002:** Payroll calculation accepts client-influenced values - server must recompute from master
-3. **PYR-003:** No idempotency on payment endpoints - double payment risk
-4. **PYR-004:** Period lock not enforced server-side on all mutations
+1. **PYR-001:** God Hook `usePayroll` - 150+ return values, unmaintainable, performance killer — **resolved (Dec 2026):** `usePayroll` is already a thin facade over 8 focused sub-hooks (period/filters/data/selection/advances/mutations/print/systemLinks) with an unchanged return contract. The "150+ values" is the stable public API the page destructures, not monolithic logic; no further split warranted (reclassified like CBX-006/CBS-002).
+2. **PYR-002:** Payroll calculation accepts client-influenced values — **narrow gap CLOSED (Dec 2026, test-first).** `PUT /payroll/{id}` manual adjustment of the five components is an **intentional feature** (explicit edit form `PayrollModals.tsx:149-279`, `usePayrollMutations.ts:234-246` omits `net_salary`; `payroll.py:1310-1334` re-derives `net_salary` from components — a net-only update that disagrees is rejected, while a component change silently overwrites a client `net_salary`; period/paid locks `:1269-1287`, atomic before/after audit `:1350-1372`; pinned by `test_payroll_management.py:188-216`). `/calculate` (`payroll.py:459-553`) remains the master-derived path and intentionally skips calculated/audited slips (`:497-499`). The **real narrow gaps** were: `POST /payroll` (was `:1159-1189`, now `:1159-1238`) did not derive/validate `net_salary`, wrote no atomic audit, and accepted spoofed identity snapshots; and `require_owner_manager_or_accountant` admitted accountants to direct figure writes. Both fixed: `create_payroll` now derives `net`, snapshots name/role from `Employee`, and writes `audit_log_atomic` in the same transaction as the insert/flush; POST and PUT use `require_manage_employees` (admin/owner/manager) while GET keeps read access. The residual accountant write holes on `/calculate`, `/periods/{y}/{m}/lock`, `/{id}/send-whatsapp`, discharge create/approve/cancel and salary-advance create/delete were **also aligned (Dec 2026, test-first)** to `require_manage_employees` per `deps.py:65-68`, with `canEditPayroll` gating frontend write controls (`backend/tests/test_payroll_accountant_readonly.py` + `frontend/src/test/payrollAccountantReadOnly.test.tsx`). 5 test-first cases in `backend/tests/test_payroll_manual_adjustment_governance.py` (4 red + 1 characterization guard, all 5 green); 76/76 payroll/discharge tests green.
+3. **PYR-003:** No idempotency on payment endpoints — **CLOSED (Dec 2026, test-first).** Double-payment risk was FALSE (`_pay_record`, `payroll.py:1525-1628`, atomic status claim + unique live cash reference). Added optional `idempotency_key` to `/payroll/{id}/pay`, `/payroll/pay-bulk`, `/payroll/discharges/{id}/pay` via `backend/app/core/payroll_idempotency.py` (audit-row intent fingerprint + stored serialized response, no migration): same key+intent → 200 replay, different intent/cross-action → 409, keyless → unchanged 400 on double pay. Frontend key rotation in `usePayrollMutations.ts` / `usePayrollDischarge.ts` / `payrollService.ts`; 8 new tests in `backend/tests/test_payroll_payment_idempotency.py`.
+4. **PYR-004:** Period lock not enforced server-side on all mutations — **CLOSED (Dec 2026):** the one real hole was `POST /payroll/discharges` and `.../{id}/approve` (`salary_discharge.py`), which wrote `payroll_records` without a lock check. `payroll_discharge_service.py` `build_discharge`/`approve_discharge` now call `payroll_service.ensure_payroll_period_open(db, year, month)` (ValueError → 400 via both endpoints). Test-first fix: `backend/tests/test_payroll_discharge.py::test_locked_payroll_period_blocks_discharge_build_and_approve` (red before fix: rebuild returned 201 → 400 after); 19/19 discharge + phase-0 correction tests green; 71/71 across all payroll/discharge tests green. All other payroll write paths already called the lock guard.
 
 ### High (P1)
-5. **PYR-005:** Page component 890 lines - extract hero, table, tabs, modals
+5. **PYR-005:** Page component 890 lines - extract hero, table, tabs, modals — **CLOSED (Dec 2026):** hero/table/modals/insights/discharge/staff were already extracted components; this pass extracted the 5 remaining inline sections (skeleton, employee-filter banner, quick-links, header actions, advances ledger) into `features/payroll/components/` (barrel-exported). **890 → 532 lines (−40%).** Behaviour-preserving cut-paste verified by eslint + tsc + 35 payroll tests; tab bar left in place (a11y-pinned). No facade hook (data layer already split; a facade would be an untested abstraction with one consumer — Financial Reports/Settlement precedent).
 6. **PYR-006:** No virtualization on main payroll table — **reclassified (Dec 2026): not worth doing.** The table is capped at 30 rows by project policy (`tablePagination.ts`: TABLE_MAX_ROWS = 30; `PAGE_SIZES = [10, 20, 25, 30]`), one page replaces the last, and below 1024px the default view is the card grid. Virtualization here would add measurement/print/RTL complexity to save a dozen off-screen rows. Revisit only if the page-size policy grows past ~100 or the table starts accumulating rows like the archive.
 7. **PYR-007:** Advance aging - server authoritative needed, client fallback only
-8. **PYR-008:** Currency conversion rate - server must use official rate
+8. **PYR-008:** Currency conversion rate — **FALSE claim (Dec 2026 verification):** `PayrollRecord` has no `currency`/`exchange_rate` columns; stored payroll is EGP-only and no client rate reaches any accounting endpoint. `GET /payroll/exchange-rates` is display-only and already uses the official `open.er-api.com` rate with 6 h cache + policy fallback (`services/exchange_rates.py:64-102`).
 
 ### Medium (P2)
 9. **PYR-009:** Inline CSS import

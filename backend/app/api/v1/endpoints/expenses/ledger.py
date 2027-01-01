@@ -5,6 +5,8 @@ Routed under /expenses by the package __init__.
 
 from .shared import *  # noqa: F401,F403
 
+import hashlib
+from datetime import timezone
 from pydantic import BaseModel
 
 # The approvals center sends `manager_note` with every decision. The expense
@@ -168,6 +170,7 @@ def create_expense(
             .first()
         )
         if existing is not None:
+            _assert_create_replay_matches(db, existing, payload)
             return _serialize_expense(existing, reveal_private=_is_owner_or_admin(current_user))
 
     # recipient_name إجباري للإيجار/المشتريات — compared by canonical label
@@ -177,12 +180,16 @@ def create_expense(
     if expense_label_ar(payload.category) in requiring and not (payload.recipient_name and str(payload.recipient_name).strip()):
         raise HTTPException(status_code=400, detail="اسم المستفيد/المورد مطلوب لفئة الإيجار والمشتريات")
     role = str(current_user.role or "").strip().lower()
-    expense_date = payload.expense_date or utc_now()
     # `business_date` is the calendar day the expense belongs to (reports filter
     # on it). When the caller doesn't send one, it's the salon's today — never
     # the write instant, so a negative-offset timezone can't slip a row into
     # the previous day.
-    business_date = (payload.expense_date or salon_now()).date()
+    # Stored instant stays aware UTC (clock.py:66-68); only business_date is
+    # normalized to the salon calendar day (aware -> salon tz, naive -> UTC -> salon).
+    # Never pass salon_now() (naive Cairo wall) into utc_to_salon_naive — that
+    # would add the Cairo offset twice and slip late-evening rows into tomorrow.
+    raw_expense_date = payload.expense_date or utc_now()
+    business_date = utc_to_salon_naive(raw_expense_date).date()
     ensure_month_open(db, business_date, "إضافة مصروفات إليه")
     approval_enabled = bool(get_financial_policy(db).get("enableExpenseApproval", True))
     # Phase 0 Maker-Checker: at/above SELF_APPROVAL_LIMIT an expense
@@ -205,7 +212,7 @@ def create_expense(
         description=payload.description or "",
         recipient_name=payload.recipient_name,
         payment_method=payload.payment_method or "cash",
-        expense_date=expense_date,
+        expense_date=raw_expense_date,
         business_date=business_date,
         invoice_image_url=getattr(payload, "invoice_image_url", None),
         reference_type=getattr(payload, "reference_type", None),
@@ -263,6 +270,9 @@ def create_expense(
             "status": status_val,
             "cash_transaction_id": expense.cash_transaction_id,
             "idempotency_key": idempotency_key,
+            "request_fingerprint": (
+                _expense_create_fingerprint(payload) if idempotency_key else None
+            ),
         },
     )
     try:
@@ -283,6 +293,7 @@ def create_expense(
                 .first()
             )
             if winner is not None:
+                _assert_create_replay_matches(db, winner, payload)
                 return _serialize_expense(winner, reveal_private=_is_owner_or_admin(current_user))
         raise
     expense = db.query(Expense).options(joinedload(Expense.created_by_user)).filter(Expense.id == expense.id).first()
@@ -728,6 +739,92 @@ def _parse_audit_description(description: str | None) -> Any:
         return raw
 
 
+def _canonical_instant(value: datetime | None) -> str | None:
+    """UTC-naive ISO of an instant; aware values are normalized to UTC."""
+    if value is None:
+        return None
+    if value.tzinfo is not None:
+        return value.astimezone(timezone.utc).replace(tzinfo=None).isoformat()
+    return value.isoformat()
+
+
+def _expense_create_fingerprint(payload: ExpenseCreate) -> str:
+    """Stable fingerprint of the create intent for key-bound replay safety."""
+    canonical = {
+        "title": (payload.title or "").strip(),
+        "amount": str(Decimal(str(payload.amount)).quantize(Decimal("0.01"))),
+        "category": (payload.category or "").strip(),
+        "description": (payload.description or "").strip(),
+        "recipient_name": (payload.recipient_name or "").strip(),
+        "payment_method": (payload.payment_method or "cash").strip().lower(),
+        "expense_date": _canonical_instant(payload.expense_date),
+        "invoice_image_url": (getattr(payload, "invoice_image_url", None) or "").strip(),
+        "reference_type": (getattr(payload, "reference_type", None) or "").strip(),
+        "reference_id": getattr(payload, "reference_id", None),
+        "internal_notes": (getattr(payload, "internal_notes", None) or "").strip(),
+    }
+    return hashlib.sha256(
+        json.dumps(canonical, sort_keys=True, ensure_ascii=False, default=str).encode("utf-8")
+    ).hexdigest()
+
+
+def _assert_create_replay_matches(db: Session, winner: Expense, payload: ExpenseCreate) -> None:
+    """Refuse to replay a create key when the request intent differs.
+
+    Legacy `expense_created` audits without `request_fingerprint` still replay
+    (backward compatible with rows written before this guard).
+    """
+    audit = (
+        db.query(ActivityLog)
+        .filter_by(action="expense_created", entity_type="expense", entity_id=winner.id)
+        .order_by(ActivityLog.id.desc())
+        .first()
+    )
+    if audit is None:
+        return
+    details = _parse_audit_description(audit.description)
+    previous = details.get("request_fingerprint") if isinstance(details, dict) else None
+    if previous and previous != _expense_create_fingerprint(payload):
+        raise HTTPException(status_code=409, detail="مفتاح عدم التكرار مستخدم بطلب مختلف")
+
+
+def _expense_update_fingerprint(values: dict[str, Any], reason: str) -> str:
+    """Stable fingerprint of the normalized edit intent + trimmed reason."""
+    canonical = json.dumps(
+        {"values": values, "reason": reason.strip()},
+        sort_keys=True,
+        ensure_ascii=False,
+        default=str,
+    )
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _find_expense_update_audit(
+    db: Session,
+    *,
+    user_id: int,
+    expense_id: int,
+    idempotency_key: str,
+) -> dict[str, Any] | None:
+    """Find the completed `expense_owner_updated` audit for this key."""
+    rows = (
+        db.query(ActivityLog)
+        .filter(
+            ActivityLog.user_id == user_id,
+            ActivityLog.action == "expense_owner_updated",
+            ActivityLog.entity_type == "expense",
+            ActivityLog.entity_id == expense_id,
+        )
+        .order_by(ActivityLog.id.desc())
+        .all()
+    )
+    for row in rows:
+        details = _parse_audit_description(row.description)
+        if isinstance(details, dict) and details.get("idempotency_key") == idempotency_key:
+            return details
+    return None
+
+
 def _strip_private_fields(value: Any) -> Any:
     """Drop owner-only fields from nested before/after snapshots."""
     if isinstance(value, dict):
@@ -757,6 +854,34 @@ def update_expense(
     if expense is None:
         raise HTTPException(status_code=404, detail="المصروف غير موجود")
 
+    # Idempotent edit: the atomic `expense_owner_updated` audit row is the
+    # completed-response store, scoped to (actor, expense) — never reuse
+    # Expense.idempotency_key, whose unique constraint belongs to create.
+    # This check precedes ensure_month_open so a retry of an already committed
+    # edit still replays even if the month was sealed afterwards.
+    update_key = (getattr(payload, "idempotency_key", None) or "").strip() or None
+    if update_key:
+        previous = _find_expense_update_audit(
+            db,
+            user_id=current_user.id,
+            expense_id=expense.id,
+            idempotency_key=update_key,
+        )
+        if previous is not None:
+            replay_values = normalize_expense_values(
+                payload.model_dump(exclude={"reason", "idempotency_key"}, exclude_unset=True),
+                expense,
+                allow_private=True,
+            )
+            if previous.get("request_fingerprint") != _expense_update_fingerprint(
+                replay_values, payload.reason
+            ):
+                raise HTTPException(
+                    status_code=409,
+                    detail="مفتاح عدم التكرار مستخدم بطلب مختلف",
+                )
+            return _serialize_expense(expense, reveal_private=True)
+
     source_day = expense.business_date or expense.expense_date or expense.created_at
     ensure_month_open(db, source_day, "تعديل مصروفاته")
     pending = (
@@ -771,7 +896,7 @@ def update_expense(
         raise HTTPException(status_code=409, detail="يوجد طلب تعديل قيد المراجعة لهذا المصروف")
 
     values = normalize_expense_values(
-        payload.model_dump(exclude={"reason"}, exclude_unset=True),
+        payload.model_dump(exclude={"reason", "idempotency_key"}, exclude_unset=True),
         expense,
         allow_private=True,
     )
@@ -795,7 +920,16 @@ def update_expense(
         action="expense_owner_updated",
         entity_type="expense",
         entity_id=expense.id,
-        description={"reason": payload.reason.strip(), **description},
+        description={
+            "reason": payload.reason.strip(),
+            "idempotency_key": update_key,
+            "request_fingerprint": (
+                _expense_update_fingerprint(values, payload.reason)
+                if update_key
+                else None
+            ),
+            **description,
+        },
     )
     db.commit()
     db.refresh(expense)
