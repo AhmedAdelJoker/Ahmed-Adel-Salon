@@ -69,6 +69,7 @@ from app.services.activity_log_service import log_activity
 from app.services import report_cache
 from app.services.financial_policy import get_financial_policy
 from app.core.clock import (
+    as_utc_naive,
     coerce_naive,
     DEFAULT_TIMEZONE,
     salon_day_bounds_utc,
@@ -484,6 +485,7 @@ def close_shift(
             detail="تم إغلاق الوردية من جهاز آخر — حدّث الصفحة قبل الإغلاق مرة أخرى",
         )
 
+    _ensure_settlement_month_open(db, shift, "إغلاق الوردية وتسجيل قيد التصحيح")
     _record_shift_settlement(
         db,
         shift=shift,
@@ -1860,6 +1862,19 @@ def get_cash_settlement_archive(
     return CashSettlementArchiveRead(start_date=start, end_date=end, days=days)
 
 
+def _ensure_settlement_month_open(db: Session, shift: PosShift, operation: str) -> None:
+    """Settlement corrections book into the salon month of `PosShift.closed_at`.
+
+    Use the salon wall-clock day (not the raw UTC stamp) so a correction near
+    Cairo midnight is gated by the month the cashbox statement sums it into.
+    The same `MonthClosure` guard protects manual cash movements and expenses.
+    """
+    from app.services.expense_governance import ensure_month_open
+
+    stamp = as_utc_naive(shift.closed_at or utc_now_naive())
+    ensure_month_open(db, utc_to_salon_naive(stamp).date(), operation)
+
+
 @router.post("/{shift_id}/settle", response_model=SettleShiftResult)
 def settle_shift(
     shift_id: int,
@@ -1885,6 +1900,7 @@ def settle_shift(
             status_code=409,
             detail="تم تسجيل النقدية المحصودة لهذه الوردية من قبل",
         )
+    _ensure_settlement_month_open(db, shift, "تسوية الوردية وتسجيل قيد التصحيح")
     counted = payload.counted_cash.quantize(Decimal("0.01"))
     expected = (shift.expected_closing_cash or Decimal("0")).quantize(Decimal("0.01"))
     settlement_note = str(payload.settlement_note or "").strip() or None
@@ -1970,6 +1986,7 @@ def approve_cash_settlement(
         raise HTTPException(status_code=400, detail="لا يمكن اعتماد تسوية وردية لم تُغلق بعد")
     if shift.actual_closing_cash is None:
         raise HTTPException(status_code=400, detail="لا يمكن اعتماد تسوية قبل تسجيل النقدية المحصولة")
+    _ensure_settlement_month_open(db, shift, "اعتماد تسوية الوردية")
 
     # Only an approval from the CURRENT settle cycle blocks re-approval:
     # a reopen + re-settle starts a fresh cycle (see current_cycle_audits).
@@ -2082,6 +2099,7 @@ def reopen_cash_settlement(
         raise HTTPException(status_code=400, detail="لا يمكن إعادة فتح تسوية وردية لم تُغلق بعد")
     if shift.actual_closing_cash is None:
         raise HTTPException(status_code=400, detail="هذه الوردية غير مسوّاة أصلاً")
+    _ensure_settlement_month_open(db, shift, "إعادة فتح تسوية الوردية")
 
     from app.services.cash_settlement_service import reopen_shift_settlement
 

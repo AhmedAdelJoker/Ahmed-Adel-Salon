@@ -205,9 +205,9 @@ ExpensesPage
 - **Budget alerts:** Shown in analytics, not enforced on create
 
 ### Gaps to Verify
-- [ ] Idempotency keys on create/update (create key rotation seen in cashbox, not here)
-- [ ] Server-side validation of monthly lock (not just UI)
-- [ ] Audit trail for all mutations
+- [x] Idempotency keys on create/update — EXP-001/008 CLOSED (create fingerprint + `PUT` idempotency; `test_expense_create_idempotency_fingerprint.py`, `test_expense_update_idempotency.py`)
+- [x] Server-side validation of monthly lock (not just UI) — `ensure_month_open` on every write (`endpoints/expenses/ledger.py`)
+- [x] Audit trail for all mutations — atomic audit on create/update/decisions (`endpoints/expenses/`)
 - [ ] Concurrency control (optimistic locking via version/timestamp)
 - [ ] Soft delete vs hard delete policy
 
@@ -441,7 +441,7 @@ recurring_expenses (id, category, amount, frequency, start_date, end_date, next_
 ## 16. Tests & Rollback
 
 ### Acceptance Tests Needed
-- [ ] Monthly lock enforced on API (403 on locked month edit)
+- [x] Monthly lock enforced on API (400 on locked month edit via `ensure_month_open`, not 403)
 - [ ] Non-owner cannot direct-edit (403, must use edit request)
 - [ ] Bulk approve requires owner role (403 for manager)
 - [ ] Idempotent create: same key → same expense, no duplicate

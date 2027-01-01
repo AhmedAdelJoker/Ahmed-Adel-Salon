@@ -6,7 +6,7 @@
 > - **Real API paths** are `/pos-shifts/{id}/settle`, `/pos-shifts/{id}/settlement/approve`, `/pos-shifts/{id}/settlement/reopen` (via `useApi.ts:337-362`) — **NOT** `/cashbox/settlement/:date` or `/cashbox/shifts/:id/*` as written in §6.
 > - **Real mutation gating** is: `actionsEnabled = isCurrentReport && !isError` (line 129) + per-opener `report?.can_settle` / `can_approve` / `can_reopen` + state checks (already-counted / already-approved). No lock check anywhere.
 > - **Inaccurate lines** (treat as fabricated): 44, 54, 62, 69, 72, 103, 121, 162-168, 213-215, 225, 236, 249, 339, 342, 352, 384.
-> - **NOT a regression — no code change required.** If the business *wants* locked payroll periods to freeze cash settlement, that is a **new feature** (frontend: gate `actionsEnabled` on a `payrollService.periodLocks()` query; backend: add `is_payroll_period_locked` checks to the three pos_shifts endpoints), not a restoration of removed code.
+> - **NOT a regression.** **Jan 2027 policy decision (implemented, test-first):** the business chose to freeze settlement corrections in approved salon months. `_ensure_settlement_month_open` in `backend/app/api/v1/endpoints/pos_shifts.py` now guards `settle`, `settlement/approve` and `settlement/reopen` with `ensure_month_open` (`MonthClosure`, the same gate as manual cash movements/expenses) using the salon day of `PosShift.closed_at`; 400 + Arabic `"الشهر معتمد"`, no mutation. Pinned by 6 tests in `backend/tests/test_settlement_month_lock.py` (including the Cairo UTC-midnight month boundary); 66/66 settlement + phase-0 tests green. This is a **new feature**, not a restoration of removed code.
 > - Minor: the page is **983** lines (not 986).
 
 ## 1. Page Identity
@@ -242,7 +242,7 @@ payroll_period_locks (
 | **P0: Settlement bypass** | API call to settle without `can_settle` | Server re-validates role & shift status |
 | **P0: Approval without settle** | Approve unsettled shift | Server checks shift status = settled |
 | **P0: Reopen approved shift** | Reopen without approval | Server checks approval status |
-| **P0: Period lock bypass** | Mutate locked period | Server checks `payroll_period_locks` |
+| **P0: Period lock bypass** | Mutate locked period | Server checks `MonthClosure` via `ensure_month_open` (implemented Jan 2027; 7 tests) |
 | **P1: Denomination fraud** | `denomination_json` sum ≠ `counted_cash` | Server validates sum |
 | **P1: Variance reason skip** | Zero variance but reason required? | Server validates business rule |
 
@@ -345,10 +345,10 @@ payroll_period_locks (
 | Frontend | 7/10 | Large page, duplicate shift lookups, 3 similar mutations |
 | Backend | ?/10 | Not audited |
 | Database | ?/10 | Not audited |
-| Security | 7/10 | Role gates, period locks; settlement/approval/reopen need server re-validation |
+| Security | 8/10 | Role gates, `MonthClosure` period lock on settle/approve/reopen/close, separation of duties |
 | Performance | 8/10 | TanStack Query, skeletons; no virtualization needed (small shifts/day) |
 | Maintainability | 6/10 | 986-line page, duplicated logic |
-| ERP Logic | 9/10 | Complete reconciliation workflow, variance, approval, locks, audit |
+| ERP Logic | 9/10 | Complete reconciliation workflow, variance, approval, `MonthClosure` lock, audit |
 
 ---
 

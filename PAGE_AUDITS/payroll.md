@@ -187,10 +187,10 @@ PayrollPage
 
 ### Gaps to Verify
 - [ ] Calculation idempotency (recalculate multiple times = same result)
-- [ ] Payment idempotency (double-click bulk pay)
+- [x] Payment idempotency (double-click bulk pay) — PYR-003 CLOSED (`backend/app/core/payroll_idempotency.py`; `test_payroll_payment_idempotency.py`)
 - [ ] Advance aging - server authoritative, client fallback only
-- [ ] Period lock enforcement on all mutations
-- [ ] Audit trail for all changes (who, when, what, why)
+- [x] Period lock enforcement on all mutations — PYR-004 CLOSED (`ensure_payroll_period_open` on discharge build/approve/pay; `test_payroll_discharge.py`)
+- [x] Audit trail for all changes (who, when, what, why) — atomic before/after audit on `create_payroll`, `PUT /payroll/{id}` and payment replay (`payroll.py`)
 
 ---
 
@@ -416,8 +416,8 @@ payroll_period_locks (
 
 ### Acceptance Tests
 - [ ] Recalculate: idempotent, same result, server recomputes from master
-- [ ] Bulk pay: idempotent key prevents double payment
-- [ ] Period lock: 403 on pay/edit/delete in locked period
+- [x] Bulk pay: idempotent key prevents double payment (`test_payroll_payment_idempotency.py`)
+- [x] Period lock: 400 on discharge build/approve/pay and pay/edit/delete in locked period (`ensure_payroll_period_open` uses 400, not 403)
 - [ ] Advance aging: server buckets match UI, client fallback only for old data
 - [ ] Currency: payment uses server official rate, not client value
 - [ ] Virtualized table: 200 employees, 60fps scroll, print renders all
